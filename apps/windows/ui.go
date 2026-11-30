@@ -4,7 +4,7 @@ import("strconv";"syscall";"time")
 type Rect struct{Left,Top,Right,Bottom int32}
 type DrawItem struct{Type,ID,Item,Action,State uint32;Window,DC H;R Rect;Data H}
 type MeasureItem struct{Type,ID,Item,Width,Height uint32;Data H}
-var titleFont,smallFont,timerFont,sectionFont,symbolFont H
+var titleFont,smallFont,timerFont,sectionFont H
 var comboValues=map[int][]string{}
 var comboSelection=map[int]int{}
 var progressValue H
@@ -34,7 +34,7 @@ func enableDPI(){p:=u.NewProc("SetProcessDpiAwarenessContext");if p.Find()==nil{
 func initWindowScale(){q:=u.NewProc("GetDpiForWindow");if q.Find()==nil{d,_,_:=q.Call(hwnd);if d>=96&&d<=480{uiDPI=int32(d)}};fitInitialWindow()}
 func fitInitialWindow(){var mi monitorInfo;mi.Size=uint32(40);mon:=call(u,"MonitorFromWindow",hwnd,2);if call(u,"GetMonitorInfoW",mon,ptr(&mi))==0{return};width,height:=scale(790),scale(780);if height>mi.Work.Bottom-mi.Work.Top{uiDPI=uiDPI*(mi.Work.Bottom-mi.Work.Top)/height;width,height=scale(790),scale(780)};if width>mi.Work.Right-mi.Work.Left{uiDPI=uiDPI*(mi.Work.Right-mi.Work.Left)/width;width,height=scale(790),scale(780)};x:=mi.Work.Left+(mi.Work.Right-mi.Work.Left-width)/2;y:=mi.Work.Top+(mi.Work.Bottom-mi.Work.Top-height)/2;call(u,"SetWindowPos",hwnd,0,H(x),H(y),H(width),H(height),0x14)}
 func updateDPI(d int32,r Rect){if d<96||d>480{return};uiDPI=d;rebuildFonts();call(u,"SetWindowPos",hwnd,0,H(r.Left),H(r.Top),H(r.Right-r.Left),H(r.Bottom-r.Top),0x14);layoutFrame();redraw()}
-func rebuildFonts(){if font==0{return};old:=[]H{font,titleFont,smallFont,timerFont,sectionFont,symbolFont};font=makeFont(16,500);titleFont=makeFont(25,700);smallFont=makeFont(13,400);timerFont=makeFont(62,700);sectionFont=makeFont(18,650);symbolFont=makeSymbolFont(18);for id,h:=range controls{f:=font;switch id{case 1:f=titleFont;case 5,6,19,24,26,45,55,57,58,59,63,65,67,69,70,71,72,73:f=smallFont;case 13,20,28,31,40,44,54,60,61:f=sectionFont};call(u,"SendMessageW",h,0x30,f,1)};for _,id:=range []int{29,32}{send(id,0x1A0,0,H(scale(29)))};for _,f:=range old{if f!=0{call(g,"DeleteObject",f)}}}
+func rebuildFonts(){if font==0{return};old:=[]H{font,titleFont,smallFont,timerFont,sectionFont};font=makeFont(16,500);titleFont=makeFont(25,700);smallFont=makeFont(13,400);timerFont=makeFont(62,700);sectionFont=makeFont(18,650);for id,h:=range controls{f:=font;switch id{case 1:f=titleFont;case 5,6,19,24,26,45,55,57,58,59,63,65,67,69,70,71,72,73:f=smallFont;case 13,20,28,31,40,44,54,60,61:f=sectionFont};call(u,"SendMessageW",h,0x30,f,1)};for _,id:=range []int{29,32}{send(id,0x1A0,0,H(scale(29)))};send(302,0x1A0,0,H(scale(48)));for _,f:=range old{if f!=0{call(g,"DeleteObject",f)}}}
 func integrateFrame(){styleTitle();call(u,"SetWindowPos",hwnd,0,0,0,0,0,0x27)}
 func layoutFrame(){var r Rect;call(u,"GetClientRect",hwnd,ptr(&r));frameOffset=(r.Right-scale(774))/2;if frameOffset<0{frameOffset=0};for id,q:=range controlRects{x:=scale(q.Left)+frameOffset;y:=scale(q.Top);if id>=80&&id<=82{x=r.Right-scale(164)+scale(int32(id-80)*46)};call(u,"MoveWindow",controls[id],H(x),H(y),H(scale(q.Right-q.Left)),H(scale(q.Bottom-q.Top)),1)}}
 func moveControl(id int,x,y,width,height int32){controlRects[id]=Rect{x,y,x+width,y+height};call(u,"MoveWindow",controls[id],H(scale(x)+frameOffset),H(scale(y)),H(scale(width)),H(scale(height)),1)}
@@ -55,13 +55,13 @@ func gradRound(dc H,r Rect,top,bottom,edge H,rad int){
 }
 func heroColors()(H,H){if themeDark{return rgb(89,46,156),rgb(48,25,86)};return rgb(239,220,255),rgb(249,242,255)}
 func blend(a,b H,f float64)H{if f<0{f=0};if f>1{f=1};return rgb(H(float64(a&255)*(1-f)+float64(b&255)*f),H(float64((a>>8)&255)*(1-f)+float64((b>>8)&255)*f),H(float64((a>>16)&255)*(1-f)+float64((b>>16)&255)*f))}
-func makeSymbolFont(n int)H{return call(g,"CreateFontW",H(uint32(-scale(int32(n)))),0,0,0,400,0,0,0,1,0,0,5,0,w("Segoe MDL2 Assets"))}
-func glyph(dc H,r Rect,s string,c H){drawText(dc,r,s,c,symbolFont,0x25)}
+
 func paintBackground(dc,h H){var r Rect;call(u,"GetClientRect",h,ptr(&r));fill(dc,r,bg());state:=call(g,"SaveDC",dc);call(g,"SetViewportOrgEx",dc,H(frameOffset),0,0);defer call(g,"RestoreDC",dc,state)
  gradRound(dc,Rect{scale(24),scale(15),scale(75),scale(66)},rgb(176,90,255),rgb(91,34,207),purple(),16);call(u,"DrawIconEx",dc,H(scale(32)),H(scale(23)),icon,H(scale(35)),H(scale(35)),0,0,3)
  rounded(dc,Rect{scale(22),scale(78),scale(750),scale(134)},panel(),border(),17)
  if activeTab==0{
   a,b:=heroColors();gradRound(dc,Rect{scale(24),scale(150),scale(749),scale(350)},a,b,purple(),24);rounded(dc,Rect{scale(292),scale(480),scale(456),scale(528)},panel(),border(),14)
+ }else if activeTab==3{rounded(dc,Rect{scale(24),scale(140),scale(749),scale(688)},panel(),border(),20)
  }else if activeTab==1{
   rounded(dc,Rect{scale(24),scale(140),scale(749),scale(470)},panel(),border(),20);rounded(dc,Rect{scale(42),scale(267),scale(724),scale(307)},panel(),border(),12);rounded(dc,Rect{scale(42),scale(340),scale(476),scale(382)},panel(),border(),12)
   rounded(dc,Rect{scale(24),scale(476),scale(749),scale(595)},panel(),border(),20);rounded(dc,Rect{scale(24),scale(602),scale(749),scale(688)},panel(),border(),20)
@@ -69,40 +69,37 @@ func paintBackground(dc,h H){var r Rect;call(u,"GetClientRect",h,ptr(&r));fill(d
   rounded(dc,Rect{scale(24),scale(140),scale(749),scale(372)},panel(),border(),20);rounded(dc,Rect{scale(24),scale(390),scale(749),scale(557)},panel(),border(),20);rounded(dc,Rect{scale(24),scale(575),scale(749),scale(643)},panel(),border(),20)
  }
 }
-func staticColor(dc,h H)H{c:=fg();for _,id:=range []int{5,6,19,24,26,45,53,55,56,57,58,59,63,65,67,69,70,71,72,73}{if controls[id]==h{c=muted()}};if h==controls[50]{c=rgb(234,166,63)};call(g,"SetTextColor",dc,c);call(g,"SetBkMode",dc,2);for _,id:=range []int{20,24,26,28,31,40,44,45,55,57,58,59,60,61,63,65,67,69,70,71,72,73}{if controls[id]==h{call(g,"SetBkColor",dc,panel());return editBrush}};call(g,"SetBkColor",dc,bg());return brush}
-func measure(m *MeasureItem){if m.Type==3{m.Height=uint32(scale(32))}else if m.Type==2{m.Height=uint32(scale(29))}}
+func staticColor(dc,h H)H{c:=fg();for _,id:=range []int{5,6,19,24,26,45,53,55,56,57,58,59,63,65,67,69,70,71,72,73,309,310}{if controls[id]==h{c=muted()}};if h==controls[50]{c=rgb(234,166,63)};call(g,"SetTextColor",dc,c);call(g,"SetBkMode",dc,2);for _,id:=range []int{20,24,26,28,31,40,44,45,55,57,58,59,60,61,63,65,67,69,70,71,72,73,300,309,310}{if controls[id]==h{call(g,"SetBkColor",dc,panel());return editBrush}};call(g,"SetBkColor",dc,bg());return brush}
+func measure(m *MeasureItem){if m.Type==3{m.Height=uint32(scale(32))}else if m.Type==2{if m.ID==302{m.Height=uint32(scale(48))}else{m.Height=uint32(scale(29))}}}
 func drawItem(d *DrawItem){id:=int(d.ID);r:=d.R;dc:=d.DC
- if d.Type==3||d.Type==2{
+ if d.Type==2&&id==302{drawAppRow(d);return};if d.Type==3||d.Type==2{
   fill(dc,r,panel());if d.State&1!=0{q:=r;q.Left+=2;q.Right-=2;q.Top+=2;q.Bottom-=2;rounded(dc,q,soft(),soft(),10)}
   if d.Item!=0xffffffff{msg:=H(0x148);if d.Type==2{msg=0x189};nmsg:=H(0x149);if d.Type==2{nmsg=0x18A};n:=send(id,nmsg,H(d.Item),0);if n<4096{b:=make([]uint16,n+1);send(id,msg,H(d.Item),ptr(&b[0]));r.Left+=9;drawText(dc,r,syscall.UTF16ToString(b),fg(),font,0x24|0x8000)}}
   if d.State&0x10!=0{call(u,"DrawFocusRect",dc,ptr(&r))};return
  }
  if d.Type==5{a,b:=heroColors();y:=float64(19);f:=font;if id==11{y=57;f=timerFont}else if id==53{y=142;f=smallFont};gradient(dc,r,blend(a,b,y/200),blend(a,b,(y+float64(unscale(r.Bottom-r.Top)))/200));ink:=fg();if id==10&&active{ink=rgb(140,240,188)};if id==53{ink=muted()};drawText(dc,r,get(id),ink,f,0x25);return};if d.Type!=4{return}
- if id>=80&&id<=82{fill(dc,r,bg());if d.State&1!=0{fill(dc,r,soft())};cx,cy:=(r.Left+r.Right)/2,(r.Top+r.Bottom)/2;s:=scale(6);ink:=fg();pen:=call(g,"CreatePen",0,H(scale(2)),ink);prev:=call(g,"SelectObject",dc,pen);line:=func(x,y,a,b int32){call(g,"MoveToEx",dc,H(x),H(y),0);call(g,"LineTo",dc,H(a),H(b))};square:=func(x,y int32){line(x-s,y-s,x+s,y-s);line(x+s,y-s,x+s,y+s);line(x+s,y+s,x-s,y+s);line(x-s,y+s,x-s,y-s)};switch id{case 80:line(cx-s,cy,cx+s,cy);case 81:if call(u,"IsZoomed",hwnd)!=0{line(cx-s+scale(3),cy-s-scale(3),cx+s+scale(3),cy-s-scale(3));line(cx+s+scale(3),cy-s-scale(3),cx+s+scale(3),cy+s-scale(3))};square(cx,cy);case 82:line(cx-s,cy-s,cx+s,cy+s);line(cx+s,cy-s,cx-s,cy+s)};call(g,"SelectObject",dc,prev);call(g,"DeleteObject",pen);if d.State&0x10!=0{call(u,"DrawFocusRect",dc,ptr(&r))};return}
+ if id>=80&&id<=82{fill(dc,r,bg());if d.State&1!=0{fill(dc,r,soft())};name:=map[int]string{80:"minimize",81:"maximize",82:"close"}[id];if id==81&&call(u,"IsZoomed",hwnd)!=0{name="restore"};svgIcon(dc,r,name,fg());if d.State&0x10!=0{call(u,"DrawFocusRect",dc,ptr(&r))};return}
  if id==52{rounded(dc,r,soft(),soft(),9);if progressValue>0{r.Right=r.Left+int32(H(r.Right-r.Left)*progressValue/100);if r.Right>r.Left{rounded(dc,r,purple(),purple(),9)}};return}
- fill(dc,r,bg());if id==23||id==27||id==30||id==43||id==21||id==25||id==41||id==42||id==64||id==66||id==68||id>=110&&id<=114||id>=2&&id<=4{fill(dc,r,panel())}
+ fill(dc,r,bg());if id>=303&&id<=308||id==23||id==27||id==30||id==43||id==21||id==25||id==41||id==42||id==64||id==66||id==68||id>=110&&id<=114||id>=2&&id<=4{fill(dc,r,panel())}
  col,edge,ink:=panel(),border(),fg()
- chosen:=id>=2&&id<=4&&activeTab==id-2
+ chosen:=id>=2&&id<=4&&activeTab==id-2||id==3&&activeTab==3||id==303&&!pickerRunning||id==304&&pickerRunning
  if id>=100&&id<=103&&!unlimited{n,_:=strconv.Atoi(get(12));chosen=n==[]int{15,30,60,120}[id-100]}
  if id==104&&unlimited{chosen=true};if id>=110&&id<=114&&selected(21)==id-110{chosen=true}
  if chosen{col=soft();edge=purple()}
- if id==17||id==27{col=purple();edge=purple();ink=rgb(255,255,255)}
+ if id==17||id==27||id==305{col=purple();edge=purple();ink=rgb(255,255,255)}
  if id==51{col=rgb(127,66,29);edge=rgb(185,111,55);ink=rgb(255,255,255)}
  if d.State&1!=0{col=soft();ink=fg()}
  if d.State&4!=0{ink=muted()}
- if (chosen&&(id>=2&&id<=4||id>=110&&id<=114))||id==17||id==27{gradRound(dc,r,rgb(174,86,250),rgb(100,41,216),purple(),14);ink=rgb(255,255,255)}else{rounded(dc,r,col,edge,14)}
+ if (chosen&&(id>=2&&id<=4||id>=110&&id<=114))||id==17||id==27||id==305{gradRound(dc,r,rgb(174,86,250),rgb(100,41,216),purple(),14);ink=rgb(255,255,255)}else{rounded(dc,r,col,edge,14)}
  s:=get(id)
  if _,ok:=comboValues[id];ok{
    q:=r;q.Left+=15;q.Right-=40;drawText(dc,q,s,ink,font,0x24|0x8000)
-   x:=r.Right-21;y:=(r.Top+r.Bottom)/2
-   pen:=call(g,"CreatePen",0,2,muted());old:=call(g,"SelectObject",dc,pen)
-   call(g,"MoveToEx",dc,H(x-5),H(y-2),0);call(g,"LineTo",dc,H(x),H(y+3));call(g,"LineTo",dc,H(x+5),H(y-2))
-   call(g,"SelectObject",dc,old);call(g,"DeleteObject",pen)
+   svgIcon(dc,Rect{r.Right-scale(38),r.Top,r.Right-scale(6),r.Bottom},"chevron",muted())
  }else if id==43{
    q:=r;q.Left+=15;q.Right-=75;drawText(dc,q,s,ink,font,0x24|0x8000)
    mid:=(r.Top+r.Bottom)/2;sw:=Rect{r.Right-62,mid-12,r.Right-15,mid+12};col:=border();if cfg.Login{col=purple()};rounded(dc,sw,col,col,24)
    left:=sw.Left+3;if cfg.Login{left=sw.Right-21};rounded(dc,Rect{left,mid-9,left+18,mid+9},rgb(255,255,255),rgb(255,255,255),18)
- }else if id>=110&&id<=114{a:=id-110;top:=Rect{r.Left,r.Top+4,r.Right,r.Top+24};glyph(dc,top,[]string{"\uE768","\uE71A","\uE7E8","\uE708","\uE72C"}[a],ink);q:=Rect{r.Left+3,r.Top+25,r.Right-3,r.Bottom-3};drawText(dc,q,actions()[a],ink,smallFont,0x25|0x8000)}else if id>=2&&id<=4||id==17||id==18||id==104{sym:=map[int]string{2:"\uE7F4",3:"\uE787",4:"\uE713",17:"\uE768",18:"\uE71A",104:"∞"}[id];q:=r;q.Left+=16;q.Right=q.Left+26;if id==104{drawText(dc,q,sym,ink,font,0x25)}else{glyph(dc,q,sym,ink)};q=r;q.Left+=35;drawText(dc,q,s,ink,font,0x25|0x8000)}else{drawText(dc,r,s,ink,font,0x25|0x8000)}
+  }else if id>=110&&id<=114{a:=id-110;top:=Rect{r.Left,r.Top+scale(4),r.Right,r.Top+scale(24)};svgIcon(dc,top,[]string{"play","stop","power","moon","restart"}[a],ink);q:=Rect{r.Left+scale(3),r.Top+scale(25),r.Right-scale(3),r.Bottom-scale(3)};drawText(dc,q,actions()[a],ink,smallFont,0x25|0x8000)}else if name,ok:=map[int]string{2:"monitor",3:"calendar",4:"settings",17:"play",18:"stop",104:"infinity",14:"minimize",15:"plus",64:"close",23:"folder",305:"check",306:"folder",308:"refresh"}[id];ok{if id==14||id==15||id==64{svgIcon(dc,r,name,ink)}else{q:=r;q.Left+=scale(12);q.Right=q.Left+scale(28);svgIcon(dc,q,name,ink);q=r;q.Left+=scale(32);drawText(dc,q,s,ink,font,0x25|0x8000)}}else{drawText(dc,r,s,ink,font,0x25|0x8000)}
  if d.State&0x10!=0{r.Left+=4;r.Top+=4;r.Right-=4;r.Bottom-=4;call(u,"DrawFocusRect",dc,ptr(&r))}
 }
 

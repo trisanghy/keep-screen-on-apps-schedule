@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.0-beta.8
+
+- Windows: searchable installed/running EXE application picker, app images and manual browse fallback.
+- Embedded SVG vector assets for native interface controls; remove MDL2 icon font dependency.
+
 ## 2.0.0-beta.7
 
 - Windows: DPI-aware window, scaled controls/fonts, fit to monitor work area, centered initial window and minimalist custom caption glyphs.
