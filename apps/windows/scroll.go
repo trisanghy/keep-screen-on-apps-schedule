@@ -2,8 +2,9 @@
 package main
 import("syscall";"unsafe")
 var scrollToList=map[int]int{330:29,331:32,332:302}
-var scrollCallback=syscall.NewCallback(scrollSubclass)
+var scrollCallback H
 func setupScrolls(){
+ if scrollCallback==0{scrollCallback=syscall.NewCallback(scrollSubclass)}
  for bar,list:=range scrollToList{button(bar,tabs[list],"","","",0,0,10,10);call(cc,"SetWindowSubclass",controls[list],scrollCallback,H(list),0);call(cc,"SetWindowSubclass",controls[bar],scrollCallback,H(bar),0)}
 }
 func scrollInfo(id int)(top,count,visible int){top=int(send(id,0x18E,0,0));count=int(send(id,0x18B,0,0));var r Rect;call(u,"GetClientRect",controls[id],ptr(&r));height:=int(send(id,0x1A1,0,0));if height<1{height=int(scale(29))};if height<1{height=1};visible=int(r.Bottom-r.Top)/height;if visible<1{visible=1};if count<0{count=0};if top<0{top=0};return}
