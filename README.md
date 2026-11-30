@@ -25,7 +25,7 @@ Keep Screen On – Apps Schedule là tiện ích dành cho Windows 11 và macOS,
 
 **Integration beta.2 PASS:** [Windows JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.2/windows.json) · [macOS JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.2/macos.json) · [CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46376637138). Độ trễ mở 0,225 s / 0,933 s, đóng 61,257 s / 60,933 s tính từ lịch (gồm 60 s cảnh báo). Đã xác minh tiến trình thực sự thoát.
 
-[Bộ kiểm thử chức năng mở rộng](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/native-feature-tests.yml) kiểm tra định tuyến ba tác vụ nguồn bằng bản sao mã nguồn chỉ dành cho test, chặn thực thi lệnh OS. [Hướng dẫn kiểm thử nguồn thật trên máy riêng](docs/POWER-TESTING.md). Chưa xác minh máy thật ngủ/tắt/reboot.
+**Kiểm thử chức năng mở rộng: PASS trên Windows và macOS.** [Báo cáo chi tiết](docs/TEST-RESULTS-2.0.0-beta.2.md) · [Log CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46378631217). Đã xác minh API giữ sáng, bộ đếm, lịch lặp, cảnh báo/hủy và định tuyến Sleep/Shutdown/Restart. Lệnh nguồn được chặn trước thực thi OS, chưa xác minh máy thật ngủ/tắt/reboot. [Hướng dẫn kiểm thử nguồn thật](docs/POWER-TESTING.md).
 
 ## Native 2.0.0-beta.2 – giao diện Windows mới
 
