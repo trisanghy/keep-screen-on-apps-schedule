@@ -1,6 +1,6 @@
 //go:build windows
 package main
-import("unsafe";"strconv";"syscall")
+import("strconv";"syscall")
 type Rect struct{Left,Top,Right,Bottom int32}
 type DrawItem struct{Type,ID,Item,Action,State uint32;Window,DC H;R Rect;Data H}
 type MeasureItem struct{Type,ID,Item,Width,Height uint32;Data H}
