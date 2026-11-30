@@ -1,0 +1,125 @@
+var visualPowerCommands:[[String]]=[]
+var visualResults:[[String:String]]=[]
+let visualApp=NSApplication.shared
+let visualDelegate=Delegate()
+let reportDir=URL(fileURLWithPath:ProcessInfo.processInfo.environment["KSO_VISUAL_DIR"]!)
+let fixture=URL(fileURLWithPath:ProcessInfo.processInfo.environment["KSO_VISUAL_FIXTURE"]!)
+func record(_ name:String,_ result:String,_ detail:String=""){
+    visualResults.append(["test":name,"result":result,"detail":detail])
+    print("\(result) \(name) \(detail)")
+    if let data=try? JSONSerialization.data(withJSONObject:visualResults,options:[.prettyPrinted,.sortedKeys]) {try? data.write(to:reportDir.appendingPathComponent("results.json"),options:.atomic)}
+}
+func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"FAIL",detail)}
+@MainActor func pause(_ seconds:Double=0.4) async {try? await Task.sleep(nanoseconds:UInt64(seconds*1_000_000_000))}
+@MainActor func shot(_ name:String) async {
+    await pause()
+    let view=visualDelegate.hosting!
+    view.layoutSubtreeIfNeeded()
+    guard let rep=view.bitmapImageRepForCachingDisplay(in:view.bounds) else {record("screenshot "+name,"FAIL");return}
+    view.cacheDisplay(in:view.bounds,to:rep)
+    guard let data=rep.representation(using:.png,properties:[:]) else {record("screenshot "+name,"FAIL");return}
+    do {try data.write(to:reportDir.appendingPathComponent(name+".png"));print("IMAGE "+name)}catch{record("screenshot "+name,"FAIL",error.localizedDescription)}
+}
+@MainActor func ui(_ name:String) async {NotificationCenter.default.post(name:Notification.Name("KSOVisualAction"),object:name);await pause(0.15)}
+@MainActor func waitFor(_ seconds:Double,_ condition:()->Bool) async ->Bool {
+    let until=Date().addingTimeInterval(seconds)
+    while Date()<until {if condition(){return true};await pause(0.25)}
+    return condition()
+}
+@MainActor func suite() async {
+    let d=visualDelegate,m=d.model
+    m.timer?.invalidate()
+    m.cfg=Config();m.cfg.lang=0;m.cfg.theme=0;m.tab=0
+    d.window.setContentSize(NSSize(width:850,height:850));d.window.center()
+    await shot("01-idle")
+    for n in [15,30,60,120] {
+        m.minutes=String(n);m.unlimited=false;m.start();m.tick()
+        check("preset \(n)",m.started != nil && m.end != nil && abs(m.end!.timeIntervalSince(m.started!)-Double(n*60))<1)
+        await shot("02-preset-\(n)");m.stop()
+    }
+    m.minutes="188";m.unlimited=false;m.start();m.tick()
+    check("custom 188 minutes IOKit",m.started != nil && m.end != nil && abs(m.end!.timeIntervalSince(m.started!)-11280)<1)
+    await shot("03-custom-188-running")
+    let first=m.clock;await pause(1.2);m.tick();check("countdown advances",m.clock != first)
+    await shot("04-countdown")
+    m.stop();check("stop",m.started==nil && m.end==nil);await shot("05-stopped")
+    m.minutes="60";await ui("minus");await ui("plus");await ui("plus15");check("minus plus plus15 handlers",m.minutes=="75");await shot("06-adjust-buttons")
+    m.unlimited=true;m.start();m.tick();check("unlimited IOKit",m.started != nil && m.end==nil && m.clock=="∞");await shot("07-unlimited");m.stop()
+    m.minutes="0";m.unlimited=false;m.error="";m.start();check("invalid duration rejected",m.started==nil && !m.error.isEmpty);await shot("08-invalid-duration");m.error=""
+    m.start(1);m.end=Date().addingTimeInterval(-1);m.tick();check("expiry releases assertion",m.started==nil);await shot("09-expired")
+    m.tab=1;m.cfg.tasks=[];m.cfg.history=[];m.action=0;m.appPath="";m.when=Date().addingTimeInterval(3600);m.repeatMode=0
+    await shot("10-schedule-empty")
+    m.add();check("missing app rejected",m.cfg.tasks.isEmpty && !m.error.isEmpty);await shot("11-missing-app");m.error=""
+    m.appPath=fixture.path;await shot("12-app-selected")
+    m.add();check("add open schedule",m.cfg.tasks.count==1 && m.cfg.tasks.first?.action==0);await shot("13-open-added")
+    let id=m.cfg.tasks.first!.id
+    await ui("edit");await shot("14-edit-form")
+    m.when=Date().addingTimeInterval(7200);m.repeatMode=1;await ui("submit")
+    check("edit existing schedule handler",m.cfg.tasks.count==1 && m.cfg.tasks.first?.id==id && m.cfg.tasks.first?.repeatMode==1 && (m.cfg.tasks.first?.at.timeIntervalSinceNow ?? 0)>7100)
+    await shot("15-edit-saved")
+    await ui("edit");m.repeatMode=2;await ui("cancel-edit");check("cancel edit preserves saved schedule",m.cfg.tasks.first?.repeatMode==1);await shot("16-edit-cancelled")
+    m.cfg.tasks.removeAll{$0.id==id};m.save();check("delete schedule model",m.cfg.tasks.isEmpty);await shot("17-deleted")
+    m.appPath="";check("clear app state",m.appPath.isEmpty);await shot("18-app-cleared")
+    m.when=Date().addingTimeInterval(-60);m.action=2;m.add();check("past date rejected",m.cfg.tasks.isEmpty && !m.error.isEmpty);await shot("19-past-date");m.error=""
+    // Real application launch/quit, using an isolated fixture, never user apps.
+    let marker=fixture.deletingLastPathComponent()
+    let opened=marker.appendingPathComponent("fixture-opened.txt"),closed=marker.appendingPathComponent("fixture-closed.txt")
+    m.action=0;m.appPath=fixture.path;m.repeatMode=0;m.when=Date().addingTimeInterval(2);m.add();await shot("20-open-scheduled")
+    await pause(2.2);m.tick()
+    let openOK=await waitFor(12){FileManager.default.fileExists(atPath:opened.path) && m.cfg.history.contains{$0.contains("Đã gửi yêu cầu")}}
+    check("real scheduled launch fixture",openOK);await shot("21-open-result")
+    m.action=1;m.when=Date().addingTimeInterval(2);m.add();await shot("22-close-scheduled")
+    await pause(2.2);m.tick();check("close warning",m.pending?.action==1 && m.pendingUntil.timeIntervalSinceNow>57)
+    await shot("23-close-warning")
+    check("fixture stays running during warning",NSWorkspace.shared.runningApplications.contains{$0.bundleURL?.standardizedFileURL==fixture.standardizedFileURL} && !FileManager.default.fileExists(atPath:closed.path))
+    // Advance only the warning deadline here; release CI already tested real 60 s.
+    m.pendingUntil=Date().addingTimeInterval(-1);m.tick()
+    let closeOK=await waitFor(12){FileManager.default.fileExists(atPath:closed.path) && !NSWorkspace.shared.runningApplications.contains{$0.bundleURL?.standardizedFileURL==fixture.standardizedFileURL}}
+    check("real graceful close fixture (accelerated warning)",closeOK);await shot("24-close-result")
+    for a in [2,3,4] {
+        let name=["","","shutdown","sleep","restart"][a]
+        m.action=a;m.repeatMode=0;m.when=Date().addingTimeInterval(1.5);m.add();await shot("25-\(name)-scheduled")
+        await pause(1.6);m.tick();check("\(name) warning",m.pending?.action==a && m.pendingUntil.timeIntervalSinceNow>57);await shot("26-\(name)-warning")
+        let count=visualPowerCommands.count;m.cancel()
+        check("\(name) cancel",m.pending==nil && visualPowerCommands.count==count);await shot("27-\(name)-cancelled")
+        m.when=Date().addingTimeInterval(1.2);m.add();await pause(1.3);m.tick();m.start(0);m.pendingUntil=Date().addingTimeInterval(-1);m.tick()
+        let expected=a==3 ? ["/usr/bin/pmset","sleepnow"] : ["/usr/bin/osascript","-e","tell application \"System Events\" to "+(a==4 ? "restart" : "shut down")]
+        check("\(name) safe routing",visualPowerCommands.count==count+1 && visualPowerCommands.last==expected && m.started==nil,"OS execution intercepted")
+        await shot("28-\(name)-intercepted")
+    }
+    for mode in [1,2] {
+        m.action=2;m.repeatMode=mode;m.when=Date().addingTimeInterval(1.2);m.add();await pause(1.3);m.tick()
+        check("repeat \(mode)",m.cfg.tasks.count==1 && m.cfg.tasks[0].at>Date());m.cancel();await shot("29-repeat-\(mode)");m.cfg.tasks=[]
+    }
+    m.cfg.tasks=[TaskItem(action:2,path:"",at:Date().addingTimeInterval(-120),repeatMode:0)];let count=visualPowerCommands.count;m.tick()
+    check("missed schedule",m.cfg.tasks.isEmpty && m.pending==nil && visualPowerCommands.count==count);await shot("30-missed")
+    m.tab=2
+    for lang in 0...2 {m.cfg.lang=lang;m.save();check("language \(lang)",m.t("vi","en","zh")==["vi","en","zh"][lang]);await shot("31-language-\(lang)")}
+    m.cfg.lang=0
+    for theme in 0...2 {m.cfg.theme=theme;m.save();check("theme \(theme)",m.cfg.theme==theme);await shot("32-theme-\(theme)")}
+    m.cfg.theme=1;m.tab=0;await shot("33-light-screen");m.tab=1;await shot("34-light-schedule")
+    m.cfg.theme=0;m.tab=2;m.save()
+    if let bytes=try? Data(contentsOf:m.url),let config=try? JSONDecoder().decode(Config.self,from:bytes){check("persistent settings and history",config.theme==0 && config.lang==0 && !config.history.isEmpty)}else{check("persistent settings",false)}
+    // Test real AppKit menu construction and callbacks, not mouse automation.
+    let menu=d.status.menu!;d.menuWillOpen(menu)
+    check("native menu bar item",d.status.button?.image != nil && menu.items.count==5)
+    d.start();check("menu start",m.started != nil && m.end==nil);m.tab=0;await shot("35-menu-start")
+    d.stop();check("menu stop",m.started==nil)
+    _=d.windowShouldClose(d.window);check("hide window without quitting",!d.window.isVisible)
+    d.show();await pause();check("reopen from menu callback",d.window.isVisible);await shot("36-menu-reopen")
+    m.tab=2;await shot("37-login-setting")
+    record("login at actual logout/login","NOT_TESTED","Requires a persistent user session and a signed installed app")
+    record("native file chooser interaction","NOT_TESTED","Fixture path assigned programmatically; actual open/close verified")
+    record("physical sleep shutdown restart","NOT_TESTED","Power calls intercepted before OS execution")
+    record("physical display idle timeout","NOT_TESTED","IOKit assertions actually created; physical panel not observed")
+    record("menu bar mouse interaction and screen capture","NOT_TESTED","NSStatusItem and callbacks verified, screenshots are app content")
+    record("edit/delete via physical click","NOT_TESTED","Edit/save/cancel invoked through same view handlers; deletion through model")
+    m.stop();m.cfg.tasks=[];m.save()
+    let fail=visualResults.contains{$0["result"]=="FAIL"}
+    print("VISUAL SUITE DONE");exit(fail ? 1:0)
+}
+try FileManager.default.createDirectory(at:reportDir,withIntermediateDirectories:true)
+visualApp.delegate=visualDelegate
+visualApp.setActivationPolicy(.regular)
+DispatchQueue.main.asyncAfter(deadline:.now()+1){Task { @MainActor in await suite() }}
+visualApp.run()

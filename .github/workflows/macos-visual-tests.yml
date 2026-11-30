@@ -1,0 +1,37 @@
+name: macOS visual feature verification
+on:
+  push:
+    branches: [main]
+    paths: ['test/visual/**','.github/workflows/macos-visual-tests.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare disposable visual harness
+        run: python3 test/visual/prepare-macos.py
+      - name: Compile native harness and real app fixture
+        run: |
+          set -euo pipefail
+          mkdir -p visual-work/ScheduleFixture.app/Contents/MacOS visual-results
+          cat > visual-work/ScheduleFixture.app/Contents/Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict><key>CFBundleExecutable</key><string>ScheduleFixture</string><key>CFBundleIdentifier</key><string>io.github.trisanghy.kso.visual.fixture</string><key>CFBundleName</key><string>ScheduleFixture</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
+          PLIST
+          swiftc test/integration/mac-fixture.swift -o visual-work/ScheduleFixture.app/Contents/MacOS/ScheduleFixture
+          codesign --force --sign - visual-work/ScheduleFixture.app
+          swiftc -swift-version 5 -target "$(uname -m)-apple-macos13.0" visual-work/main.swift -o visual-work/verify
+      - name: Run feature checks and capture actual SwiftUI windows
+        run: |
+          set -euo pipefail
+          KSO_TEST_CONFIG="$PWD/visual-work/settings.json" KSO_VISUAL_DIR="$PWD/visual-results" KSO_VISUAL_FIXTURE="$PWD/visual-work/ScheduleFixture.app" visual-work/verify | tee visual-results/log.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-visual-beta4
+          path: visual-results/
+          if-no-files-found: warn
