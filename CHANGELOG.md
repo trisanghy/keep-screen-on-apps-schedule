@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.0-beta.4
+
+- macOS: native SwiftUI visual overhaul, custom purple navigation, gradient timer, rounded preset controls, schedule and settings cards, app icon/path, editable schedules and clear app selection.
+- Keep the original scheduling and IOKit logic, local configuration and menu bar controls. Run integration and safe feature tests before publishing.
+
 ## 2.0.0-beta.3
 
 - Windows schedule/settings: rounded selector buttons and system popup menu; rounded date field and list cards; empty states, section headings and login toggle.
