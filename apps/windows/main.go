@@ -19,26 +19,26 @@ func save(){p:=file();os.MkdirAll(filepath.Dir(p),0700);b,_:=json.MarshalIndent(
 func load(){b,e:=os.ReadFile(file());if e==nil{json.Unmarshal(b,&cfg)};validTasks:=cfg.Tasks[:0];for _,t:=range cfg.Tasks{if t.Action>=0&&t.Action<=4&&t.Repeat>=0&&t.Repeat<=2{validTasks=append(validTasks,t)}};cfg.Tasks=validTasks;if cfg.Lang<0||cfg.Lang>2{cfg.Lang=0};if cfg.Theme<0||cfg.Theme>2{cfg.Theme=0}}
 func set(id int,s string){if controls[id]!=0&&get(id)!=s{call(u,"SetWindowTextW",controls[id],w(s))}}
 func get(id int)string{h:=controls[id];n:=call(u,"GetWindowTextLengthW",h);b:=make([]uint16,n+1);call(u,"GetWindowTextW",h,H(unsafe.Pointer(&b[0])),n+1);return syscall.UTF16ToString(b)}
-func send(id int,m,a,b H)H{return call(u,"SendMessageW",controls[id],m,a,b)}
+func send(id int,m,a,b H)H{if v,ok:=comboValues[id];ok{if m==0x14E{if int(a)>=0&&int(a)<len(v){comboSelection[id]=int(a);call(u,"SetWindowTextW",controls[id],w(v[int(a)]));call(u,"InvalidateRect",controls[id],0,0);return a};return ^H(0)};if m==0x147{return H(comboSelection[id])}};return call(u,"SendMessageW",controls[id],m,a,b)}
 func control(id,tab int,cls string,label [3]string,x,y,wi,he int,style H){h:=call(u,"CreateWindowExW",0,w(cls),w(tr(label)),0x40000000|0x10000000|style,H(x),H(y),H(wi),H(he),hwnd,H(id),instance,0);controls[id]=h;labels[id]=label;tabs[id]=tab;call(u,"SendMessageW",h,0x30,font,1)}
 func button(id,tab int,a,b,c string,x,y,wi,he int){control(id,tab,"BUTTON",[3]string{a,b,c},x,y,wi,he,0x10000|0xB)}
 func label(id,tab int,a,b,c string,x,y,wi,he int){control(id,tab,"STATIC",[3]string{a,b,c},x,y,wi,he,0)}
 func edit(id,tab int,s string,x,y,wi,he int){control(id,tab,"EDIT",[3]string{s,s,s},x,y,wi,he,0x00800000|0x10000|0x80);send(id,0xD3,3,0x00080008)}
-func combo(id,tab int,x,y,wi int){control(id,tab,"COMBOBOX",[3]string{},x,y,wi,180,0x10000|3|0x200000|0x210)}
-func choices(id int,items []string){send(id,0x14B,0,0);for _,s:=range items{send(id,0x143,0,w(s))};send(id,0x14E,0,0)}
+func combo(id,tab int,x,y,wi int){comboValues[id]=nil;comboSelection[id]=0;button(id,tab,"","","",x,y,wi,42)}
+func choices(id int,items []string){i:=comboSelection[id];if i<0||i>=len(items){i=0};comboValues[id]=items;send(id,0x14E,H(i),0)}
 func selected(id int)int{return int(send(id,0x147,0,0))}
 func actions()[]string{return []string{tx("Mở ứng dụng","Open app","打开应用"),tx("Đóng ứng dụng","Close app","关闭应用"),tx("Tắt máy","Shut down","关机"),tx("Chế độ ngủ","Sleep","睡眠"),tx("Khởi động lại","Restart","重启")}}
 func repeats()[]string{return []string{tx("Một lần","Once","一次"),tx("Hằng ngày","Daily","每天"),tx("Hằng tuần","Weekly","每周")}}
-func apply(){for id,s:=range labels{if s[0]!=""&&id!=12&&id!=22{set(id,tr(s))}};choices(21,actions());choices(25,repeats());choices(41,[]string{"Tiếng Việt","English","简体中文"});choices(42,[]string{tx("Tối","Dark","深色"),tx("Sáng","Light","浅色"),tx("Hệ thống","System","系统")});send(41,0x14E,H(cfg.Lang),0);send(42,0x14E,H(cfg.Theme),0);if brush!=0{call(g,"DeleteObject",brush);call(g,"DeleteObject",editBrush)};brush=call(g,"CreateSolidBrush",bg());editBrush=call(g,"CreateSolidBrush",panel());styleTitle();redraw();refresh()}
+func apply(){for id,s:=range labels{if s[0]!=""&&id!=12&&id!=22{set(id,tr(s))}};choices(21,actions());choices(25,repeats());choices(41,[]string{"Tiếng Việt","English","简体中文"});choices(42,[]string{tx("Tối","Dark","深色"),tx("Sáng","Light","浅色"),tx("Hệ thống","System","系统")});send(41,0x14E,H(cfg.Lang),0);send(42,0x14E,H(cfg.Theme),0);if brush!=0{call(g,"DeleteObject",brush);call(g,"DeleteObject",editBrush)};brush=call(g,"CreateSolidBrush",bg());editBrush=call(g,"CreateSolidBrush",panel());styleTitle();updateAppPicker();redraw();refresh()}
 func dark()bool{return cfg.Theme==0||cfg.Theme==2&&strings.TrimSpace(readTheme())!="0x1"}
 func readTheme()string{c:=exec.Command("reg","query","HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize","/v","AppsUseLightTheme");c.SysProcAttr=&syscall.SysProcAttr{HideWindow:true};b,_:=c.Output();s:=strings.Fields(string(b));if len(s)>0{return s[len(s)-1]};return "0x1"}
 var themeDark=true
 func bg()H{if themeDark{return rgb(16,13,27)};return rgb(246,243,251)}
 func panel()H{if themeDark{return rgb(31,25,45)};return rgb(255,255,255)}
 func fg()H{if themeDark{return rgb(245,241,255)};return rgb(35,27,51)}
-func showTab(t int){activeTab=t;for id,h:=range controls{n:=tabs[id];v:=H(0);if n==t||n==-1{v=5};call(u,"ShowWindow",h,v)};redraw();refresh()}
+func showTab(t int){activeTab=t;for id,h:=range controls{n:=tabs[id];v:=H(0);if n==t||n==-1{v=5};call(u,"ShowWindow",h,v)};syncEmpty();redraw();refresh()}
 func setup(){
- call(cc,"InitCommonControls");font=makeFont(17,400);titleFont=makeFont(25,650);smallFont=makeFont(13,400);timerFont=makeFont(47,600)
+ call(cc,"InitCommonControls");font=makeFont(17,400);titleFont=makeFont(25,650);smallFont=makeFont(13,400);timerFont=makeFont(47,600);sectionFont=makeFont(17,600)
  label(1,-1,"Keep Screen On","Keep Screen On","Keep Screen On",78,19,350,32);send(1,0x30,titleFont,1)
  label(5,-1,"APPS SCHEDULE","APPS SCHEDULE","APPS SCHEDULE",80,52,330,20);send(5,0x30,smallFont,1)
  label(6,-1,"NATIVE  /  2.0","NATIVE  /  2.0","NATIVE  /  2.0",466,31,108,22);send(6,0x30,smallFont,1)
@@ -54,27 +54,36 @@ func setup(){
  button(14,0,"−","−","−",316,480,65,40);button(15,0,"+","＋","＋",390,480,65,40);button(16,0,"+15","+15","+15",464,480,112,40)
  button(17,0,"Bắt đầu","Start","开始",24,541,270,49);button(18,0,"Dừng","Stop","停止",304,541,272,49)
  label(19,0,"Đóng cửa sổ để chạy nền.","Close window to run in background.","关闭窗口后后台运行。",24,609,550,25);send(19,0x30,smallFont,1)
- label(20,1,"Tạo lịch mới","New schedule","新建计划",40,153,520,25)
- combo(21,1,40,182,250);button(23,1,"Chọn ứng dụng","Select app","选择应用",301,181,259,35)
- label(24,1,"Chưa chọn ứng dụng","No application selected","未选择应用",40,220,520,24);send(24,0x30,smallFont,1)
- label(26,1,"Ngày giờ địa phương (YYYY-MM-DD HH:MM)","Local date and time (YYYY-MM-DD HH:MM)","本地日期时间 (YYYY-MM-DD HH:MM)",40,249,520,22);send(26,0x30,smallFont,1)
- edit(22,1,time.Now().Add(time.Hour).Format("2006-01-02 15:04"),40,275,250,34);combo(25,1,301,275,259)
- button(27,1,"Thêm lịch","Add schedule","添加计划",40,321,520,38)
- label(28,1,"Lịch sắp tới","Upcoming","即将执行",24,388,550,24)
- control(29,1,"LISTBOX",[3]string{},24,417,552,77,0x00800000|0x200000|1|0x10000|0x50)
- button(30,1,"Xóa lịch đã chọn","Delete selected","删除所选",24,503,552,33)
- label(31,1,"Nhật ký","History","记录",24,549,550,24);control(32,1,"LISTBOX",[3]string{},24,577,552,57,0x00800000|0x200000|0x50)
- label(40,2,"Ngôn ngữ / Language","Language","语言",40,159,520,27);combo(41,2,40,192,520)
- label(44,2,"Giao diện","Appearance","外观",40,247,520,27);combo(42,2,40,280,520)
- button(43,2,"Khởi động khi đăng nhập","Launch at login","登录时启动",40,343,520,43)
- label(45,2,"Cấu hình lưu trên máy. Lịch cần ứng dụng chạy nền.","Settings stay local. Schedules require the app running.","设置保存在本机，计划需要程序运行。",40,403,520,54);send(45,0x30,smallFont,1)
+ label(20,1,"Tạo lịch mới","New schedule","新建计划",40,151,520,25);send(20,0x30,sectionFont,1)
+ label(55,1,"Tác vụ","Action","任务",40,183,250,20);send(55,0x30,smallFont,1)
+ label(56,1,"Ứng dụng","Application","应用",301,183,259,20);send(56,0x30,smallFont,1)
+ combo(21,1,40,205,250);button(23,1,"Chọn ứng dụng","Select app","选择应用",301,205,259,42)
+ label(24,1,"Chưa chọn ứng dụng","No application selected","未选择应用",40,252,520,20);send(24,0x30,smallFont,1)
+ label(26,1,"Ngày giờ (YYYY-MM-DD HH:MM)","Date & time (YYYY-MM-DD HH:MM)","日期时间 (YYYY-MM-DD HH:MM)",40,279,250,20);send(26,0x30,smallFont,1)
+ label(57,1,"Lặp lại","Repeat","重复",301,279,259,20);send(57,0x30,smallFont,1)
+ control(22,1,"EDIT",[3]string{},52,312,226,25,0x10000|0x80);set(22,time.Now().Add(time.Hour).Format("2006-01-02 15:04"));send(22,0xD3,3,0x00030003)
+ combo(25,1,301,302,259);button(27,1,"Thêm lịch","Add schedule","添加计划",40,354,520,40)
+ label(28,1,"Lịch sắp tới","Upcoming","即将执行",40,420,350,24);send(28,0x30,sectionFont,1)
+ button(30,1,"Xóa lịch đã chọn","Delete selected","删除所选",394,415,166,32)
+ control(29,1,"LISTBOX",[3]string{},40,454,520,70,0x200000|1|0x10000|0x150|0x100)
+ label(58,1,"Chưa có lịch tác vụ","No upcoming tasks","暂无计划",40,465,520,26);center(58);send(58,0x30,smallFont,1)
+ label(31,1,"Nhật ký","History","记录",40,558,520,24);send(31,0x30,sectionFont,1)
+ control(32,1,"LISTBOX",[3]string{},40,588,520,47,0x200000|0x150|0x100)
+ label(59,1,"Chưa có hoạt động","No activity yet","暂无记录",40,598,520,26);center(59);send(59,0x30,smallFont,1)
+ label(60,2,"Cá nhân hóa","Personalization","个性化",40,151,520,26);send(60,0x30,sectionFont,1)
+ label(40,2,"Ngôn ngữ / Language","Language","语言",40,188,520,22);send(40,0x30,smallFont,1);combo(41,2,40,212,520)
+ label(44,2,"Giao diện","Appearance","外观",40,270,520,22);send(44,0x30,smallFont,1);combo(42,2,40,294,520)
+ label(61,2,"Chạy nền","Background","后台运行",40,380,520,26);send(61,0x30,sectionFont,1)
+ button(43,2,"Khởi động khi đăng nhập","Launch at login","登录时启动",40,419,520,48)
+ label(45,2,"Cấu hình lưu trên máy. Lịch cần ứng dụng chạy nền.","Settings stay local. Schedules require the app running.","设置保存在本机，计划需要程序运行。",40,480,520,44);send(45,0x30,smallFont,1)
+ label(62,2,"Keep Screen On  •  MIT License","Keep Screen On  •  MIT License","Keep Screen On  •  MIT License",40,559,520,24);send(62,0x30,smallFont,1)
  label(50,-1,"","","",24,653,385,28);button(51,-1,"Hủy tác vụ","Cancel action","取消任务",420,644,156,38)
  themeDark=dark();apply();showTab(0)
 }
 func keep(n int){stop();active=true;begin=time.Now();if n>0{end=begin.Add(time.Duration(n)*time.Minute)};if call(k,"SetThreadExecutionState",0x80000003)==0{active=false;message("SetThreadExecutionState failed")};refresh()}
 func stop(){call(k,"SetThreadExecutionState",0x80000000);active=false;end=time.Time{};refresh()}
 func refresh(){if controls[10]==0{return};s:=tx("Chưa bật giữ sáng","Screen awake is off","亮屏已关闭");clock:="00:00:00";if active{s=tx("● Đang giữ màn hình sáng","● Keeping screen on","● 正在保持亮屏");if end.IsZero(){clock="∞"}else{d:=int(time.Until(end).Seconds());if d<0{d=0};clock=fmt.Sprintf("%02d:%02d:%02d",d/3600,d/60%60,d%60)}};set(10,s);set(11,clock);v:=H(0);if active{v=100;if !end.IsZero(){frac:=100*time.Until(end).Seconds()/end.Sub(begin).Seconds();if frac<0{frac=0};if frac>100{frac=100};v=H(frac)}};if progressValue!=v{progressValue=v;call(u,"InvalidateRect",controls[52],0,0)};call(u,"EnableWindow",controls[18],map[bool]H{true:1,false:0}[active]);if pending!=nil{set(50,actions()[pending.Action]+" • "+fmt.Sprint(int(time.Until(pendingUntil).Seconds()))+"s");call(u,"ShowWindow",controls[51],5)}else{set(50,"");call(u,"ShowWindow",controls[51],0)}}
-func lists(){send(29,0x184,0,0);for _,t:=range cfg.Tasks{send(29,0x180,0,w(t.At.Format("2006-01-02 15:04")+" · "+actions()[t.Action]+" · "+filepath.Base(t.Path)))};send(32,0x184,0,0);for _,s:=range cfg.History{send(32,0x180,0,w(s))}}
+func lists(){send(29,0x184,0,0);for _,t:=range cfg.Tasks{send(29,0x180,0,w(t.At.Format("2006-01-02 15:04")+" · "+actions()[t.Action]+" · "+filepath.Base(t.Path)))};send(32,0x184,0,0);for _,s:=range cfg.History{send(32,0x180,0,w(s))};syncEmpty()}
 func log(t Task,s string){cfg.History=append([]string{time.Now().Format("01-02 15:04")+" · "+actions()[t.Action]+" · "+s},cfg.History...);if len(cfg.History)>100{cfg.History=cfg.History[:100]};save();lists()}
 func message(s string){call(u,"MessageBoxW",hwnd,w(s),w("Keep Screen On"),0x40)}
 func chooseApp(){b:=make([]uint16,4096);filter:=append(append(syscall.StringToUTF16("Applications (*.exe)"),syscall.StringToUTF16("*.exe")...),0);o:=OpenFile{Owner:hwnd,Filter:ptr(&filter[0]),File:ptr(&b[0]),MaxFile:uint32(len(b)),Flags:0x1000|0x800|0x80000};o.Size=uint32(unsafe.Sizeof(o));if call(cd,"GetOpenFileNameW",ptr(&o))!=0{appPath=syscall.UTF16ToString(b);set(24,appPath)}}
@@ -83,7 +92,7 @@ func tick(){now:=time.Now();if active&&!end.IsZero()&&!now.Before(end){stop()};i
 func show(){call(u,"ShowWindow",hwnd,5);call(u,"SetForegroundWindow",hwnd)}
 func cancel(){if pending!=nil{t:=*pending;pending=nil;log(t,tx("Đã hủy","Cancelled","已取消"));refresh()}}
 func login(){p,_:=os.Executable();key:="HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";var c *exec.Cmd;if cfg.Login{c=exec.Command("reg","add",key,"/v","KeepScreenOn","/t","REG_SZ","/d","\""+p+"\"","/f")}else{c=exec.Command("reg","delete",key,"/v","KeepScreenOn","/f")};c.SysProcAttr=&syscall.SysProcAttr{HideWindow:true};if e:=c.Run();e!=nil&&cfg.Login{cfg.Login=false;message(e.Error())};save()}
-func command(id int,code int){switch id{case 2,3,4:showTab(id-2);case 100,101,102,103:unlimited=false;set(12,strconv.Itoa([]int{15,30,60,120}[id-100]));case 104:unlimited=true;set(12,"∞");case 12:if code==0x300&&get(12)!="∞"{unlimited=false};case 14,15,16:n,_:=strconv.Atoi(get(12));n+=map[int]int{14:-1,15:1,16:15}[id];if n<1{n=1};if n>10080{n=10080};unlimited=false;set(12,strconv.Itoa(n));case 17:if unlimited{keep(0)}else{n,e:=strconv.Atoi(get(12));if e!=nil||n<1||n>10080{message("1–10080 minutes");return};keep(n)};case 18:stop();case 23:chooseApp();case 27:at,e:=time.ParseInLocation("2006-01-02 15:04",get(22),time.Local);t:=Task{ID:fmt.Sprint(time.Now().UnixNano()),Action:selected(21),Repeat:selected(25),At:at,Path:appPath};if e!=nil||valid(t,time.Now())!=nil||len(cfg.Tasks)>=200{message(tx("Kiểm tra ngày giờ và ứng dụng","Check date/time and app","检查日期和应用"));return};if t.Action>=2{t.Path=""};cfg.Tasks=append(cfg.Tasks,t);save();lists();case 30:i:=selectedList();if i>=0&&i<len(cfg.Tasks){cfg.Tasks=append(cfg.Tasks[:i],cfg.Tasks[i+1:]...);save();lists()};case 41:if code==1{n:=selected(41);if n>=0&&n<=2{cfg.Lang=n;save();apply();lists()}};case 42:if code==1{n:=selected(42);if n>=0&&n<=2{cfg.Theme=n;themeDark=dark();save();apply()}};case 43:cfg.Login=!cfg.Login;login();redraw();case 51:cancel();case 201:show();case 202:keep(0);case 203:stop();case 204:cancel();case 205:quitting=true;call(u,"DestroyWindow",hwnd)}}
+func command(id int,code int){if _,ok:=comboValues[id];ok&&code==0{chooseCombo(id);return};switch id{case 2,3,4:showTab(id-2);case 100,101,102,103:unlimited=false;set(12,strconv.Itoa([]int{15,30,60,120}[id-100]));case 104:unlimited=true;set(12,"∞");case 12:if code==0x300&&get(12)!="∞"{unlimited=false};case 14,15,16:n,_:=strconv.Atoi(get(12));n+=map[int]int{14:-1,15:1,16:15}[id];if n<1{n=1};if n>10080{n=10080};unlimited=false;set(12,strconv.Itoa(n));case 17:if unlimited{keep(0)}else{n,e:=strconv.Atoi(get(12));if e!=nil||n<1||n>10080{message("1–10080 minutes");return};keep(n)};case 18:stop();case 21:if code==1{updateAppPicker()};case 23:chooseApp();case 27:at,e:=time.ParseInLocation("2006-01-02 15:04",get(22),time.Local);t:=Task{ID:fmt.Sprint(time.Now().UnixNano()),Action:selected(21),Repeat:selected(25),At:at,Path:appPath};if e!=nil||valid(t,time.Now())!=nil||len(cfg.Tasks)>=200{message(tx("Kiểm tra ngày giờ và ứng dụng","Check date/time and app","检查日期和应用"));return};if t.Action>=2{t.Path=""};cfg.Tasks=append(cfg.Tasks,t);save();lists();case 30:i:=selectedList();if i>=0&&i<len(cfg.Tasks){cfg.Tasks=append(cfg.Tasks[:i],cfg.Tasks[i+1:]...);save();lists()};case 41:if code==1{n:=selected(41);if n>=0&&n<=2{cfg.Lang=n;save();apply();lists()}};case 42:if code==1{n:=selected(42);if n>=0&&n<=2{cfg.Theme=n;themeDark=dark();save();apply()}};case 43:cfg.Login=!cfg.Login;login();redraw();case 51:cancel();case 201:show();case 202:keep(0);case 203:stop();case 204:cancel();case 205:quitting=true;call(u,"DestroyWindow",hwnd)}}
 func selectedList()int{return int(send(29,0x188,0,0))}
 func tray(add bool){n:=Notify{Wnd:hwnd,ID:1,Flags:7,Callback:0x8001,Icon:icon};n.Size=uint32(unsafe.Sizeof(n));copy(n.Tip[:],syscall.StringToUTF16("Keep Screen On - Apps Schedule"));op:=H(0);if !add{op=2};call(sh,"Shell_NotifyIconW",op,ptr(&n))}
 func trayMenu(){m:=call(u,"CreatePopupMenu");for i,s:=range []string{tx("Mở cửa sổ","Open window","打开窗口"),tx("Giữ sáng không giới hạn","Keep on indefinitely","无限亮屏"),tx("Dừng","Stop","停止"),tx("Hủy tác vụ","Cancel pending","取消任务"),tx("Thoát","Quit","退出")}{call(u,"AppendMenuW",m,0,H(201+i),w(s))};var p Point;call(u,"GetCursorPos",ptr(&p));call(u,"SetForegroundWindow",hwnd);call(u,"TrackPopupMenu",m,2,H(p.X),H(p.Y),0,hwnd,0);call(u,"DestroyMenu",m)}

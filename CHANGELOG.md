@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-beta.3
+
+- Windows schedule/settings: rounded selector buttons and system popup menu; rounded date field and list cards; empty states, section headings and login toggle.
+- Preserve existing scheduler, local configuration, translations and native runtime.
+- Run open/close integration and safe Windows feature tests before release.
+
 ## 2.0.0-beta.2
 
 - Windows: custom GDI rounded controls, purple selected states, centered timer, progress card, dark/light palettes and native title-bar styling.

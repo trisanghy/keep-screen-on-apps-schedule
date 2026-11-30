@@ -14,6 +14,10 @@ Keep Screen On – Apps Schedule là tiện ích dành cho Windows 11 và macOS,
 
 <p align="center"><img src="assets/icon.svg" alt="Biểu tượng native Keep Screen On" width="140"></p>
 
+## Native 2.0.0-beta.3 – cập nhật giao diện Windows
+
+Lịch tác vụ và Cài đặt dùng ô chọn dạng nút bo góc, mũi tên vẽ riêng, ô ngày giờ viền tím nhẹ, danh sách có thẻ và trạng thái trống, công tắc khởi động khi đăng nhập. Menu xổ xuống dùng menu hệ thống, không thêm Electron hay WebView. [Theo dõi build](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions); ảnh và bộ cài beta.3 chỉ công bố khi CI thành công.
+
 ## Native 2.0.0-beta.2 – đã phát hành
 
 [**Tải beta.2**](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0-beta.2) · [Windows x64 Portable](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.2/Keep-Screen-On-2.0.0-beta.2-amd64-Portable.exe) · [Windows x64 Setup](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.2/Keep-Screen-On-2.0.0-beta.2-amd64-Setup.exe) · [Mac Universal DMG](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.2/Keep-Screen-On-2.0.0-beta.2-mac-universal.dmg) · [Mac ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.2/Keep-Screen-On-2.0.0-beta.2-mac-universal.zip)
