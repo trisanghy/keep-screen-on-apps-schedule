@@ -1,0 +1,54 @@
+{
+  "name": "keep-screen-on-apps-schedule",
+  "version": "1.0.0-beta.1",
+  "description": "Keep displays awake and schedule apps and power actions.",
+  "author": "trisanghy",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^40.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "io.github.trisanghy.keepscreenon",
+    "productName": "Keep Screen On - Apps Schedule",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "artifactName": "Keep-Screen-On-${version}-${arch}-${target}.${ext}"
+    },
+    "nsis": {
+      "artifactName": "Keep-Screen-On-${version}-${arch}-Setup.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "portable": {
+      "artifactName": "Keep-Screen-On-${version}-${arch}-Portable.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.utilities",
+      "artifactName": "Keep-Screen-On-${version}-mac-${arch}.${ext}",
+      "identity": null
+    },
+    "dmg": {
+      "sign": false
+    }
+  }
+}

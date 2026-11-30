@@ -1,0 +1,79 @@
+name: Build and beta release
+on:
+  push:
+    branches: [main]
+    paths: ['src/**','test/**','package.json','.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-release
+  cancel-in-progress: false
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x64
+            args: --win --x64
+            capture: true
+          - os: windows-latest
+            arch: arm64
+            args: --win --arm64
+            capture: false
+          - os: macos-15
+            arch: universal
+            args: --mac --universal
+            capture: true
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: npm test
+      - run: npx electron-builder ${{ matrix.args }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - if: matrix.capture
+        run: npm start -- --capture
+        env:
+          KSO_CAPTURE_DIR: screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.zip
+          if-no-files-found: error
+      - if: matrix.capture
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: screenshots/*.png
+          if-no-files-found: error
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: publish
+          merge-multiple: true
+      - name: Publish immutable beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$(node -p "require('./package.json').version")"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "Release already exists; bump version for a new release."; exit 0; fi
+          cd publish
+          sha256sum *.exe *.dmg *.zip *.png > SHA256SUMS.txt
+          gh release create "$tag" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Keep Screen On – Apps Schedule $tag" --notes "Unsigned beta. Packages and actual Electron window captures from CI. Power and tray behavior require real-device verification."

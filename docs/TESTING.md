@@ -1,0 +1,3 @@
+# Kiểm thử / Testing
+
+Run `npm install` and `npm test`. CI captures the actual Electron renderer window on Windows x64 and macOS; these images are not a verification of native tray or power commands. Before stable: test real Intel/AMD Windows 11, Windows ARM64, Apple Silicon and Intel Mac; confirm timeout, unlimited, tray restore, quit, login startup, local persistence, recurrence after clock change, cancellation, app open/close including unsaved files, and shutdown/restart/sleep on a disposable test machine. Never run destructive power tests in CI. Verify all release asset checksums. Record OS version, architecture, outcomes, and native tray screenshots. macOS automation can request permission. Do not disable OS security globally.
