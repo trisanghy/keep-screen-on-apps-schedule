@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.0-beta.7
+
+- Windows: DPI-aware window, scaled controls/fonts, fit to monitor work area, centered initial window and minimalist custom caption glyphs.
+
 ## 2.0.0-beta.6
 
 - Windows: integrated client-area title bar, native DWM rounded corners in restored windows, custom minimize/maximize/restore/close, draggable header and resize hit-testing. Close still hides to tray.
