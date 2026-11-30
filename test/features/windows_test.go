@@ -11,7 +11,7 @@ func TestNativeFeatures(t *testing.T){
  cls:=w("KSOFeatureHarness")
  wc:=WC{Proc:syscall.NewCallback(wnd),Instance:instance,Icon:icon,Cursor:call(u,"LoadCursorW",0,32512),Class:cls};wc.Size=uint32(unsafe.Sizeof(wc))
  if call(u,"RegisterClassExW",ptr(&wc))==0{t.Fatal("register window")}
- hwnd=call(u,"CreateWindowExW",0,cls,w("Feature tests"),0x00CA0000,10,10,620,765,0,0,instance,0)
+ hwnd=call(u,"CreateWindowExW",0,cls,w("Feature tests"),0x00CA0000,10,10,790,780,0,0,instance,0)
  if hwnd==0{t.Fatal("create window")};setup();show();defer func(){quitting=true;call(u,"DestroyWindow",hwnd)}()
  check:=func(name string,ok bool){t.Helper();if !ok{t.Fatal(name)};t.Log("PASS "+name)}
  set(12,"188");command(17,0);check("keyboard custom duration and actual SetThreadExecutionState",active&&end.Sub(begin)==188*time.Minute)
@@ -26,7 +26,7 @@ func TestNativeFeatures(t *testing.T){
  for i:=0;i<3;i++{send(42,0x14E,H(i),0);command(42,1);check("theme "+string(rune('0'+i)),cfg.Theme==i)}
  send(42,0x14E,0,0);command(42,1)
  showTab(1);send(21,0x14E,2,0);send(25,0x14E,0,0);set(22,time.Now().Add(time.Hour).Format("2006-01-02 15:04"));command(27,0);check("add schedule from controls",len(cfg.Tasks)==1)
- send(29,0x186,0,0);command(30,0);check("delete selected schedule",len(cfg.Tasks)==0)
+ send(29,0x186,0,0);command(68,0);check("edit selection",editingID==cfg.Tasks[0].ID);oldID:=editingID;send(25,0x14E,1,0);set(22,time.Now().Add(2*time.Hour).Format("2006-01-02 15:04"));command(27,0);check("save edited schedule",len(cfg.Tasks)==1&&cfg.Tasks[0].ID==oldID&&cfg.Tasks[0].Repeat==1&&editingID=="");send(29,0x186,0,0);command(30,0);check("delete selected schedule",len(cfg.Tasks)==0);send(25,0x14E,0,0)
  for _,a:=range []int{2,3,4}{
   cfg.Tasks=[]Task{{ID:"cancel",Action:a,At:time.Now().Add(-time.Second)}};tick()
   check("power warning "+actions()[a],pending!=nil&&pending.Action==a&&time.Until(pendingUntil)>58*time.Second)

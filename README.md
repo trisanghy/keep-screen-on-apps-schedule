@@ -14,6 +14,10 @@ Keep Screen On – Apps Schedule là tiện ích dành cho Windows 11 và macOS,
 
 <p align="center"><img src="assets/icon.svg" alt="Biểu tượng native Keep Screen On" width="140"></p>
 
+## Native 2.0.0-beta.5 – đồng bộ Windows và macOS
+
+Windows dùng bố cục, gradient tím, điều hướng icon, các preset, năm nút tác vụ, thẻ cài đặt và chỉnh sửa lịch tương ứng macOS. Vẫn dùng Win32/GDI native. [Build và kiểm thử](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions).
+
 ## Native 2.0.0-beta.4 – giao diện macOS mới
 
 Thiết kế SwiftUI native theo concept tím: điều hướng có icon, gradient, đồng hồ lớn, nút thời gian, thẻ lịch, chọn ứng dụng, menu chỉnh sửa/xóa lịch, cài đặt nhóm và công tắc. Giữ nguyên dữ liệu Native, IOKit và scheduler. Ảnh thực tế và bộ cài mới chỉ công bố khi CI hoàn tất. [Actions](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions).

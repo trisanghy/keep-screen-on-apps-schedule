@@ -13,7 +13,7 @@ func TestVisualFeatures(t *testing.T){
  cfg=Config{Lang:0};instance=call(k,"GetModuleHandleW",0);icon=call(u,"LoadIconW",0,32512)
  cls:=syscall.StringToUTF16("KSOVisualHarness");wc:=WC{Proc:syscall.NewCallback(wnd),Instance:instance,Icon:icon,Cursor:call(u,"LoadCursorW",0,32512),Class:ptr(&cls[0])};wc.Size=uint32(unsafe.Sizeof(wc))
  if call(u,"RegisterClassExW",ptr(&wc))==0{t.Fatal("register window")}
- hwnd=call(u,"CreateWindowExW",0,ptr(&cls[0]),w("Keep Screen On – Apps Schedule | CI test"),0x00CA0000,10,10,620,765,0,0,instance,0)
+ hwnd=call(u,"CreateWindowExW",0,ptr(&cls[0]),w("Keep Screen On – Apps Schedule | CI test"),0x00CA0000,10,10,790,780,0,0,instance,0)
  if hwnd==0{t.Fatal("create window")};setup();show();lists()
  defer func(){stop();quitting=true;call(u,"DestroyWindow",hwnd);exec.Command("reg","delete","HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run","/v","KeepScreenOnVisualTest","/f").Run()}()
  results:=[]map[string]string{}
@@ -49,7 +49,7 @@ func TestVisualFeatures(t *testing.T){
  appPath="";selectValue(21,0);set(22,time.Now().Add(time.Hour).Format("2006-01-02 15:04"));visualMessage="";click(27);check("missing app rejected",len(cfg.Tasks)==0&&visualMessage!="");shot("11-missing-app");refresh()
  appPath=fixture;updateAppPicker();shot("12-app-selected")
  selectValue(25,0);click(27);check("add open schedule",len(cfg.Tasks)==1&&cfg.Tasks[0].Action==0);shot("13-open-added")
- send(29,0x186,0,0);click(30);check("delete schedule",len(cfg.Tasks)==0);shot("14-deleted")
+ send(29,0x186,0,0);click(68);check("edit existing",editingID==cfg.Tasks[0].ID);shot("13-edit-form");oldID:=editingID;selectValue(25,1);set(22,time.Now().Add(2*time.Hour).Format("2006-01-02 15:04"));click(27);check("save edited schedule",len(cfg.Tasks)==1&&cfg.Tasks[0].ID==oldID&&cfg.Tasks[0].Repeat==1&&editingID=="");shot("13-edit-saved");send(29,0x186,0,0);click(68);selectValue(25,2);click(66);check("cancel edit preserves schedule",cfg.Tasks[0].Repeat==1&&editingID=="");shot("13-edit-cancelled");send(29,0x186,0,0);click(30);check("delete schedule",len(cfg.Tasks)==0);shot("14-deleted");selectValue(25,0)
  selectValue(21,2);check("power picker disabled",call(u,"IsWindowEnabled",controls[23])==0);set(22,time.Now().Add(-time.Hour).Format("2006-01-02 15:04"));visualMessage="";click(27);check("past schedule rejected",len(cfg.Tasks)==0&&visualMessage!="");shot("15-past-date");refresh()
  // Actual open/close of dedicated fixture only. Accelerate warning deadline; release integration already checked 60s.
  selectValue(21,0);appPath=fixture;updateAppPicker();cfg.Tasks=[]Task{{ID:"open",Action:0,Path:fixture,At:time.Now().Add(time.Second)}};save();lists();shot("16-open-scheduled");time.Sleep(time.Second);tick()
@@ -80,6 +80,6 @@ func TestVisualFeatures(t *testing.T){
  record("actual monitor idle timeout","NOT_TESTED","Execution state API called; physical monitor not observed")
  record("login after reboot","NOT_TESTED","Isolated registry add and remove only")
  record("native file chooser and tray popup clicks","NOT_TESTED","Fixture path assigned; callbacks and UI controls exercised")
- record("edit existing schedule","NOT_IMPLEMENTED","Windows currently supports add and delete only")
+
  record("invalid input dialog visual","NOT_TESTED","Test harness redirects modal text to footer to avoid blocking")
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.0-beta.5
+
+- Windows: macOS-inspired native GDI layout, gradient timer/navigation, action buttons, grouped settings, rounded inputs and schedule editing/clear app selection.
+- Preserve settings, schedule execution and tray behavior. Add edit/save/cancel tests.
+
 ## 2.0.0-beta.4
 
 - macOS: native SwiftUI visual overhaul, custom purple navigation, gradient timer, rounded preset controls, schedule and settings cards, app icon/path, editable schedules and clear app selection.
