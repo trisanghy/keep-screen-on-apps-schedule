@@ -1,10 +1,10 @@
 //go:build windows
 package main
-import("syscall";"math")
+import("syscall";"math";"runtime")
 var gdip=syscall.NewLazyDLL("gdiplus.dll")
 var gdipToken H
 type gdipInput struct{Version uint32;Callback H;NoThread,NoCodecs int32}
-func initGdip()bool{if gdipToken!=0{return true};in:=gdipInput{Version:1};return call(gdip,"GdiplusStartup",ptr(&gdipToken),ptr(&in),0)==0&&gdipToken!=0}
+func initGdip()bool{if runtime.GOARCH!="amd64"{return false};if gdipToken!=0{return true};in:=gdipInput{Version:1};return call(gdip,"GdiplusStartup",ptr(&gdipToken),ptr(&in),0)==0&&gdipToken!=0}
 func fp(n float32)H{return H(math.Float32bits(n))}
 func argb(c H)H{return 0xff000000|((c&255)<<16)|(c&0xff00)|((c>>16)&255)}
 func graphics(dc H)H{if !initGdip(){return 0};var gr H;if call(gdip,"GdipCreateFromHDC",dc,ptr(&gr))!=0{return 0};call(gdip,"GdipSetSmoothingMode",gr,4);call(gdip,"GdipSetPixelOffsetMode",gr,4);return gr}

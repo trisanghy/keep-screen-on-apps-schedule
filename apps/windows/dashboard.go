@@ -15,11 +15,11 @@ func scaledRect(q Rect)Rect{return Rect{scale(q.Left),scale(q.Top),scale(q.Right
 func layoutFrame(){
  if controls[332]==0{return};var r Rect;call(u,"GetClientRect",hwnd,ptr(&r));if r.Right<=0||r.Bottom<=0{return}
  frameW,frameH=unscale(r.Right),unscale(r.Bottom);frameOffset=0
- wideLayout=frameW>=1080&&frameH>=650
+ wideLayout=frameW>=1180&&frameH>=710
  l,right:=int32(24),frameW-24;top:=int32(140);bottom:=frameH-62
  if wideLayout{l=224;top=94}
  if bottom<top+540&&!wideLayout{bottom=top+540}
- if bottom<top+540&&wideLayout{bottom=top+540}
+ 
  width:=right-l
  panels=map[string]Rect{}
  panels["nav"]=Rect{22,78,frameW-22,134}
@@ -33,7 +33,7 @@ func layoutFrame(){
  panels["info"]=Rect{l,top+435,right,top+503}
  panels["picker"]=Rect{l,top,right,bottom}
  if wideLayout{
-  mid:=l+width*59/100;gap:=16
+  mid:=l+width*59/100;gap:=int32(16)
   panels["hero"]=Rect{l,top,mid,bottom-46};panels["screenControls"]=Rect{mid+gap,top,right,bottom-46}
   panels["form"]=Rect{l,top,mid,top+310}
   panels["upcoming"]=Rect{l,top+324,mid,bottom}
@@ -56,7 +56,7 @@ func layoutFrame(){
   case 0:
    if id==19{dst=box(l,bottom-16,width,24)}else if id==10||id==11||id==53||id==52{
     p:=panels["hero"];h:=p.Bottom-p.Top
-    switch id{case 10:dst=box(p.Left+18,p.Top+h*18/100,p.Right-p.Left-36,32);case 11:dst=box(p.Left+18,p.Top+h*35/100,p.Right-p.Left-36,84);case 53:dst=box(p.Left+18,p.Top+h*61/100,p.Right-p.Left-36,24);case 52:dst=box(p.Left+26,p.Bottom-22,p.Right-p.Left-52,8)}
+    centerY:=p.Top+h/2;switch id{case 10:dst=box(p.Left+18,centerY-81,p.Right-p.Left-36,28);case 11:dst=box(p.Left+18,centerY-43,p.Right-p.Left-36,84);case 53:dst=box(p.Left+18,centerY+45,p.Right-p.Left-36,24);case 52:dst=box(p.Left+26,p.Bottom-22,p.Right-p.Left-52,8)}
    }else if wideLayout{p:=panels["screenControls"];ww:=p.Right-p.Left;xx:=p.Left+18;ww-=36
     switch id{case 54:dst=box(xx,p.Top+24,ww,28)
     case 100,101,102,103,104:idx:=int32(id-100);bw:=(ww-8)/2;dst=box(xx+(idx%2)*(bw+8),p.Top+70+(idx/2)*56,bw,46);if id==104{dst.Right=xx+ww}
@@ -68,7 +68,7 @@ func layoutFrame(){
    }else{dst=remap(q,Rect{24,370,749,610},Rect{l,370,right,610})}
   case 1:
    switch id{case 28,67,68,30,340:
-    p:=panels["upcoming"];ww:=p.Right-p.Left;switch id{case 28:dst=box(p.Left+18,p.Top+13,ww-345,26);case 67:dst=box(p.Right-320,p.Top+16,30,22);case 340:dst=box(p.Right-286,p.Top+8,92,35);case 68:dst=box(p.Right-188,p.Top+8,94,35);case 30:dst=box(p.Right-88,p.Top+8,70,35)}
+    p:=panels["upcoming"];ww:=p.Right-p.Left;switch id{case 28:dst=box(p.Left+18,p.Top+13,ww-348,26);case 67:dst=box(p.Right-324,p.Top+16,34,22);case 340:dst=box(p.Right-286,p.Top+8,92,35);case 68:dst=box(p.Right-188,p.Top+8,94,35);case 30:dst=box(p.Right-88,p.Top+8,70,35)}
    case 29,58:p:=panels["upcoming"];dst=box(p.Left+18,p.Top+52,p.Right-p.Left-49,p.Bottom-p.Top-60);if id==58{dst=box(p.Left+18,(p.Top+52+p.Bottom)/2-12,p.Right-p.Left-36,24)}
    case 31,32,59,341:p:=panels["history"];switch id{case 31:dst=box(p.Left+18,p.Top+12,p.Right-p.Left-142,26);case 341:dst=box(p.Right-112,p.Top+7,94,34);case 32:dst=box(p.Left+18,p.Top+49,p.Right-p.Left-49,p.Bottom-p.Top-57);case 59:dst=box(p.Left+18,(p.Top+49+p.Bottom)/2-12,p.Right-p.Left-36,24)}
    case 342,343,344:p:=panels["status"];switch id{case 342:dst=box(p.Left+18,p.Top+12,p.Right-p.Left-36,27);case 343:dst=box(p.Left+18,p.Top+49,p.Right-p.Left-36,30);case 344:dst=box(p.Left+18,p.Top+89,p.Right-p.Left-36,28)}
