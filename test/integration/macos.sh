@@ -12,7 +12,7 @@ cat > "$fixture/Contents/Info.plist" <<'PLIST'
 PLIST
 swiftc test/integration/mac-fixture.swift -o "$fixture/Contents/MacOS/ScheduleFixture"
 codesign --force --sign - "$fixture"
-ditto -x -k download/Keep-Screen-On-2.0.0-beta.5-mac-universal.zip "$work"
+ditto -x -k download/Keep-Screen-On-2.0.0-beta.6-mac-universal.zip "$work"
 app="$work/Keep Screen On - Apps Schedule.app"
 codesign --verify --deep --strict "$app"
 python3 - "$work" "$report" <<'PY'
@@ -53,7 +53,7 @@ try:
     assert not state['tasks'],'One-time tasks remain'
     assert any('Open app' in x and 'Requested' in x for x in state['history']),state
     assert any('Close app' in x and 'Requested' in x for x in state['history']),state
-    (report/'macos.json').write_text(json.dumps(dict(platform='macOS',version='v2.0.0-beta.5',result='PASS',openScheduled=iso(open_at),openActual=iso(o),closeScheduled=iso(close_at),closeActual=iso(z),openDelaySeconds=o-open_at,closeDelaySeconds=z-close_at,gracefulExit=True,history=state['history'],oneTimeTasksRemaining=len(state['tasks'])),indent=2))
+    (report/'macos.json').write_text(json.dumps(dict(platform='macOS',version='v2.0.0-beta.6',result='PASS',openScheduled=iso(open_at),openActual=iso(o),closeScheduled=iso(close_at),closeActual=iso(z),openDelaySeconds=o-open_at,closeDelaySeconds=z-close_at,gracefulExit=True,history=state['history'],oneTimeTasksRemaining=len(state['tasks'])),indent=2))
     print('PASS graceful close',iso(z),flush=True)
 finally:
     if cfg.exists():

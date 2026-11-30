@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.0-beta.6
+
+- Windows: integrated client-area title bar, native DWM rounded corners in restored windows, custom minimize/maximize/restore/close, draggable header and resize hit-testing. Close still hides to tray.
+
 ## 2.0.0-beta.5
 
 - Windows: macOS-inspired native GDI layout, gradient timer/navigation, action buttons, grouped settings, rounded inputs and schedule editing/clear app selection.

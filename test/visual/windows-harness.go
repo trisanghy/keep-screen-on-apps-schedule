@@ -13,7 +13,7 @@ func TestVisualFeatures(t *testing.T){
  cfg=Config{Lang:0};instance=call(k,"GetModuleHandleW",0);icon=call(u,"LoadIconW",0,32512)
  cls:=syscall.StringToUTF16("KSOVisualHarness");wc:=WC{Proc:syscall.NewCallback(wnd),Instance:instance,Icon:icon,Cursor:call(u,"LoadCursorW",0,32512),Class:ptr(&cls[0])};wc.Size=uint32(unsafe.Sizeof(wc))
  if call(u,"RegisterClassExW",ptr(&wc))==0{t.Fatal("register window")}
- hwnd=call(u,"CreateWindowExW",0,ptr(&cls[0]),w("Keep Screen On – Apps Schedule | CI test"),0x00CA0000,10,10,790,780,0,0,instance,0)
+ hwnd=call(u,"CreateWindowExW",0,ptr(&cls[0]),w("Keep Screen On – Apps Schedule | CI test"),0x00CF0000,10,10,790,780,0,0,instance,0)
  if hwnd==0{t.Fatal("create window")};setup();show();lists()
  defer func(){stop();quitting=true;call(u,"DestroyWindow",hwnd);exec.Command("reg","delete","HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run","/v","KeepScreenOnVisualTest","/f").Run()}()
  results:=[]map[string]string{}
@@ -36,7 +36,7 @@ func TestVisualFeatures(t *testing.T){
  selectValue:=func(id,n int){send(id,0x14E,H(n),0);command(id,1);pump()}
  wait:=func(seconds int,cond func()bool)bool{until:=time.Now().Add(time.Duration(seconds)*time.Second);for time.Now().Before(until){pump();if cond(){return true};time.Sleep(200*time.Millisecond)};return cond()}
  exists:=func(p string)bool{_,e:=os.Stat(p);return e==nil}
- shot("01-idle")
+ shot("01-idle");check("integrated caption controls",controls[80]!=0&&controls[81]!=0&&controls[82]!=0);click(80);check("custom minimize",call(u,"IsIconic",hwnd)!=0);call(u,"ShowWindow",hwnd,9);pump();click(81);check("custom maximize",call(u,"IsZoomed",hwnd)!=0);shot("01-maximized");click(81);check("custom restore",call(u,"IsZoomed",hwnd)==0);shot("01-restored");click(82);check("custom close hides to tray",call(u,"IsWindowVisible",hwnd)==0);command(201,0);pump();shot("01-reopened")
  for i,n:=range []int{15,30,60,120}{click(100+i);click(17);check(fmt.Sprintf("preset %d",n),active&&end.Sub(begin)==time.Duration(n)*time.Minute);shot(fmt.Sprintf("02-preset-%d",n));click(18)}
  set(12,"188");click(17);check("custom 188 and native execution state",active&&end.Sub(begin)==188*time.Minute);shot("03-custom-188")
  first:=get(11);time.Sleep(1200*time.Millisecond);tick();check("countdown advances",first!=get(11));shot("04-countdown")

@@ -21,7 +21,20 @@ func rounded(dc H,r Rect,c,edge H,rad int){br:=call(g,"CreateSolidBrush",c);pen:
 func drawText(dc H,r Rect,s string,color,f H,flags H){old:=call(g,"SelectObject",dc,f);call(g,"SetBkMode",dc,1);call(g,"SetTextColor",dc,color);call(u,"DrawTextW",dc,w(s),H(0xffffffff),ptr(&r),flags|0x800);call(g,"SelectObject",dc,old)}
 func redraw(){call(u,"RedrawWindow",hwnd,0,0,0x185)}
 func invalidateChoices(){for _,id:=range []int{100,101,102,103,104}{call(u,"InvalidateRect",controls[id],0,0)}}
-func styleTitle(){d:=syscall.NewLazyDLL("dwmapi.dll");val:=uint32(0);if themeDark{val=1};call(d,"DwmSetWindowAttribute",hwnd,20,ptr(&val),4)}
+var dwm=syscall.NewLazyDLL("dwmapi.dll")
+func styleTitle(){val:=uint32(0);if themeDark{val=1};call(dwm,"DwmSetWindowAttribute",hwnd,20,ptr(&val),4);corner:=uint32(2);call(dwm,"DwmSetWindowAttribute",hwnd,33,ptr(&corner),4);color:=uint32(bg());call(dwm,"DwmSetWindowAttribute",hwnd,34,ptr(&color),4);call(dwm,"DwmSetWindowAttribute",hwnd,35,ptr(&color),4)}
+type monitorInfo struct{Size uint32;Monitor,Work Rect;Flags uint32}
+type minMaxInfo struct{Reserved,MaxSize,MaxPosition,MinTrack,MaxTrack Point}
+var controlRects=map[int]Rect{}
+var frameOffset int32
+func integrateFrame(){styleTitle();call(u,"SetWindowPos",hwnd,0,0,0,0,0,0x27)}
+func layoutFrame(){var r Rect;call(u,"GetClientRect",hwnd,ptr(&r));frameOffset=(r.Right-774)/2;if frameOffset<0{frameOffset=0};for id,q:=range controlRects{x:=q.Left+frameOffset;y:=q.Top;if id>=80&&id<=82{x=r.Right-164+int32(id-80)*46};call(u,"MoveWindow",controls[id],H(x),H(y),H(q.Right-q.Left),H(q.Bottom-q.Top),1)}}
+func moveControl(id int,x,y,width,height int32){controlRects[id]=Rect{x,y,x+width,y+height};call(u,"MoveWindow",controls[id],H(x+frameOffset),H(y),H(width),H(height),1)}
+func frameHit(h,l H)H{
+ var p Point;p.X=int32(int16(l&0xffff));p.Y=int32(int16((l>>16)&0xffff));call(u,"ScreenToClient",h,ptr(&p));var r Rect;call(u,"GetClientRect",h,ptr(&r))
+ if call(u,"IsZoomed",h)==0{left,right,top,bottom:=p.X<6,p.X>=r.Right-6,p.Y<6,p.Y>=r.Bottom-6;if top&&left{return 13};if top&&right{return 14};if bottom&&left{return 16};if bottom&&right{return 17};if left{return 10};if right{return 11};if top{return 12};if bottom{return 15}}
+ if p.Y<76&&p.X<r.Right-168{return 2};return 1
+}
 type gradVertex struct{X,Y int32;R,G,B,A uint16}
 type gradPair struct{First,Second uint32}
 var msimg=syscall.NewLazyDLL("msimg32.dll")
@@ -36,7 +49,7 @@ func heroColors()(H,H){if themeDark{return rgb(89,46,156),rgb(48,25,86)};return 
 func blend(a,b H,f float64)H{if f<0{f=0};if f>1{f=1};return rgb(H(float64(a&255)*(1-f)+float64(b&255)*f),H(float64((a>>8)&255)*(1-f)+float64((b>>8)&255)*f),H(float64((a>>16)&255)*(1-f)+float64((b>>16)&255)*f))}
 func makeSymbolFont(n int)H{return call(g,"CreateFontW",H(uint32(int32(-n))),0,0,0,400,0,0,0,1,0,0,5,0,w("Segoe MDL2 Assets"))}
 func glyph(dc H,r Rect,s string,c H){drawText(dc,r,s,c,symbolFont,0x25)}
-func paintBackground(dc,h H){var r Rect;call(u,"GetClientRect",h,ptr(&r));fill(dc,r,bg())
+func paintBackground(dc,h H){var r Rect;call(u,"GetClientRect",h,ptr(&r));fill(dc,r,bg());state:=call(g,"SaveDC",dc);call(g,"SetViewportOrgEx",dc,H(frameOffset),0,0);defer call(g,"RestoreDC",dc,state)
  gradRound(dc,Rect{24,15,75,66},rgb(176,90,255),rgb(91,34,207),purple(),16);call(u,"DrawIconEx",dc,32,23,icon,35,35,0,0,3)
  rounded(dc,Rect{22,78,750,134},panel(),border(),17)
  if activeTab==0{
@@ -57,6 +70,7 @@ func drawItem(d *DrawItem){id:=int(d.ID);r:=d.R;dc:=d.DC
   if d.State&0x10!=0{call(u,"DrawFocusRect",dc,ptr(&r))};return
  }
  if d.Type==5{a,b:=heroColors();y:=float64(19);f:=font;if id==11{y=57;f=timerFont}else if id==53{y=142;f=smallFont};gradient(dc,r,blend(a,b,y/200),blend(a,b,(y+float64(r.Bottom-r.Top))/200));ink:=fg();if id==10&&active{ink=rgb(140,240,188)};if id==53{ink=muted()};drawText(dc,r,get(id),ink,f,0x25);return};if d.Type!=4{return}
+ if id>=80&&id<=82{fill(dc,r,bg());if d.State&1!=0{col:=soft();if id==82{col=rgb(178,45,66)};rounded(dc,r,col,col,10)};symbol:=map[int]string{80:"\uE921",81:"\uE922",82:"\uE8BB"}[id];if id==81&&call(u,"IsZoomed",hwnd)!=0{symbol="\uE923"};glyph(dc,r,symbol,fg());if d.State&0x10!=0{call(u,"DrawFocusRect",dc,ptr(&r))};return}
  if id==52{rounded(dc,r,soft(),soft(),9);if progressValue>0{r.Right=r.Left+int32(H(r.Right-r.Left)*progressValue/100);if r.Right>r.Left{rounded(dc,r,purple(),purple(),9)}};return}
  fill(dc,r,bg());if id==23||id==27||id==30||id==43||id==21||id==25||id==41||id==42||id==64||id==66||id==68||id>=110&&id<=114||id>=2&&id<=4{fill(dc,r,panel())}
  col,edge,ink:=panel(),border(),fg()
@@ -94,5 +108,5 @@ func chooseCombo(id int){
 func syncEmpty(){if controls[58]==0{return};for _,x:=range []struct{list,empty int;has bool}{{29,58,len(cfg.Tasks)>0},{32,59,len(cfg.History)>0}}{l,e:=H(0),H(0);if activeTab==1{if x.has{l=5}else{e=5}};call(u,"ShowWindow",controls[x.list],l);call(u,"ShowWindow",controls[x.empty],e)};for _,id:=range []int{30,68}{call(u,"EnableWindow",controls[id],map[bool]H{true:1,false:0}[len(cfg.Tasks)>0])}}
 func updateAppPicker(){if controls[23]==0{return};needed:=selected(21)<2;for i:=110;i<=114;i++{if controls[i]!=0{call(u,"InvalidateRect",controls[i],0,0)}};call(u,"EnableWindow",controls[64],map[bool]H{true:1,false:0}[needed&&appPath!=""]);call(u,"EnableWindow",controls[23],map[bool]H{true:1,false:0}[needed]);if !needed{set(24,tx("Không cần chọn ứng dụng","No application needed","无需选择应用"))}else if appPath!=""{set(24,appPath)}else{set(24,tx("Chưa chọn ứng dụng","No application selected","未选择应用"))}}
 
-func editState(){if controls[66]==0{return};if editingID!=""{set(20,tx("Chỉnh sửa lịch","Edit schedule","编辑计划"));set(27,tx("Lưu thay đổi","Save changes","保存修改"));call(u,"MoveWindow",controls[27],198,416,526,42,1);if activeTab==1{call(u,"ShowWindow",controls[66],5)}}else{set(20,tx("Tạo lịch mới","New schedule","新建计划"));set(27,tx("Thêm lịch","Add schedule","添加计划"));call(u,"MoveWindow",controls[27],42,416,682,42,1);call(u,"ShowWindow",controls[66],0)}}
+func editState(){if controls[66]==0{return};if editingID!=""{set(20,tx("Chỉnh sửa lịch","Edit schedule","编辑计划"));set(27,tx("Lưu thay đổi","Save changes","保存修改"));moveControl(27,198,416,526,42);if activeTab==1{call(u,"ShowWindow",controls[66],5)}}else{set(20,tx("Tạo lịch mới","New schedule","新建计划"));set(27,tx("Thêm lịch","Add schedule","添加计划"));moveControl(27,42,416,682,42);call(u,"ShowWindow",controls[66],0)}}
 func beginEdit(){i:=selectedList();if i<0||i>=len(cfg.Tasks){return};a:=cfg.Tasks[i];editingID=a.ID;send(21,0x14E,H(a.Action),0);send(25,0x14E,H(a.Repeat),0);appPath=a.Path;set(22,a.At.In(time.Local).Format("2006-01-02 15:04"));updateAppPicker();editState();redraw()}

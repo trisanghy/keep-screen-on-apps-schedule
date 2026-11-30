@@ -11,7 +11,7 @@ func TestNativeFeatures(t *testing.T){
  cls:=w("KSOFeatureHarness")
  wc:=WC{Proc:syscall.NewCallback(wnd),Instance:instance,Icon:icon,Cursor:call(u,"LoadCursorW",0,32512),Class:cls};wc.Size=uint32(unsafe.Sizeof(wc))
  if call(u,"RegisterClassExW",ptr(&wc))==0{t.Fatal("register window")}
- hwnd=call(u,"CreateWindowExW",0,cls,w("Feature tests"),0x00CA0000,10,10,790,780,0,0,instance,0)
+ hwnd=call(u,"CreateWindowExW",0,cls,w("Feature tests"),0x00CF0000,10,10,790,780,0,0,instance,0)
  if hwnd==0{t.Fatal("create window")};setup();show();defer func(){quitting=true;call(u,"DestroyWindow",hwnd)}()
  check:=func(name string,ok bool){t.Helper();if !ok{t.Fatal(name)};t.Log("PASS "+name)}
  set(12,"188");command(17,0);check("keyboard custom duration and actual SetThreadExecutionState",active&&end.Sub(begin)==188*time.Minute)
