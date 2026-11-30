@@ -1,0 +1,48 @@
+name: Native feature and safe power routing tests
+on:
+  push:
+    branches: [main]
+    paths: ['test/features/**','.github/workflows/native-feature-tests.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: false
+      - name: Prepare isolated test copy
+        run: python test/features/prepare.py windows
+      - name: Verify native feature behavior
+        shell: pwsh
+        working-directory: feature-work/windows
+        run: |
+          go test -v -count=1 2>&1 | Tee-Object -FilePath ../../windows-feature-results.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-feature-results
+          path: windows-feature-results.txt
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare isolated test copy
+        run: python3 test/features/prepare.py macos
+      - name: Compile and verify native feature behavior
+        run: |
+          set -euo pipefail
+          swiftc -swift-version 5 -target "$(uname -m)-apple-macos13.0" feature-work/main.swift -o feature-work/verify
+          KSO_TEST_CONFIG="$PWD/feature-work/settings.json" feature-work/verify | tee macos-feature-results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-feature-results
+          path: macos-feature-results.txt
