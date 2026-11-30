@@ -2,7 +2,7 @@
 
 **🌐 语言** · [Tiếng Việt](../../README.md) · [English](README.en.md) · [简体中文](README.zh.md)
 
-适用于 Windows 11 和 macOS 的桌面亮屏及任务计划工具。[下载预发行版](../../../../releases) · [构建记录](../../../../actions) · [更新日志](../../CHANGELOG.md)。
+适用于 Windows 11 和 macOS 的桌面亮屏及任务计划工具。[下载预发行版](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases) · [构建记录](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions) · [更新日志](../../CHANGELOG.md)。
 
 在屏幕页面选择15、30、60、120分钟，或输入1–10080分钟；也可选择无限制，点击开始。停止后恢复系统电源管理。
 
