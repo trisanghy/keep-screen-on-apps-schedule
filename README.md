@@ -4,70 +4,207 @@
 
 [Tiếng Việt](README.md) · [English](docs/i18n/README.en.md) · [简体中文](docs/i18n/README.zh.md)
 
-![Build](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml/badge.svg)
+[![Build](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml/badge.svg)](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml) · [**v1.0.0-beta.1 – Pre-release**](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v1.0.0-beta.1)
 
-Tiện ích quản lý thời gian sáng màn hình và lịch tác vụ cho Windows 11, macOS. Giao diện tím lấy cảm hứng từ Open IPTV Pro, hoạt động cục bộ, không yêu cầu tài khoản.
+**Giữ màn hình sáng khi cần. Tự động mở, đóng ứng dụng và quản lý thời gian hoạt động của máy tính.**
 
-## 1. Tải xuống
+Keep Screen On – Apps Schedule là tiện ích dành cho Windows 11 và macOS, có giao diện tím lấy cảm hứng từ Open IPTV Pro. Ứng dụng chạy nền, không yêu cầu tài khoản và lưu lịch cục bộ trên thiết bị.
 
-[**GitHub Releases (bao gồm Pre-release)**](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases) · [GitHub Actions](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions) · [Changelog](CHANGELOG.md)
+<p align="center"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/win32-screen.png" alt="Keep Screen On – cửa sổ ứng dụng Windows x64 thực tế" width="680"></p>
 
-| Nền tảng | Định dạng dự kiến từ CI |
-|---|---|
-| Windows 11 Intel/AMD | Setup EXE, Portable EXE x64 |
-| Windows 11 ARM | Setup EXE, Portable EXE ARM64 |
-| macOS Apple Silicon & Intel | DMG Universal, ZIP Universal |
-| Mã nguồn | GitHub source ZIP/TAR.GZ |
+> Ảnh trong README được chụp từ cửa sổ Electron đang chạy trên GitHub Actions Windows x64 và macOS, tại bản 1.0.0-beta.1. Không phải ảnh AI, không phải mockup. Chưa có ảnh khay hệ thống trên máy vật lý.
 
-Bản 1.0.0-beta.1 là thử nghiệm; chỉ tải file khi workflow tạo thành công. Bản chưa ký số/notarize có thể bị SmartScreen hoặc Gatekeeper cảnh báo. Kiểm tra SHA256SUMS; không tắt bảo vệ hệ thống toàn cục.
+## Mục lục
 
-## 2. Chức năng
+[1. Tải và cài đặt](#1-tải-và-cài-đặt) · [2. Tính năng](#2-tính-năng) · [3. Hướng dẫn chi tiết](#3-hướng-dẫn-chi-tiết) · [4. Thư viện ảnh](#4-thư-viện-ảnh) · [5. Giới hạn và xử lý lỗi](#5-giới-hạn-và-xử-lý-lỗi) · [6. Mã nguồn và build](#6-mã-nguồn-và-build)
 
-- Giữ màn hình sáng bằng Electron powerSaveBlocker (prevent-display-sleep), không giả lập chuột hoặc chỉnh Registry.
-- Hẹn giờ 15/30/60/120 phút hoặc nhập trực tiếp 1–10080 phút bằng bàn phím, nút −, + và +15; chế độ không giới hạn; đếm ngược và thanh tiến trình.
-- Hẹn giờ mở/đóng ứng dụng, tắt máy, sleep, restart; một lần, hằng ngày hoặc hằng tuần theo giờ địa phương.
-- Danh sách lịch và nhật ký yêu cầu; có thể xóa lịch. Tác vụ đóng ứng dụng hoặc quản lý nguồn có 60 giây cảnh báo để hủy. Không ép đóng ứng dụng khi chưa lưu tài liệu.
-- Đóng cửa sổ để chạy nền. Windows dùng System Tray (có thể nằm trong mũi tên mở rộng); macOS dùng menu bar. Menu cho phép mở cửa sổ, bật không giới hạn, dừng, hủy và thoát.
-- Tiếng Việt, English, 简体中文; giao diện tối, sáng, theo hệ thống; tùy chọn khởi động khi đăng nhập (tùy hệ điều hành).
-- Dữ liệu lưu cục bộ dưới thư mục userData của Electron, không đồng bộ mạng.
+## 1. Tải và cài đặt
 
-## 3. Hướng dẫn sử dụng
+**Bản thử nghiệm hiện có:** [v1.0.0-beta.1](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v1.0.0-beta.1). GitHub Actions đã build và tạo đủ bộ cài Windows x64, Windows ARM64, macOS Universal; kiểm thử logic lịch đã thành công. Chưa công bố Stable.
 
-### Windows
-Tải Setup phù hợp kiến trúc để cài hoặc Portable EXE để chạy trực tiếp. Portable không cần cài nhưng vẫn lưu cấu hình trong userData. Có thể ghim icon ở System Tray qua Settings → Personalization → Taskbar.
+| Hệ điều hành | Cài đặt | Portable |
+|---|---|---|
+| Windows 11 Intel / AMD (x64) | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/Keep-Screen-On-1.0.0-beta.1-x64-Setup.exe) | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/Keep-Screen-On-1.0.0-beta.1-x64-Portable.exe) |
+| Windows 11 ARM64 | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/Keep-Screen-On-1.0.0-beta.1-arm64-Setup.exe) | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/Keep-Screen-On-1.0.0-beta.1-arm64-Portable.exe) |
+| macOS Apple Silicon (M1 trở lên) và Intel | [Universal DMG](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/Keep-Screen-On-1.0.0-beta.1-mac-universal.dmg) | [Universal ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/Keep-Screen-On-1.0.0-beta.1-mac-universal.zip) |
+
+[SHA256SUMS.txt](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/SHA256SUMS.txt) · [Source ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/archive/refs/tags/v1.0.0-beta.1.zip) · [Tất cả Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases) · [Changelog](CHANGELOG.md)
+
+### Windows 11
+
+1. Vào **Settings → System → About → System type** để xác định x64 hay ARM64. Máy Intel/AMD thông thường dùng x64.
+2. Chọn Setup EXE nếu muốn cài ứng dụng, mở bộ cài và làm theo hướng dẫn. Chọn Portable EXE nếu muốn chạy trực tiếp không cần cài.
+3. Mở ứng dụng; giao diện mặc định có ba tab **Màn hình**, **Lịch tác vụ**, **Cài đặt**.
+4. Khi đóng cửa sổ bằng nút X, ứng dụng tiếp tục chạy ở khay hệ thống cạnh đồng hồ. Nếu biểu tượng bị ẩn, mở mũi tên ở góc phải Taskbar hoặc vào **Settings → Personalization → Taskbar** và bật hiển thị biểu tượng.
 
 ### macOS
-Tải DMG Universal, mở rồi kéo ứng dụng vào Applications. Hoặc giải nén ZIP portable. Icon trên menu bar mở lại ứng dụng và điều khiển nhanh. Hệ điều hành có thể yêu cầu quyền Automation khi đóng ứng dụng, shutdown hoặc restart; nếu bị từ chối, kiểm tra nhật ký. Sleep tùy quyền và cấu hình nguồn. Không cần tắt Gatekeeper toàn bộ.
 
-### Giữ sáng
-Chọn tab Màn hình, chọn thời lượng hoặc nhập số phút. Nhấn Bắt đầu; Dừng để trả quyền quản lý nguồn cho hệ điều hành. Khi hết giờ hoặc thoát hoàn toàn, ứng dụng giải phóng yêu cầu giữ sáng. Không tự khóa/mở khóa máy và không thay đổi độ sáng vật lý.
+1. Tải DMG Universal, phù hợp cả Apple Silicon và Intel.
+2. Mở DMG, kéo ứng dụng vào Applications, sau đó mở ứng dụng. Nếu dùng bản portable, giải nén ZIP rồi chạy tệp .app.
+3. Biểu tượng tiện ích nằm trên menu bar ở phía trên màn hình; dùng menu đó để mở lại cửa sổ hoặc thoát.
+4. Nếu hệ điều hành hỏi quyền Automation khi gửi lệnh đóng ứng dụng, tắt máy hoặc khởi động lại, xem kỹ yêu cầu và cho phép nếu muốn sử dụng tác vụ đó.
 
-### Lên lịch
-1. Mở Lịch tác vụ và chọn loại tác vụ.
-2. Với mở/đóng app, chọn file EXE hoặc app macOS bằng hộp thoại.
-3. Chọn ngày giờ tương lai và kiểu lặp lại; nhấn Thêm lịch.
-4. Xem hoặc xóa lịch trong danh sách. Trước khi đóng app hay thực hiện tác vụ nguồn, cửa sổ sẽ hiển thị đếm ngược 60 giây; nhấn Hủy tác vụ nếu cần.
-5. Lưu tài liệu trước khi lên lịch. Nhật ký 'Đã gửi yêu cầu' không đảm bảo hệ điều hành thực sự hoàn thành.
+**An toàn khi cài đặt:** Đây là beta chưa có chữ ký số/notarization chính thức. Windows SmartScreen hoặc macOS Gatekeeper có thể cảnh báo. Chỉ tải từ Release của dự án, đối chiếu SHA-256 và không vô hiệu hóa bảo vệ hệ điều hành toàn cục. Nếu chưa tin cậy nguồn, không chạy tệp.
 
-**Giới hạn:** ứng dụng phải đang chạy trong phiên đăng nhập. Không bật máy hoặc đánh thức máy đang ngủ; lịch bỏ qua nếu trễ hơn 60 giây. Khi nhiều tác vụ đến cùng lúc, ưu tiên xử lý tuần tự theo danh sách; một số có thể bị bỏ qua do hết cửa sổ thời gian. Đóng ứng dụng chỉ gửi yêu cầu đóng cửa sổ/quit, không ép kill. Tác vụ hệ thống phụ thuộc quyền, chế độ nguồn, tài liệu chưa lưu. Đóng cửa sổ không phải thoát; muốn dừng toàn bộ lịch hãy chọn Thoát ở tray/menu bar.
+Kiểm tra SHA-256 trên Windows (PowerShell): `Get-FileHash "đường-dẫn-tới-tệp.exe" -Algorithm SHA256`. Trên macOS (Terminal): `shasum -a 256 "đường-dẫn-tới-tệp.dmg"`. So sánh kết quả với đúng tên tệp trong SHA256SUMS.txt.
 
-## 4. Ảnh giao diện thực tế
+## 2. Tính năng
 
-Workflow build có bước mở Electron và chụp nội dung cửa sổ ba tab trên Windows x64/macOS. Xem artifact `screenshots-*` trong [Actions](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions) hoặc ảnh PNG trong release khi có. Ảnh này không thay thế kiểm thử tray/menu bar hay thao tác nguồn thực tế. Không sử dụng ảnh AI làm bằng chứng chạy thử.
+| Nhóm | Chức năng | Giải thích |
+|---|---|---|
+| Màn hình | Giữ sáng không giới hạn | Giữ màn hình sáng cho đến khi nhấn Dừng hoặc thoát ứng dụng. |
+| Màn hình | Hẹn giờ | 15, 30, 60, 120 phút hoặc nhập số nguyên từ 1–10.080 phút (7 ngày). |
+| Màn hình | Đồng hồ | Hiển thị thời gian còn lại và thanh tiến trình. |
+| Lịch ứng dụng | Mở ứng dụng | Khởi chạy ứng dụng đã chọn tại giờ địa phương đã đặt. |
+| Lịch ứng dụng | Đóng ứng dụng | Gửi yêu cầu đóng bình thường, không ép kết thúc tiến trình. |
+| Lịch hệ thống | Tắt máy / Sleep / Restart | Gửi yêu cầu quản lý nguồn đến hệ điều hành. |
+| Lặp lại | Một lần / Hằng ngày / Hằng tuần | Lưu nhiều lịch, tự cập nhật lần tiếp theo. |
+| An toàn | Hủy tác vụ | Đóng ứng dụng và tác vụ nguồn có đếm ngược 60 giây để hủy. |
+| Quản lý | Nhật ký | Xem tối đa 100 kết quả yêu cầu, lỗi, lịch quá giờ hoặc đã hủy. |
+| Chạy nền | Tray / Menu bar | Mở lại cửa sổ, bật giữ sáng, dừng, hủy tác vụ, thoát. |
+| Cài đặt | Giao diện | Tối, sáng, theo hệ thống. |
+| Cài đặt | Ngôn ngữ | Tiếng Việt, English, 简体中文. |
+| Cài đặt | Khởi động cùng hệ điều hành | Tự mở khi đăng nhập nếu hệ điều hành cho phép. |
 
-## 5. Build từ mã nguồn
+## 3. Hướng dẫn chi tiết
 
-Yêu cầu Node.js 22 trở lên và npm. Trên máy đích:
+### 3.1 Giữ màn hình sáng
+
+<img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/win32-screen.png" alt="Tab Màn hình Windows – bộ chọn thời gian và ô nhập số phút" width="650">
+
+1. Mở tab **Màn hình**.
+2. Chọn 15, 30, 60, 120 phút hoặc **Không giới hạn**.
+3. Muốn dùng thời lượng riêng, bấm vào ô số ở dòng **Tùy chỉnh**, nhấn Ctrl+A (Windows) hoặc Cmd+A (Mac) và nhập số phút. Nút −, + thay đổi 1 phút, nút +15 tăng 15 phút.
+4. Nhấn **Bắt đầu**. Trạng thái chuyển sang đang giữ màn hình sáng và đồng hồ đếm ngược.
+5. Nhấn **Dừng** để kết thúc sớm. Khi hết giờ, quyền giữ sáng được giải phóng tự động.
+
+**Ví dụ:** Muốn giữ màn hình sáng 3 giờ 8 phút, nhập **188**, nhấn Bắt đầu. Muốn xem phim hoặc trình chiếu cả ngày, chọn Không giới hạn. Muốn đổi thời lượng đang chạy, chọn thời lượng mới và nhấn Bắt đầu lại.
+
+Chức năng sử dụng powerSaveBlocker của Electron, không giả lập thao tác chuột, không thay đổi độ sáng vật lý và không tự mở khóa máy. Khi đóng nắp laptop hoặc chủ động sleep, hành vi vẫn do hệ điều hành quyết định.
+
+### 3.2 Tạo lịch mở và đóng ứng dụng
+
+<img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/win32-schedule.png" alt="Tab Lịch tác vụ Windows – biểu mẫu tạo lịch và nhật ký" width="650">
+
+1. Chọn tab **Lịch tác vụ**.
+2. Trong ô **Tác vụ**, chọn **Mở ứng dụng** hoặc **Đóng ứng dụng**.
+3. Nhấn **Chọn ứng dụng** và chọn tệp EXE trên Windows hoặc ứng dụng .app trên macOS.
+4. Chọn **Thời điểm thực hiện** (ngày và giờ địa phương trong tương lai).
+5. Chọn **Một lần**, **Hằng ngày** hoặc **Hằng tuần**, sau đó nhấn **Thêm lịch**.
+6. Kiểm tra lịch mới xuất hiện trong **Lịch sắp tới**.
+
+Ví dụ thực tế:
+
+| Mục đích | Tác vụ | Thời điểm ví dụ | Lặp lại |
+|---|---|---|---|
+| Mở trình duyệt khi bắt đầu làm việc | Mở ứng dụng, chọn Chrome | 08:00 ngày mai | Hằng ngày |
+| Đóng trình phát sau giờ xem | Đóng ứng dụng, chọn trình phát | 23:00 hôm nay (nếu còn ở tương lai) | Một lần |
+| Mở phần mềm vào đầu tuần | Mở ứng dụng, chọn phần mềm | 09:00 thứ Hai tới | Hằng tuần |
+
+Mỗi lịch chỉ quản lý một tác vụ. Muốn mở lúc 08:00 và đóng lúc 18:00, tạo hai lịch riêng. Khi đóng ứng dụng, có cảnh báo 60 giây để hủy; ứng dụng đích vẫn có thể hỏi lưu tài liệu hoặc từ chối đóng.
+
+### 3.3 Hẹn giờ tắt máy, Sleep hoặc Restart
+
+1. Mở **Lịch tác vụ**; chọn **Tắt máy**, **Chế độ ngủ** hoặc **Khởi động lại**.
+2. Chọn giờ thực hiện và kiểu lặp lại.
+3. Nhấn **Thêm lịch**. Với các tác vụ này không cần chọn đường dẫn ứng dụng.
+4. Khi đến giờ, tiện ích mở cửa sổ cảnh báo và bắt đầu đếm ngược 60 giây. Chọn **Hủy tác vụ** nếu đổi ý.
+5. Sau đếm ngược, tiện ích giải phóng chế độ giữ sáng và gửi lệnh nguồn đến hệ điều hành.
+
+| Ví dụ | Cài đặt |
+|---|---|
+| Tắt máy vào 23:30 mỗi tối | Tắt máy · 23:30 · Hằng ngày |
+| Sleep vào giờ nghỉ trưa | Chế độ ngủ · 12:30 · Hằng ngày |
+| Restart bảo trì cuối tuần | Khởi động lại · 04:00 Chủ nhật · Hằng tuần |
+
+**Lưu toàn bộ tài liệu trước khi lên lịch.** Thời điểm đặt lịch là thời điểm cảnh báo bắt đầu; lệnh nguồn được gửi sau khoảng 60 giây nếu không hủy. Không dùng lịch này làm cơ chế bảo đảm tắt máy từ xa hoặc khi ứng dụng không chạy.
+
+### 3.4 Xóa lịch, hủy tác vụ và đọc nhật ký
+
+- Để xóa lịch tương lai, tìm trong **Lịch sắp tới** và nhấn **Xóa**. Đối với lịch lặp, thao tác xóa loại bỏ các lần chạy tiếp theo.
+- Nếu tác vụ đang đếm ngược, chọn **Hủy tác vụ** tại banner cảnh báo hoặc trong menu biểu tượng chạy nền.
+- **Nhật ký** ghi trạng thái **Đã gửi yêu cầu**, **Đã hủy**, **Bỏ qua (quá giờ)** hoặc **Lỗi**. Đã gửi yêu cầu không đồng nghĩa hệ điều hành chắc chắn hoàn tất tác vụ.
+- Hủy lần đang chờ không xóa các lần lặp trong tương lai; cần xóa lịch lặp riêng nếu không muốn tiếp tục.
+
+### 3.5 Chạy nền và điều khiển nhanh
+
+| Thao tác | Kết quả |
+|---|---|
+| Đóng cửa sổ bằng X | Ẩn cửa sổ, giữ tiện ích và lịch tiếp tục hoạt động. |
+| Bấm biểu tượng Tray/Menu bar | Mở lại cửa sổ. |
+| Giữ sáng không giới hạn | Bật giữ sáng nhanh không cần chọn phút. |
+| Dừng giữ sáng | Giải phóng yêu cầu giữ sáng; lịch tác vụ vẫn còn. |
+| Hủy tác vụ đang chờ | Hủy lần thực hiện đang đếm ngược. |
+| Thoát | Kết thúc tiện ích, giải phóng giữ sáng, ngừng thực hiện lịch cho đến khi mở lại. |
+
+Trên Windows, biểu tượng có thể nằm trong vùng icon ẩn. Trên macOS, biểu tượng nằm trên menu bar. Không nhầm nút đóng cửa sổ với thoát hoàn toàn.
+
+### 3.6 Đổi ngôn ngữ, giao diện và khởi động tự động
+
+<img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/darwin-settings.png" alt="Tab Cài đặt macOS – lựa chọn ngôn ngữ, giao diện và khởi động khi đăng nhập" width="650">
+
+1. Mở **Cài đặt**.
+2. Chọn ngôn ngữ Tiếng Việt, English hoặc 简体中文.
+3. Chọn giao diện **Tối**, **Sáng** hoặc **Theo hệ thống**.
+4. Bật **Khởi động cùng hệ điều hành** nếu muốn tiện ích mở khi đăng nhập. Kiểm tra trạng thái tùy chọn sau khi bật; hệ điều hành có thể không cho phép.
+
+Lịch và cài đặt được lưu cục bộ trong thư mục userData của Electron. Bản portable vẫn lưu cấu hình trên máy, không cam kết lưu toàn bộ cấu hình cạnh file EXE/app. Không có tài khoản hay đồng bộ đám mây.
+
+## 4. Thư viện ảnh
+
+Toàn bộ sáu ảnh dưới đây là ảnh chụp cửa sổ ứng dụng chạy thật trên runner CI. Mở ảnh để xem kích thước đầy đủ. Bản chụp dùng cấu hình thử nghiệm, không chạy lệnh tắt máy/restart/sleep.
+
+### Windows x64
+
+| Màn hình | Lịch tác vụ | Cài đặt |
+|---|---|---|
+| [<img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/win32-screen.png" alt="Windows – Màn hình" width="280">](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/win32-screen.png) | [<img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/win32-schedule.png" alt="Windows – Lịch tác vụ" width="280">](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/win32-schedule.png) | [<img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/win32-settings.png" alt="Windows – Cài đặt" width="280">](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/win32-settings.png) |
+
+### macOS
+
+| Màn hình | Lịch tác vụ | Cài đặt |
+|---|---|---|
+| [<img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/darwin-screen.png" alt="macOS – Màn hình" width="280">](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/darwin-screen.png) | [<img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/darwin-schedule.png" alt="macOS – Lịch tác vụ" width="280">](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/darwin-schedule.png) | [<img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/darwin-settings.png" alt="macOS – Cài đặt" width="280">](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/darwin-settings.png) |
+
+[Kiểm tra lượt build và ảnh gốc](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46343054043). Chưa có ảnh thực tế riêng của Windows ARM64 hoặc ảnh tray/menu bar ở cấp hệ điều hành.
+
+## 5. Giới hạn và xử lý lỗi
+
+| Vấn đề | Cách xử lý / giới hạn |
+|---|---|
+| Đóng cửa sổ nhưng tiện ích vẫn chạy | Đây là thiết kế chạy nền; chọn Thoát từ Tray/Menu bar nếu muốn kết thúc. |
+| Không thấy biểu tượng Windows | Kiểm tra nhóm icon ẩn cạnh đồng hồ và tùy chọn Taskbar. |
+| Lịch không thực hiện khi máy tắt hoặc ngủ | Ứng dụng phải chạy trong phiên đăng nhập. Không có khả năng tự bật máy hoặc đánh thức máy. |
+| Lịch quá giờ | Tác vụ trễ hơn 60 giây bị bỏ qua; lịch lặp chuyển sang lần tiếp theo. |
+| Nhiều lịch trùng giờ | Xử lý theo danh sách; lịch chờ có thể vượt quá ngưỡng 60 giây và bị bỏ qua. Nên đặt giờ cách nhau. |
+| Không đóng được ứng dụng | Chọn đúng EXE/app, kiểm tra ứng dụng có cửa sổ hoặc đang hỏi lưu tài liệu; macOS có thể yêu cầu Automation. |
+| Sleep hoặc Shutdown/Restart không thành công | Kiểm tra quyền hệ điều hành, ứng dụng đang chặn, cấu hình nguồn và nhật ký. |
+| Không mở tự động khi đăng nhập | Kiểm tra tùy chọn Login Items trên macOS hoặc Startup apps trên Windows. |
+| Cảnh báo bộ cài | Xác minh nguồn tải và SHA-256; beta chưa ký số/notarize. |
+
+## 6. Mã nguồn và build
+
+- Electron: giao diện chung Windows/macOS, IPC có context isolation, sandbox và nodeIntegration tắt.
+- `src/main.cjs`: điều khiển nguồn, lịch, tray và lưu cấu hình.
+- `src/schedule.cjs`: xác thực và tính lần chạy kế tiếp.
+- `src/renderer.js`, `src/index.html`, `src/style.css`: giao diện, dịch ngôn ngữ và chủ đề.
+- `test/schedule.test.cjs`: kiểm thử logic lịch.
+- `.github/workflows/release.yml`: build, chụp ảnh và phát hành beta.
+
+Yêu cầu Node.js 22+ và npm. Trên máy phát triển:
 
 ```sh
+git clone https://github.com/trisanghy/keep-screen-on-apps-schedule.git
+cd keep-screen-on-apps-schedule
 npm install
 npm test
 npm start
-npm run dist
 ```
 
-macOS Universal: `npx electron-builder --mac --universal`. Windows: `npx electron-builder --win --x64 --arm64`. File đầu ra trong dist. CI tạo checksum và pre-release sau khi tất cả job build thành công.
+Build Windows: `npx electron-builder --win --x64 --arm64 --publish never`.
 
-## 6. Kiểm thử và đóng góp
+Build macOS trên máy Mac: `npx electron-builder --mac --universal --publish never`.
 
-[Checklist kiểm thử](docs/TESTING.md) · [Báo lỗi](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues). Khi báo lỗi, ghi phiên bản, hệ điều hành, kiến trúc, bước tái hiện và nhật ký; không gửi dữ liệu cá nhân. Đây là dự án beta của trisanghy, chưa chứng nhận ổn định.
+Kết quả tại thư mục dist. GitHub Actions tự kiểm thử, đóng gói, tạo checksum và phát hành pre-release khi các job thành công. Phiên bản đã phát hành không ghi đè; cần tăng version cho bản mới.
+
+**Kiểm thử:** [Checklist](docs/TESTING.md) · [Changelog](CHANGELOG.md) · [Báo lỗi](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues). Khi báo lỗi, ghi rõ phiên bản, hệ điều hành, kiến trúc và bước tái hiện, không gửi dữ liệu cá nhân. Bản beta chưa xác minh thực tế tất cả lệnh nguồn, quyền macOS, tính năng khay hệ thống và khởi động cùng OS trên thiết bị vật lý.
