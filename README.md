@@ -14,7 +14,15 @@ Keep Screen On – Apps Schedule là tiện ích dành cho Windows 11 và macOS,
 
 <p align="center"><img src="assets/icon.svg" alt="Biểu tượng native Keep Screen On" width="140"></p>
 
-## Bản Native hiện đã phát hành
+## Native 2.0.0-beta.2 – giao diện Windows mới
+
+Đã thiết kế lại giao diện Windows bằng Win32/GDI: nút bo góc vẽ riêng, tab tím có trạng thái chọn, đồng hồ lớn căn giữa, thẻ trạng thái, thanh tiến trình và màu tối/sáng đồng nhất hơn. Không thêm Electron hay WebView. CI build và chạy lại bài kiểm thử mở/đóng app trước khi phát hành. [Trạng thái build](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions) · [Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases).
+
+### Kết quả đã xác minh v2.0.0-beta.1
+
+Windows x64 và macOS đều PASS integration test thực tế: mở ứng dụng đúng giờ, giữ tiến trình trong cảnh báo 60 giây, đóng bình thường, xác minh thoát, nhật ký và xóa lịch một lần. [Log gốc](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46375280272). Chưa kiểm thử Sleep/Shutdown/Restart trên thiết bị vật lý.
+
+## Bản Native đã phát hành (beta.1)
 
 [**v2.0.0-beta.1**](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0-beta.1) — CI build thành công cả Windows amd64/arm64 và macOS Universal.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-beta.2
+
+- Windows: custom GDI rounded controls, purple selected states, centered timer, progress card, dark/light palettes and native title-bar styling.
+- Native scheduling integration test on new binary and bundle before release.
+- v2.0.0-beta.1 scheduled open/close integration passed on Windows x64 and macOS.
+
 ## 2.0.0-beta.1 (native, pending CI)
 
 - Replace Electron with Go/Win32 and SwiftUI/AppKit; preserve old tag.

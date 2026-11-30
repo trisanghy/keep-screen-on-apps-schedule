@@ -133,7 +133,7 @@ struct Content: View {
             HStack(spacing:12) {
                 Image(systemName:"display").font(.system(size:26,weight:.semibold)).frame(width:52,height:52).background(purple,in:RoundedRectangle(cornerRadius:15)).foregroundStyle(.white)
                 VStack(alignment:.leading){Text("Keep Screen On").font(.title2.bold());Text("APPS SCHEDULE").font(.caption.monospaced()).foregroundStyle(.secondary)}
-                Spacer();Text("v2.0 beta").font(.caption).foregroundStyle(.secondary)
+                Spacer();Text("v2.0 beta.2").font(.caption).foregroundStyle(.secondary)
             }
             Picker("",selection:$m.tab) { Text(m.t("Màn hình","Screen","屏幕")).tag(0);Text(m.t("Lịch tác vụ","Schedules","计划")).tag(1);Text(m.t("Cài đặt","Settings","设置")).tag(2) }.pickerStyle(.segmented)
             if let p=m.pending { HStack{Text(m.actions[p.action]+" · "+String(max(0,Int(ceil(m.pendingUntil.timeIntervalSince(m.now)))))+"s").foregroundStyle(.orange);Spacer();Button(m.t("Hủy tác vụ","Cancel action","取消任务")){m.cancel()}} }
