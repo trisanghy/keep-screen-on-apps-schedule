@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Adopt MIT open-source license and include it in future packages.
+- Document safe macOS installation and damaged-app troubleshooting.
+
 ## 1.0.0-beta.1
 
 - Renamed to Keep Screen On – Apps Schedule.

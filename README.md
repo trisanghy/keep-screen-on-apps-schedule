@@ -4,6 +4,8 @@
 
 [Tiếng Việt](README.md) · [English](docs/i18n/README.en.md) · [简体中文](docs/i18n/README.zh.md)
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 [![Build](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml/badge.svg)](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml) · [**v1.0.0-beta.1 – Pre-release**](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v1.0.0-beta.1)
 
 **Giữ màn hình sáng khi cần. Tự động mở, đóng ứng dụng và quản lý thời gian hoạt động của máy tính.**
@@ -16,7 +18,7 @@ Keep Screen On – Apps Schedule là tiện ích dành cho Windows 11 và macOS,
 
 ## Mục lục
 
-[1. Tải và cài đặt](#1-tải-và-cài-đặt) · [2. Tính năng](#2-tính-năng) · [3. Hướng dẫn chi tiết](#3-hướng-dẫn-chi-tiết) · [4. Thư viện ảnh](#4-thư-viện-ảnh) · [5. Giới hạn và xử lý lỗi](#5-giới-hạn-và-xử-lý-lỗi) · [6. Mã nguồn và build](#6-mã-nguồn-và-build)
+[1. Tải và cài đặt](#1-tải-và-cài-đặt) · [2. Tính năng](#2-tính-năng) · [3. Hướng dẫn chi tiết](#3-hướng-dẫn-chi-tiết) · [4. Thư viện ảnh](#4-thư-viện-ảnh) · [5. Giới hạn và xử lý lỗi](#5-giới-hạn-và-xử-lý-lỗi) · [6. Mã nguồn và build](#6-mã-nguồn-và-build) · [7. Giấy phép](#7-giấy-phép-mã-nguồn-mở)
 
 ## 1. Tải và cài đặt
 
@@ -43,6 +45,29 @@ Keep Screen On – Apps Schedule là tiện ích dành cho Windows 11 và macOS,
 2. Mở DMG, kéo ứng dụng vào Applications, sau đó mở ứng dụng. Nếu dùng bản portable, giải nén ZIP rồi chạy tệp .app.
 3. Biểu tượng tiện ích nằm trên menu bar ở phía trên màn hình; dùng menu đó để mở lại cửa sổ hoặc thoát.
 4. Nếu hệ điều hành hỏi quyền Automation khi gửi lệnh đóng ứng dụng, tắt máy hoặc khởi động lại, xem kỹ yêu cầu và cho phép nếu muốn sử dụng tác vụ đó.
+
+### macOS báo “App is damaged and can’t be opened”
+
+Bản beta chưa có chứng nhận notarization của Apple. Tuy nhiên, lỗi “damaged” cũng có thể do tệp hỏng, chữ ký không hợp lệ hoặc bị thay đổi; không mặc định đây chỉ là lỗi Gatekeeper.
+
+1. Tải lại [DMG Universal](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/Keep-Screen-On-1.0.0-beta.1-mac-universal.dmg) từ GitHub chính thức. Đối chiếu SHA-256 với [SHA256SUMS.txt](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/SHA256SUMS.txt).
+2. Mở DMG rồi kéo ứng dụng vào Applications, không chạy từ ổ DMG. Thay thế bản cũ nếu có.
+3. Mở Terminal để kiểm tra (đổi đường dẫn nếu đã đổi tên hoặc cài nơi khác):
+
+```bash
+shasum -a 256 "$HOME/Downloads/Keep-Screen-On-1.0.0-beta.1-mac-universal.dmg"
+codesign --verify --deep --strict --verbose=2 "/Applications/Keep Screen On - Apps Schedule.app"
+```
+
+4. Nếu SHA-256 khớp và chữ ký nội bộ hợp lệ, nhưng chỉ gặp cảnh báo nhà phát triển chưa xác minh/notarize, thử mở app một lần, vào **System Settings → Privacy & Security → Open Anyway**, xác nhận mở ứng dụng nếu tin tưởng nguồn. 
+5. Nếu vẫn báo damaged và đã xác minh đúng tệp, chữ ký hợp lệ, không có cảnh báo mã độc, có thể bỏ thuộc tính quarantine **chỉ cho ứng dụng này** bằng Terminal (tự chịu rủi ro khi mở phần mềm chưa notarize):
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Keep Screen On - Apps Schedule.app"
+open "/Applications/Keep Screen On - Apps Schedule.app"
+```
+
+Không chạy lệnh trên nếu hash không khớp, codesign báo lỗi, hoặc macOS cảnh báo mã độc/ứng dụng sẽ gây hại. Không tắt Gatekeeper toàn hệ thống. Nếu vẫn lỗi, tải lại, báo lỗi kèm phiên bản macOS và kết quả kiểm tra chữ ký; cần bản build được ký/notarize đúng. Xem [hướng dẫn bảo mật chính thức của Apple](https://support.apple.com/en-us/102445).
 
 **An toàn khi cài đặt:** Đây là beta chưa có chữ ký số/notarization chính thức. Windows SmartScreen hoặc macOS Gatekeeper có thể cảnh báo. Chỉ tải từ Release của dự án, đối chiếu SHA-256 và không vô hiệu hóa bảo vệ hệ điều hành toàn cục. Nếu chưa tin cậy nguồn, không chạy tệp.
 
@@ -208,3 +233,7 @@ Build macOS trên máy Mac: `npx electron-builder --mac --universal --publish ne
 Kết quả tại thư mục dist. GitHub Actions tự kiểm thử, đóng gói, tạo checksum và phát hành pre-release khi các job thành công. Phiên bản đã phát hành không ghi đè; cần tăng version cho bản mới.
 
 **Kiểm thử:** [Checklist](docs/TESTING.md) · [Changelog](CHANGELOG.md) · [Báo lỗi](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues). Khi báo lỗi, ghi rõ phiên bản, hệ điều hành, kiến trúc và bước tái hiện, không gửi dữ liệu cá nhân. Bản beta chưa xác minh thực tế tất cả lệnh nguồn, quyền macOS, tính năng khay hệ thống và khởi động cùng OS trên thiết bị vật lý.
+
+## 7. Giấy phép mã nguồn mở
+
+Dự án phát hành theo [MIT License](LICENSE). Bạn được sử dụng, sao chép, sửa đổi, phân phối và sử dụng thương mại với điều kiện giữ thông báo bản quyền và nội dung giấy phép trong các bản sao hoặc phần đáng kể của phần mềm. Phần mềm được cung cấp nguyên trạng, không bảo hành. Các thư viện bên thứ ba vẫn tuân theo giấy phép riêng của chúng.

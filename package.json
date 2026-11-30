@@ -21,7 +21,8 @@
     },
     "files": [
       "src/**/*",
-      "package.json"
+      "package.json",
+      "LICENSE"
     ],
     "win": {
       "target": [
@@ -50,5 +51,6 @@
     "dmg": {
       "sign": false
     }
-  }
+  },
+  "license": "MIT"
 }
