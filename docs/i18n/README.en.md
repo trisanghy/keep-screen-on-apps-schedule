@@ -2,7 +2,7 @@
 
 **🌐 Languages** · [Tiếng Việt](../../README.md) · [English](README.en.md) · [简体中文](README.zh.md)
 
-A desktop utility for Windows 11 and macOS. [Downloads / pre-releases](../../../../releases) · [Builds](../../../../actions) · [Changelog](../../CHANGELOG.md).
+A desktop utility for Windows 11 and macOS. [Downloads / pre-releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases) · [Builds](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions) · [Changelog](../../CHANGELOG.md).
 
 ## Usage
 1. Open the Screen tab, choose 15–120 minutes or type 1–10080 minutes; choose Unlimited to prevent display sleep until stopped. Press Start, then Stop to release the assertion.
