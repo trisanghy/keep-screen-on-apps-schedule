@@ -16,7 +16,7 @@ jobs:
       - name: Download released native executable
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download v2.0.0-beta.9 --pattern '*amd64-Portable.exe' --dir download
+        run: gh release download v2.0.0-beta.10 --pattern '*amd64-Portable.exe' --dir download
       - name: Run scheduled open and graceful close
         shell: pwsh
         run: ./test/integration/windows.ps1
@@ -33,7 +33,7 @@ jobs:
       - name: Download released native bundle
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download v2.0.0-beta.9 --pattern '*mac-universal.zip' --dir download
+        run: gh release download v2.0.0-beta.10 --pattern '*mac-universal.zip' --dir download
       - name: Run scheduled open and graceful close
         run: bash test/integration/macos.sh
       - uses: actions/upload-artifact@v4
