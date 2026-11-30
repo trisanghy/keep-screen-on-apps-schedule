@@ -23,12 +23,12 @@ func styleTitle(){d:=syscall.NewLazyDLL("dwmapi.dll");val:=uint32(0);if themeDar
 func paintBackground(dc,h H){var r Rect;call(u,"GetClientRect",h,ptr(&r));fill(dc,r,bg());rounded(dc,Rect{24,17,68,61},purple(),purple(),15);call(u,"DrawIconEx",dc,31,24,icon,30,30,0,0,3)
  if activeTab==0{rounded(dc,Rect{24,143,576,320},panel(),border(),24)}else if activeTab==1{rounded(dc,Rect{24,139,576,372},panel(),border(),20)}else{rounded(dc,Rect{24,140,576,475},panel(),border(),20)}
 }
-func staticColor(dc,h H){c:=fg();for _,id:=range []int{5,6,19,24,26,45,53}{if controls[id]==h{c=muted()}};if h==controls[10]&&active{if themeDark{c=rgb(110,231,183)}else{c=rgb(22,126,85)}};if h==controls[50]{c=rgb(234,166,63)};call(g,"SetBkMode",dc,1);call(g,"SetTextColor",dc,c)}
-func measure(m *MeasureItem){if m.Type==2{m.Height=32}else if m.Type==1{m.Height=26}}
+func staticColor(dc,h H)H{c:=fg();for _,id:=range []int{5,6,19,24,26,45,53}{if controls[id]==h{c=muted()}};if h==controls[10]&&active{if themeDark{c=rgb(110,231,183)}else{c=rgb(22,126,85)}};if h==controls[50]{c=rgb(234,166,63)};call(g,"SetTextColor",dc,c);call(g,"SetBkMode",dc,2);inCard:=false;for _,id:=range []int{10,11,53,20,24,26,40,44,45}{if controls[id]==h{inCard=true}};if inCard{call(g,"SetBkColor",dc,panel());return editBrush};call(g,"SetBkColor",dc,bg());return brush}
+func measure(m *MeasureItem){if m.Type==3{m.Height=32}else if m.Type==2{m.Height=26}}
 func drawItem(d *DrawItem){id:=int(d.ID);r:=d.R;dc:=d.DC
- if d.Type==2||d.Type==1{
+ if d.Type==3||d.Type==2{
   fill(dc,r,panel());if d.State&1!=0{fill(dc,r,soft())}
-  if d.Item!=0xffffffff{msg:=H(0x148);if d.Type==1{msg=0x189};nmsg:=H(0x149);if d.Type==1{nmsg=0x18A};n:=send(id,nmsg,H(d.Item),0);if n<4096{b:=make([]uint16,n+1);send(id,msg,H(d.Item),ptr(&b[0]));r.Left+=9;drawText(dc,r,syscall.UTF16ToString(b),fg(),font,0x24|0x8000)}}
+  if d.Item!=0xffffffff{msg:=H(0x148);if d.Type==2{msg=0x189};nmsg:=H(0x149);if d.Type==2{nmsg=0x18A};n:=send(id,nmsg,H(d.Item),0);if n<4096{b:=make([]uint16,n+1);send(id,msg,H(d.Item),ptr(&b[0]));r.Left+=9;drawText(dc,r,syscall.UTF16ToString(b),fg(),font,0x24|0x8000)}}
   if d.State&0x10!=0{call(u,"DrawFocusRect",dc,ptr(&r))};return
  }
  if d.Type!=4{return}
