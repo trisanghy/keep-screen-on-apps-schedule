@@ -1,4 +1,0 @@
-const {test}=require('node:test'),assert=require('node:assert/strict');const {validate,nextAt,due}=require('../src/schedule.cjs');
-test('validates future task',()=>{assert.equal(validate({action:'sleep',repeat:'once',at:2000},1000).action,'sleep');assert.throws(()=>validate({action:'shell',repeat:'once',at:2000},1000));assert.throws(()=>validate({action:'sleep',repeat:'once',at:1000},1000))});
-test('missed or due',()=>{assert.equal(due({at:1000},500),'future');assert.equal(due({at:1000},1000),'run');assert.equal(due({at:1000},62000),'missed')});
-test('recurrence',()=>{const at=+new Date(2026,10,30,8);assert.equal(nextAt({at,repeat:'once'},at),null);assert.equal(nextAt({at,repeat:'daily'},at),+new Date(2026,11,1,8));assert.equal(nextAt({at,repeat:'weekly'},at),+new Date(2026,11,7,8))});

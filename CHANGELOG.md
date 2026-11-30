@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0-beta.1 (native, pending CI)
+
+- Replace Electron with Go/Win32 and SwiftUI/AppKit; preserve old tag.
+- New gradient monitor-and-clock icon, native tray and menu bar.
+- Native timers, local schedules, settings, cancellation and history. New settings directory; no automatic Electron migration.
+- CI builds Windows amd64/arm64 Setup and Portable; macOS Universal DMG and ZIP. Runtime verification pending.
+
 ## Unreleased
 
 - Adopt MIT open-source license and include it in future packages.

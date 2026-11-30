@@ -1,5 +1,7 @@
 # Keep Screen On – Apps Schedule
 
+**Native v2 beta:** Go/Win32 on Windows and SwiftUI/AppKit on macOS 13+. No Electron runtime. [Native release status](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases) · [Build status](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions). Older Electron instructions below are historical; native settings are stored separately and require recreating schedules. Native packages and captures are pending successful CI.
+
 **🌐 Languages** · [Tiếng Việt](../../README.md) · [English](README.en.md) · [简体中文](README.zh.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../../LICENSE)

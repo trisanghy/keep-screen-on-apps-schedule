@@ -6,13 +6,21 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-[![Build](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml/badge.svg)](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml) · [**v1.0.0-beta.1 – Pre-release**](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v1.0.0-beta.1)
+[![Native build](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml/badge.svg)](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml) · [Native beta – trạng thái phát hành](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases)
 
 **Giữ màn hình sáng khi cần. Tự động mở, đóng ứng dụng và quản lý thời gian hoạt động của máy tính.**
 
 Keep Screen On – Apps Schedule là tiện ích dành cho Windows 11 và macOS, có giao diện tím lấy cảm hứng từ Open IPTV Pro. Ứng dụng chạy nền, không yêu cầu tài khoản và lưu lịch cục bộ trên thiết bị.
 
-<p align="center"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v1.0.0-beta.1/win32-screen.png" alt="Keep Screen On – cửa sổ ứng dụng Windows x64 thực tế" width="680"></p>
+<p align="center"><img src="assets/icon.svg" alt="Biểu tượng native Keep Screen On" width="140"></p>
+
+## Native v2.0.0-beta.1
+
+**Đã chuyển mã nguồn chính sang Go/Win32 (Windows) và SwiftUI/AppKit (macOS).** Không còn Electron, Node.js hoặc Chromium đi kèm. Windows dùng SetThreadExecutionState, macOS dùng IOKit; giữ màn hình sáng, nhập phút, hẹn lịch app và nguồn, tray/menu bar, ba ngôn ngữ và ba theme. macOS yêu cầu 13 trở lên. Giao diện native hai hệ điều hành khác nhau ở điều khiển hệ thống. Bản native chỉ có bộ cài và ảnh khi [Actions](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions) phát hành thành công; chưa xác nhận dung lượng hoặc kiểm thử thiết bị vật lý.
+
+[**Tải native khi đã xuất hiện trong Releases**](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases) · [Mã nguồn Windows](apps/windows) · [Mã nguồn macOS](apps/macos) · [Bản Electron cũ v1.0.0-beta.1](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v1.0.0-beta.1)
+
+> Các hướng dẫn có ảnh và liên kết v1.0.0-beta.1 bên dưới là tài liệu lịch sử của Electron, **không phải ảnh native**. Bản native dùng ô ngày giờ dạng YYYY-MM-DD HH:MM trên Windows và DatePicker trên Mac; thao tác còn lại tương tự. Native có thư mục cấu hình mới, chưa tự chuyển lịch Electron. Tạo lại lịch nếu cần.
 
 > Ảnh trong README được chụp từ cửa sổ Electron đang chạy trên GitHub Actions Windows x64 và macOS, tại bản 1.0.0-beta.1. Không phải ảnh AI, không phải mockup. Chưa có ảnh khay hệ thống trên máy vật lý.
 
@@ -20,7 +28,7 @@ Keep Screen On – Apps Schedule là tiện ích dành cho Windows 11 và macOS,
 
 [1. Tải và cài đặt](#1-tải-và-cài-đặt) · [2. Tính năng](#2-tính-năng) · [3. Hướng dẫn chi tiết](#3-hướng-dẫn-chi-tiết) · [4. Thư viện ảnh](#4-thư-viện-ảnh) · [5. Giới hạn và xử lý lỗi](#5-giới-hạn-và-xử-lý-lỗi) · [6. Mã nguồn và build](#6-mã-nguồn-và-build) · [7. Giấy phép](#7-giấy-phép-mã-nguồn-mở)
 
-## 1. Tải và cài đặt
+## 1. Tải và cài đặt bản Electron cũ (lịch sử)
 
 **Bản thử nghiệm hiện có:** [v1.0.0-beta.1](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v1.0.0-beta.1). GitHub Actions đã build và tạo đủ bộ cài Windows x64, Windows ARM64, macOS Universal; kiểm thử logic lịch đã thành công. Chưa công bố Stable.
 
@@ -176,7 +184,7 @@ Trên Windows, biểu tượng có thể nằm trong vùng icon ẩn. Trên macO
 
 Lịch và cài đặt được lưu cục bộ trong thư mục userData của Electron. Bản portable vẫn lưu cấu hình trên máy, không cam kết lưu toàn bộ cấu hình cạnh file EXE/app. Không có tài khoản hay đồng bộ đám mây.
 
-## 4. Thư viện ảnh
+## 4. Thư viện ảnh Electron cũ (lịch sử)
 
 Toàn bộ sáu ảnh dưới đây là ảnh chụp cửa sổ ứng dụng chạy thật trên runner CI. Mở ảnh để xem kích thước đầy đủ. Bản chụp dùng cấu hình thử nghiệm, không chạy lệnh tắt máy/restart/sleep.
 
@@ -208,32 +216,15 @@ Toàn bộ sáu ảnh dưới đây là ảnh chụp cửa sổ ứng dụng ch�
 | Không mở tự động khi đăng nhập | Kiểm tra tùy chọn Login Items trên macOS hoặc Startup apps trên Windows. |
 | Cảnh báo bộ cài | Xác minh nguồn tải và SHA-256; beta chưa ký số/notarize. |
 
-## 6. Mã nguồn và build
+## 6. Mã nguồn và build native
 
-- Electron: giao diện chung Windows/macOS, IPC có context isolation, sandbox và nodeIntegration tắt.
-- `src/main.cjs`: điều khiển nguồn, lịch, tray và lưu cấu hình.
-- `src/schedule.cjs`: xác thực và tính lần chạy kế tiếp.
-- `src/renderer.js`, `src/index.html`, `src/style.css`: giao diện, dịch ngôn ngữ và chủ đề.
-- `test/schedule.test.cjs`: kiểm thử logic lịch.
-- `.github/workflows/release.yml`: build, chụp ảnh và phát hành beta.
+- Windows: Go 1.23+, Win32 API, resource icon và NSIS installer; portable EXE chạy trực tiếp. `cd apps/windows && go test` trên Windows. Workflow nhúng icon và build amd64/arm64.
+- macOS: Swift 5 language mode với Xcode CLI tools, macOS 13+. Tạo icon từ `scripts/icons.py` (Python, Pillow, CairoSVG), chạy `bash scripts/build-mac.sh` trên Mac; kết quả DMG và ZIP Universal. Bundle được ký ad-hoc, chưa notarize.
+- Nguồn icon: [assets/icon.svg](assets/icon.svg), cùng gradient cyan–blue–purple như Open IPTV Pro. 
+- [Native build workflow](.github/workflows/release.yml) kiểm thử logic Windows, build hai kiến trúc, chụp cửa sổ thật và phát hành beta. Không thử lệnh tắt máy trên CI. Không ghi đè release đã có.
+- Electron đã được bỏ khỏi main; giữ nguyên lịch sử trong [tag v1.0.0-beta.1](https://github.com/trisanghy/keep-screen-on-apps-schedule/tree/v1.0.0-beta.1).
 
-Yêu cầu Node.js 22+ và npm. Trên máy phát triển:
-
-```sh
-git clone https://github.com/trisanghy/keep-screen-on-apps-schedule.git
-cd keep-screen-on-apps-schedule
-npm install
-npm test
-npm start
-```
-
-Build Windows: `npx electron-builder --win --x64 --arm64 --publish never`.
-
-Build macOS trên máy Mac: `npx electron-builder --mac --universal --publish never`.
-
-Kết quả tại thư mục dist. GitHub Actions tự kiểm thử, đóng gói, tạo checksum và phát hành pre-release khi các job thành công. Phiên bản đã phát hành không ghi đè; cần tăng version cho bản mới.
-
-**Kiểm thử:** [Checklist](docs/TESTING.md) · [Changelog](CHANGELOG.md) · [Báo lỗi](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues). Khi báo lỗi, ghi rõ phiên bản, hệ điều hành, kiến trúc và bước tái hiện, không gửi dữ liệu cá nhân. Bản beta chưa xác minh thực tế tất cả lệnh nguồn, quyền macOS, tính năng khay hệ thống và khởi động cùng OS trên thiết bị vật lý.
+[Checklist kiểm thử](docs/TESTING.md) · [Báo lỗi](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues).
 
 ## 7. Giấy phép mã nguồn mở
 

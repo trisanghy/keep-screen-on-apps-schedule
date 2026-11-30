@@ -1,63 +1,99 @@
-name: Build and beta release
+name: Native builds and beta release
 on:
   push:
     branches: [main]
-    paths: ['src/**','test/**','package.json','.github/workflows/release.yml']
+    paths: ['apps/**','assets/**','scripts/**','.github/workflows/release.yml']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: build-release
+  group: native-release
   cancel-in-progress: false
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            arch: x64
-            args: --win --x64
-            capture: true
-          - os: windows-latest
-            arch: arm64
-            args: --win --arm64
-            capture: false
-          - os: macos-15
-            arch: universal
-            args: --mac --universal
-            capture: true
-    runs-on: ${{ matrix.os }}
+  icons:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-python@v5
         with:
-          node-version: '22'
-      - run: npm install
-      - run: npm test
-      - run: npx electron-builder ${{ matrix.args }} --publish never
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - if: matrix.capture
-        run: npm start -- --capture
-        env:
-          KSO_CAPTURE_DIR: screenshots
+          python-version: '3.12'
+      - run: pip install pillow cairosvg
+      - run: python scripts/icons.py
       - uses: actions/upload-artifact@v4
         with:
-          name: packages-${{ matrix.os }}-${{ matrix.arch }}
+          name: icons
           path: |
-            dist/*.exe
-            dist/*.dmg
-            dist/*.zip
-          if-no-files-found: error
-      - if: matrix.capture
-        uses: actions/upload-artifact@v4
+            assets/icon.png
+            assets/icon.ico
+            assets/icon.icns
+  windows:
+    needs: icons
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
-          name: screenshots-${{ matrix.os }}
-          path: screenshots/*.png
+          go-version: '1.23'
+          cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: icons
+          path: assets
+      - shell: pwsh
+        working-directory: apps/windows
+        run: |
+          go test
+          go install github.com/tc-hib/go-winres@v0.3.3
+          go-winres simply --icon ../../assets/icon.png --arch ${{ matrix.arch }}
+          $env:GOARCH = "${{ matrix.arch }}"
+          $env:CGO_ENABLED = "0"
+          New-Item -ItemType Directory -Force ../../dist | Out-Null
+          go build -trimpath -ldflags="-s -w -H windowsgui" -o ../../dist/Keep-Screen-On-2.0.0-beta.1-${{ matrix.arch }}-Portable.exe .
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+      - shell: pwsh
+        run: |
+          $nsis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if(-not (Test-Path $nsis)){choco install nsis -y --no-progress}
+          $exe = (Resolve-Path "dist/Keep-Screen-On-2.0.0-beta.1-${{ matrix.arch }}-Portable.exe").Path
+          $out = Join-Path (Get-Location) "dist/Keep-Screen-On-2.0.0-beta.1-${{ matrix.arch }}-Setup.exe"
+          & $nsis "/DEXE=$exe" "/DOUT=$out" scripts/installer.nsi
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          Compress-Archive -Path $exe,LICENSE -DestinationPath "dist/Keep-Screen-On-2.0.0-beta.1-${{ matrix.arch }}-Portable.zip"
+      - if: matrix.arch == 'amd64'
+        shell: pwsh
+        timeout-minutes: 3
+        run: scripts/capture-win.ps1 -Exe (Resolve-Path dist/*amd64-Portable.exe).Path
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}
+          path: |
+            dist/*
+            screenshots/*.png
+          if-no-files-found: error
+  macos:
+    needs: icons
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: icons
+          path: assets
+      - run: bash scripts/build-mac.sh
+      - timeout-minutes: 3
+        run: KSO_CAPTURE_DIR="$PWD/screenshots" "build/Keep Screen On - Apps Schedule.app/Contents/MacOS/KeepScreenOn" --capture
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: |
+            dist/*
+            screenshots/*.png
           if-no-files-found: error
   release:
-    needs: build
+    needs: [windows,macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -65,15 +101,22 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
+          pattern: windows-*
           path: publish
           merge-multiple: true
-      - name: Publish immutable beta
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-universal
+          path: publish
+      - name: Release native beta
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v$(node -p "require('./package.json').version")"
-          if gh release view "$tag" >/dev/null 2>&1; then echo "Release already exists; bump version for a new release."; exit 0; fi
-          cd publish
-          sha256sum *.exe *.dmg *.zip *.png > SHA256SUMS.txt
-          gh release create "$tag" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Keep Screen On – Apps Schedule $tag" --notes "Unsigned beta. Packages and actual Electron window captures from CI. Power and tray behavior require real-device verification."
+          tag=v2.0.0-beta.1
+          if gh release view "$tag" >/dev/null 2>&1; then echo "Immutable release exists"; exit 0; fi
+          mkdir -p release-files
+          find publish -type f -exec cp {} release-files/ \;
+          cd release-files
+          sha256sum * > SHA256SUMS.txt
+          gh release create "$tag" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Keep Screen On – Apps Schedule $tag (Native)" --notes "Native Go/Win32 and Swift/AppKit builds. Not notarized or publisher signed. Screenshots from CI; power actions need real-device validation."

@@ -1,5 +1,7 @@
 # Keep Screen On – Apps Schedule
 
+**原生 v2 测试版：** Windows 使用 Go/Win32，macOS 13+ 使用 SwiftUI/AppKit，不再包含 Electron。[发行状态](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases) · [构建状态](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions)。下面的 Electron 说明为历史资料；原生设置单独存储，需重新创建计划。安装包和截图等待 CI 成功。
+
 **🌐 语言** · [Tiếng Việt](../../README.md) · [English](README.en.md) · [简体中文](README.zh.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../../LICENSE)
