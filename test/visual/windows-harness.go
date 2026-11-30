@@ -1,0 +1,85 @@
+//go:build windows
+package main
+import("testing";"runtime";"time";"os";"os/exec";"path/filepath";"fmt";"strings";"syscall";"unsafe";"image";"image/png";"encoding/json")
+var visualCommands [][]string
+var visualMessage string
+type bitmapHeader struct{Size uint32;Width,Height int32;Planes,BitCount uint16;Compression,SizeImage uint32;XPels,YPels int32;ClrUsed,ClrImportant uint32}
+func TestVisualFeatures(t *testing.T){
+ runtime.LockOSThread();defer runtime.UnlockOSThread()
+ t.Setenv("APPDATA",t.TempDir())
+ out:=os.Getenv("KSO_VISUAL_DIR");fixture:=os.Getenv("KSO_VISUAL_FIXTURE")
+ if out==""||fixture==""{t.Fatal("test paths missing")}
+ if err:=os.MkdirAll(out,0700);err!=nil{t.Fatal(err)}
+ cfg=Config{Lang:0};instance=call(k,"GetModuleHandleW",0);icon=call(u,"LoadIconW",0,32512)
+ cls:=syscall.StringToUTF16("KSOVisualHarness");wc:=WC{Proc:syscall.NewCallback(wnd),Instance:instance,Icon:icon,Cursor:call(u,"LoadCursorW",0,32512),Class:ptr(&cls[0])};wc.Size=uint32(unsafe.Sizeof(wc))
+ if call(u,"RegisterClassExW",ptr(&wc))==0{t.Fatal("register window")}
+ hwnd=call(u,"CreateWindowExW",0,ptr(&cls[0]),w("Keep Screen On – Apps Schedule | CI test"),0x00CA0000,10,10,620,765,0,0,instance,0)
+ if hwnd==0{t.Fatal("create window")};setup();show();lists()
+ defer func(){stop();quitting=true;call(u,"DestroyWindow",hwnd);exec.Command("reg","delete","HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run","/v","KeepScreenOnVisualTest","/f").Run()}()
+ results:=[]map[string]string{}
+ record:=func(name,status,detail string){results=append(results,map[string]string{"test":name,"result":status,"detail":detail});t.Log(status+" "+name+" "+detail);b,_:=json.MarshalIndent(results,"","  ");if err:=os.WriteFile(filepath.Join(out,"results.json"),b,0600);err!=nil{t.Fatal(err)}}
+ check:=func(name string,ok bool){if ok{record(name,"PASS","")}else{record(name,"FAIL","");t.Fail()}}
+ pump:=func(){var msg Msg;for call(u,"PeekMessageW",ptr(&msg),0,0,0,1)!=0{call(u,"TranslateMessage",ptr(&msg));call(u,"DispatchMessageW",ptr(&msg))}}
+ shot:=func(name string){
+  redraw();pump();time.Sleep(120*time.Millisecond);pump()
+  var r Rect;if call(u,"GetWindowRect",hwnd,ptr(&r))==0{t.Error("GetWindowRect");return};width,height:=int(r.Right-r.Left),int(r.Bottom-r.Top)
+  dc:=call(u,"GetDC",hwnd);mem:=call(g,"CreateCompatibleDC",dc);bm:=call(g,"CreateCompatibleBitmap",dc,H(width),H(height));old:=call(g,"SelectObject",mem,bm)
+  ok:=call(u,"PrintWindow",hwnd,mem,2);call(g,"SelectObject",mem,old)
+  pixels:=make([]byte,width*height*4);header:=bitmapHeader{Size:uint32(unsafe.Sizeof(bitmapHeader{})),Width:int32(width),Height:-int32(height),Planes:1,BitCount:32}
+  n:=call(g,"GetDIBits",mem,bm,0,H(height),ptr(&pixels[0]),ptr(&header),0)
+  call(g,"DeleteObject",bm);call(g,"DeleteDC",mem);call(u,"ReleaseDC",hwnd,dc)
+  if ok==0||n!=H(height){t.Errorf("capture failed: %s",name);return}
+  img:=image.NewRGBA(image.Rect(0,0,width,height));for i:=0;i<len(pixels);i+=4{img.Pix[i]=pixels[i+2];img.Pix[i+1]=pixels[i+1];img.Pix[i+2]=pixels[i];img.Pix[i+3]=255}
+  f,e:=os.Create(filepath.Join(out,name+".png"));if e!=nil{t.Fatal(e)};e=png.Encode(f,img);f.Close();if e!=nil{t.Fatal(e)};t.Log("IMAGE "+name)
+ }
+ click:=func(id int){call(u,"SendMessageW",controls[id],0xF5,0,0);pump()}
+ selectValue:=func(id,n int){send(id,0x14E,H(n),0);command(id,1);pump()}
+ wait:=func(seconds int,cond func()bool)bool{until:=time.Now().Add(time.Duration(seconds)*time.Second);for time.Now().Before(until){pump();if cond(){return true};time.Sleep(200*time.Millisecond)};return cond()}
+ exists:=func(p string)bool{_,e:=os.Stat(p);return e==nil}
+ shot("01-idle")
+ for i,n:=range []int{15,30,60,120}{click(100+i);click(17);check(fmt.Sprintf("preset %d",n),active&&end.Sub(begin)==time.Duration(n)*time.Minute);shot(fmt.Sprintf("02-preset-%d",n));click(18)}
+ set(12,"188");click(17);check("custom 188 and native execution state",active&&end.Sub(begin)==188*time.Minute);shot("03-custom-188")
+ first:=get(11);time.Sleep(1200*time.Millisecond);tick();check("countdown advances",first!=get(11));shot("04-countdown")
+ click(18);check("stop",!active);shot("05-stopped")
+ set(12,"60");click(14);click(15);click(16);check("minus plus plus15",get(12)=="75");shot("06-adjust")
+ click(104);click(17);check("unlimited",active&&end.IsZero()&&get(11)=="∞");shot("07-unlimited");click(18)
+ set(12,"0");visualMessage="";click(17);check("invalid duration",!active&&visualMessage!="");shot("08-invalid-duration");refresh()
+ keep(1);end=time.Now().Add(-time.Second);tick();check("expiry",!active);shot("09-expired")
+ click(3);shot("10-empty-schedule")
+ appPath="";selectValue(21,0);set(22,time.Now().Add(time.Hour).Format("2006-01-02 15:04"));visualMessage="";click(27);check("missing app rejected",len(cfg.Tasks)==0&&visualMessage!="");shot("11-missing-app");refresh()
+ appPath=fixture;updateAppPicker();shot("12-app-selected")
+ selectValue(25,0);click(27);check("add open schedule",len(cfg.Tasks)==1&&cfg.Tasks[0].Action==0);shot("13-open-added")
+ send(29,0x186,0,0);click(30);check("delete schedule",len(cfg.Tasks)==0);shot("14-deleted")
+ selectValue(21,2);check("power picker disabled",call(u,"IsWindowEnabled",controls[23])==0);set(22,time.Now().Add(-time.Hour).Format("2006-01-02 15:04"));visualMessage="";click(27);check("past schedule rejected",len(cfg.Tasks)==0&&visualMessage!="");shot("15-past-date");refresh()
+ // Actual open/close of dedicated fixture only. Accelerate warning deadline; release integration already checked 60s.
+ selectValue(21,0);appPath=fixture;updateAppPicker();cfg.Tasks=[]Task{{ID:"open",Action:0,Path:fixture,At:time.Now().Add(time.Second)}};save();lists();shot("16-open-scheduled");time.Sleep(time.Second);tick()
+ opened:=filepath.Join(filepath.Dir(fixture),"fixture-opened.txt");closed:=filepath.Join(filepath.Dir(fixture),"fixture-closed.txt")
+ check("real fixture launch",wait(15,func()bool{return exists(opened)}));shot("17-open-result")
+ cfg.Tasks=[]Task{{ID:"close",Action:1,Path:fixture,At:time.Now().Add(time.Second)}};save();lists();selectValue(21,1);shot("18-close-scheduled");time.Sleep(time.Second);tick();check("close warning",pending!=nil&&pending.Action==1&&time.Until(pendingUntil)>57*time.Second);shot("19-close-warning")
+ check("fixture stays running during warning",!exists(closed));pendingUntil=time.Now().Add(-time.Second);tick()
+ check("real graceful close marker",wait(20,func()bool{return exists(closed)}));shot("20-close-result")
+ for _,a:=range []int{2,3,4}{
+  name:=[]string{"","","shutdown","sleep","restart"}[a];selectValue(21,a);set(22,time.Now().Add(time.Hour).Format("2006-01-02 15:04"));click(27);check(name+" add from form",len(cfg.Tasks)==1);shot("21-"+name+"-scheduled")
+  cfg.Tasks[0].At=time.Now().Add(-time.Second);tick();check(name+" warning",pending!=nil&&pending.Action==a&&time.Until(pendingUntil)>57*time.Second);shot("22-"+name+"-warning")
+  count:=len(visualCommands);click(51);check(name+" cancel",pending==nil&&len(visualCommands)==count);shot("23-"+name+"-cancelled")
+  cfg.Tasks=[]Task{{ID:name,Action:a,At:time.Now().Add(-time.Second)}};keep(0);tick();pendingUntil=time.Now().Add(-time.Second);tick()
+  ok:=len(visualCommands)==count+1&&!active&&pending==nil
+  if ok{s:=strings.ToLower(strings.Join(visualCommands[len(visualCommands)-1]," "));switch a{case 2:ok=strings.Contains(s,"shutdown.exe /s /t 0");case 3:ok=strings.Contains(s,"setsuspendstate")&&strings.Contains(s,"::suspend");case 4:ok=strings.Contains(s,"shutdown.exe /r /t 0")}}
+  check(name+" intercepted routing",ok);shot("24-"+name+"-intercepted")
+ }
+ for _,mode:=range []int{1,2}{selectValue(21,2);selectValue(25,mode);set(22,time.Now().Add(time.Hour).Format("2006-01-02 15:04"));click(27);cfg.Tasks[0].At=time.Now().Add(-time.Second);tick();check(fmt.Sprintf("repeat %d",mode),len(cfg.Tasks)==1&&cfg.Tasks[0].At.After(time.Now()));cancel();shot(fmt.Sprintf("25-repeat-%d",mode));cfg.Tasks=nil;lists()}
+ cfg.Tasks=[]Task{{ID:"missed",Action:2,At:time.Now().Add(-2*time.Minute)}};n:=len(visualCommands);tick();check("missed",len(cfg.Tasks)==0&&pending==nil&&len(visualCommands)==n);shot("26-missed")
+ click(4);for i:=0;i<3;i++{selectValue(41,i);check(fmt.Sprintf("language %d",i),cfg.Lang==i);shot(fmt.Sprintf("27-language-%d",i))}
+ selectValue(41,0);for i:=0;i<3;i++{selectValue(42,i);check(fmt.Sprintf("theme %d",i),cfg.Theme==i);shot(fmt.Sprintf("28-theme-%d",i))}
+ selectValue(42,1);click(2);shot("29-light-screen");click(3);shot("30-light-schedule")
+ click(4);selectValue(42,0);click(43);key:="HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";_,err:=exec.Command("reg","query",key,"/v","KeepScreenOnVisualTest").Output();check("login registry add isolated value",cfg.Login&&err==nil);shot("31-login-on")
+ click(43);_,err=exec.Command("reg","query",key,"/v","KeepScreenOnVisualTest").Output();check("login registry remove",!cfg.Login&&err!=nil);shot("32-login-off")
+ save();b,e:=os.ReadFile(file());var restored Config;check("persist configuration history",e==nil&&json.Unmarshal(b,&restored)==nil&&restored.Theme==0&&len(restored.History)>0)
+ tray(true);command(202,0);check("tray start callback",active&&end.IsZero());click(2);shot("33-tray-start");command(203,0);check("tray stop callback",!active);call(u,"SendMessageW",hwnd,0x10,0,0);check("hide window",call(u,"IsWindowVisible",hwnd)==0);command(201,0);check("reopen tray callback",call(u,"IsWindowVisible",hwnd)!=0);shot("34-tray-reopen")
+ record("physical sleep shutdown restart","NOT_TESTED","OS commands intercepted")
+ record("actual monitor idle timeout","NOT_TESTED","Execution state API called; physical monitor not observed")
+ record("login after reboot","NOT_TESTED","Isolated registry add and remove only")
+ record("native file chooser and tray popup clicks","NOT_TESTED","Fixture path assigned; callbacks and UI controls exercised")
+ record("edit existing schedule","NOT_IMPLEMENTED","Windows currently supports add and delete only")
+ record("invalid input dialog visual","NOT_TESTED","Test harness redirects modal text to footer to avoid blocking")
+}

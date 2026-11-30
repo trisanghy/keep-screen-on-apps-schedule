@@ -1,0 +1,42 @@
+name: Windows visual feature verification
+on:
+  push:
+    branches: [main]
+    paths: ['test/visual/prepare-windows.py','test/visual/windows-harness.go','.github/workflows/windows-visual-tests.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: false
+      - name: Prepare isolated native harness
+        run: python test/visual/prepare-windows.py
+      - name: Build real fixture
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force visual-win-fixture,visual-win-results | Out-Null
+          go build -ldflags="-H windowsgui" -o visual-win-fixture/ScheduleFixture.exe test/integration/windows-fixture/main.go
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+      - name: Test individual features and capture native windows
+        shell: pwsh
+        run: |
+          $env:KSO_VISUAL_DIR=(Resolve-Path visual-win-results).Path
+          $env:KSO_VISUAL_FIXTURE=(Resolve-Path visual-win-fixture/ScheduleFixture.exe).Path
+          Push-Location visual-win-work
+          go test -v -count=1 -run TestVisualFeatures 2>&1 | Tee-Object -FilePath ../visual-win-results/log.txt
+          $code=$LASTEXITCODE
+          Pop-Location
+          if($code -ne 0){exit $code}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-visual-beta4
+          path: visual-win-results/
+          if-no-files-found: warn
