@@ -14,9 +14,34 @@ Keep Screen On – Apps Schedule là tiện ích dành cho Windows 11 và macOS,
 
 <p align="center"><img src="assets/icon.svg" alt="Biểu tượng native Keep Screen On" width="140"></p>
 
+## Bản Native hiện đã phát hành
+
+[**v2.0.0-beta.1**](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0-beta.1) — CI build thành công cả Windows amd64/arm64 và macOS Universal.
+
+| Nền tảng | Cài đặt | Portable |
+|---|---|---|
+| Windows x64 | [Setup EXE – 1,08 MB](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/Keep-Screen-On-2.0.0-beta.1-amd64-Setup.exe) | [EXE – 2,28 MB](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/Keep-Screen-On-2.0.0-beta.1-amd64-Portable.exe) · [ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/Keep-Screen-On-2.0.0-beta.1-amd64-Portable.zip) |
+| Windows ARM64 | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/Keep-Screen-On-2.0.0-beta.1-arm64-Setup.exe) | [EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/Keep-Screen-On-2.0.0-beta.1-arm64-Portable.exe) · [ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/Keep-Screen-On-2.0.0-beta.1-arm64-Portable.zip) |
+| macOS 13+ | [Universal DMG – 706 KB](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/Keep-Screen-On-2.0.0-beta.1-mac-universal.dmg) | [Universal ZIP – 438 KB](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/Keep-Screen-On-2.0.0-beta.1-mac-universal.zip) |
+
+[SHA256SUMS](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/SHA256SUMS.txt) · [Mã nguồn](https://github.com/trisanghy/keep-screen-on-apps-schedule/archive/refs/tags/v2.0.0-beta.1.zip) · [Build thực tế](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46345895626)
+
+### Ảnh Native thực tế
+
+| Màn hình | Lịch tác vụ | Cài đặt |
+|---|---|---|
+| [![Windows screen](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/win32-screen.png)](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/win32-screen.png) | [![Windows schedule](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/win32-schedule.png)](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/win32-schedule.png) | [![Windows settings](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/win32-settings.png)](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/win32-settings.png) |
+| [![Mac screen](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/macos-screen.png)](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/macos-screen.png) | [![Mac schedule](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/macos-schedule.png)](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/macos-schedule.png) | [![Mac settings](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/macos-settings.png)](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-beta.1/macos-settings.png) |
+
+Ảnh chụp cửa sổ Native trên CI, không phải mockup. Chưa xác minh ảnh tray/menu bar vật lý.
+
+### Kiểm thử hẹn giờ mở và đóng app
+
+[**Integration test trên binary phát hành**](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/schedule-integration.yml). Test dùng ứng dụng fixture riêng, tạo lịch một lần bằng cấu hình cục bộ trên runner sạch, chạy scheduler thật, ghi dấu thời gian lúc mở và lúc nhận yêu cầu đóng bình thường, xác minh tiến trình đã thoát và nhật ký. Thời điểm đóng bao gồm 60 giây cảnh báo. Không thử shutdown/restart/sleep. Test không thao tác chọn app bằng UI; không thay thế kiểm thử thiết bị vật lý.
+
 ## Native v2.0.0-beta.1
 
-**Đã chuyển mã nguồn chính sang Go/Win32 (Windows) và SwiftUI/AppKit (macOS).** Không còn Electron, Node.js hoặc Chromium đi kèm. Windows dùng SetThreadExecutionState, macOS dùng IOKit; giữ màn hình sáng, nhập phút, hẹn lịch app và nguồn, tray/menu bar, ba ngôn ngữ và ba theme. macOS yêu cầu 13 trở lên. Giao diện native hai hệ điều hành khác nhau ở điều khiển hệ thống. Bản native chỉ có bộ cài và ảnh khi [Actions](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions) phát hành thành công; chưa xác nhận dung lượng hoặc kiểm thử thiết bị vật lý.
+**Đã chuyển mã nguồn chính sang Go/Win32 (Windows) và SwiftUI/AppKit (macOS).** Không còn Electron, Node.js hoặc Chromium đi kèm. Windows dùng SetThreadExecutionState, macOS dùng IOKit; giữ màn hình sáng, nhập phút, hẹn lịch app và nguồn, tray/menu bar, ba ngôn ngữ và ba theme. macOS yêu cầu 13 trở lên. Giao diện native hai hệ điều hành khác nhau ở điều khiển hệ thống. Bộ cài và ảnh native đã phát hành; chưa kiểm thử thiết bị vật lý.
 
 [**Tải native khi đã xuất hiện trong Releases**](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases) · [Mã nguồn Windows](apps/windows) · [Mã nguồn macOS](apps/macos) · [Bản Electron cũ v1.0.0-beta.1](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v1.0.0-beta.1)
 

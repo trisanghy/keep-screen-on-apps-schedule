@@ -1,0 +1,46 @@
+name: Verify released native app scheduling
+on:
+  push:
+    branches: [main]
+    paths: ['test/integration/**','.github/workflows/schedule-integration.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: false
+      - name: Download released native executable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v2.0.0-beta.1 --pattern '*amd64-Portable.exe' --dir download
+      - name: Run scheduled open and graceful close
+        shell: pwsh
+        run: ./test/integration/windows.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-schedule-integration
+          path: integration-results/
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download released native bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v2.0.0-beta.1 --pattern '*mac-universal.zip' --dir download
+      - name: Run scheduled open and graceful close
+        run: bash test/integration/macos.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-schedule-integration
+          path: integration-results/
