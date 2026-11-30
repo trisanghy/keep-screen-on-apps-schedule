@@ -63,8 +63,7 @@ codesign --verify --deep --strict --verbose=2 "/Applications/Keep Screen On - Ap
 5. Nếu vẫn báo damaged và đã xác minh đúng tệp, chữ ký hợp lệ, không có cảnh báo mã độc, có thể bỏ thuộc tính quarantine **chỉ cho ứng dụng này** bằng Terminal (tự chịu rủi ro khi mở phần mềm chưa notarize):
 
 ```bash
-xattr -dr com.apple.quarantine "/Applications/Keep Screen On - Apps Schedule.app"
-open "/Applications/Keep Screen On - Apps Schedule.app"
+codesign --verify --deep --strict "/Applications/Keep Screen On - Apps Schedule.app" && xattr -dr com.apple.quarantine "/Applications/Keep Screen On - Apps Schedule.app" && open "/Applications/Keep Screen On - Apps Schedule.app"
 ```
 
 Không chạy lệnh trên nếu hash không khớp, codesign báo lỗi, hoặc macOS cảnh báo mã độc/ứng dụng sẽ gây hại. Không tắt Gatekeeper toàn hệ thống. Nếu vẫn lỗi, tải lại, báo lỗi kèm phiên bản macOS và kết quả kiểm tra chữ ký; cần bản build được ký/notarize đúng. Xem [hướng dẫn bảo mật chính thức của Apple](https://support.apple.com/en-us/102445).
@@ -72,6 +71,8 @@ Không chạy lệnh trên nếu hash không khớp, codesign báo lỗi, hoặc
 **An toàn khi cài đặt:** Đây là beta chưa có chữ ký số/notarization chính thức. Windows SmartScreen hoặc macOS Gatekeeper có thể cảnh báo. Chỉ tải từ Release của dự án, đối chiếu SHA-256 và không vô hiệu hóa bảo vệ hệ điều hành toàn cục. Nếu chưa tin cậy nguồn, không chạy tệp.
 
 Kiểm tra SHA-256 trên Windows (PowerShell): `Get-FileHash "đường-dẫn-tới-tệp.exe" -Algorithm SHA256`. Trên macOS (Terminal): `shasum -a 256 "đường-dẫn-tới-tệp.dmg"`. So sánh kết quả với đúng tên tệp trong SHA256SUMS.txt.
+
+**Dung lượng beta.1 (MiB):** Windows x64 Setup 98,2; Portable 90,5; macOS Universal DMG 197,8; ZIP 191,5. Electron đóng gói Chromium và Node.js; bản Mac Universal chứa cả mã thực thi ARM64 và x64. Đây là lý do dung lượng lớn hơn tiện ích native.
 
 ## 2. Tính năng
 
