@@ -73,7 +73,7 @@ func staticColor(dc,h H)H{c:=fg();for _,id:=range []int{5,6,19,24,26,45,53,55,56
 func measure(m *MeasureItem){if m.Type==3{m.Height=uint32(scale(32))}else if m.Type==2{if m.ID==302{m.Height=uint32(scale(48))}else{m.Height=uint32(scale(29))}}}
 func drawItem(d *DrawItem){id:=int(d.ID);r:=d.R;dc:=d.DC
  if d.Type==2&&id==302{drawAppRow(d);return};if d.Type==3||d.Type==2{
-  fill(dc,r,panel());if d.State&1!=0{q:=r;q.Left+=2;q.Right-=2;q.Top+=2;q.Bottom-=2;rounded(dc,q,soft(),soft(),10)}
+  fill(dc,r,panel());if d.State&1!=0{q:=r;q.Left+=2;q.Right-=2;q.Top+=2;q.Bottom-=2;rounded(dc,q,soft(),purple(),10);if id==29{fill(dc,Rect{q.Left+scale(2),q.Top+scale(4),q.Left+scale(5),q.Bottom-scale(4)},purple())}}
   if d.Item!=0xffffffff{msg:=H(0x148);if d.Type==2{msg=0x189};nmsg:=H(0x149);if d.Type==2{nmsg=0x18A};n:=send(id,nmsg,H(d.Item),0);if n<4096{b:=make([]uint16,n+1);send(id,msg,H(d.Item),ptr(&b[0]));r.Left+=9;drawText(dc,r,syscall.UTF16ToString(b),fg(),font,0x24|0x8000)}}
   if d.State&0x10!=0{call(u,"DrawFocusRect",dc,ptr(&r))};return
  }
@@ -110,8 +110,8 @@ func chooseCombo(id int){
  var r Rect;call(u,"GetWindowRect",controls[id],ptr(&r));choice:=call(u,"TrackPopupMenu",m,0x100|0x80|2,H(r.Left),H(r.Bottom+3),0,hwnd,0)
  if choice>0&&int(choice)<=len(items){send(id,0x14E,choice-1,0);command(id,1)}
 }
-func syncEmpty(){if controls[58]==0{return};for _,x:=range []struct{list,empty int;has bool}{{29,58,len(cfg.Tasks)>0},{32,59,len(cfg.History)>0}}{l,e:=H(0),H(0);if activeTab==1{if x.has{l=5}else{e=5}};call(u,"ShowWindow",controls[x.list],l);call(u,"ShowWindow",controls[x.empty],e)};for _,id:=range []int{30,68}{call(u,"EnableWindow",controls[id],map[bool]H{true:1,false:0}[len(cfg.Tasks)>0])}}
+func syncEmpty(){if controls[58]==0{return};for _,x:=range []struct{list,empty int;has bool}{{29,58,len(cfg.Tasks)>0},{32,59,len(cfg.History)>0}}{l,e:=H(0),H(0);if activeTab==1{if x.has{l=5}else{e=5}};call(u,"ShowWindow",controls[x.list],l);call(u,"ShowWindow",controls[x.empty],e)};updateScheduleSelection()}
 func updateAppPicker(){if controls[23]==0{return};needed:=selected(21)<2;for i:=110;i<=114;i++{if controls[i]!=0{call(u,"InvalidateRect",controls[i],0,0)}};call(u,"EnableWindow",controls[64],map[bool]H{true:1,false:0}[needed&&appPath!=""]);call(u,"EnableWindow",controls[23],map[bool]H{true:1,false:0}[needed]);if !needed{set(24,tx("Không cần chọn ứng dụng","No application needed","无需选择应用"))}else if appPath!=""{set(24,appPath)}else{set(24,tx("Chưa chọn ứng dụng","No application selected","未选择应用"))}}
 
 func editState(){if controls[66]==0{return};if editingID!=""{set(20,tx("Chỉnh sửa lịch","Edit schedule","编辑计划"));set(27,tx("Lưu thay đổi","Save changes","保存修改"));moveControl(27,198,416,526,42);if activeTab==1{call(u,"ShowWindow",controls[66],5)}}else{set(20,tx("Tạo lịch mới","New schedule","新建计划"));set(27,tx("Thêm lịch","Add schedule","添加计划"));moveControl(27,42,416,682,42);call(u,"ShowWindow",controls[66],0)}}
-func beginEdit(){i:=selectedList();if i<0||i>=len(cfg.Tasks){return};a:=cfg.Tasks[i];editingID=a.ID;send(21,0x14E,H(a.Action),0);send(25,0x14E,H(a.Repeat),0);appPath=a.Path;set(22,a.At.In(time.Local).Format("2006-01-02 15:04"));updateAppPicker();editState();redraw()}
+func beginEdit(){i:=selectedList();if i<0||i>=len(cfg.Tasks){updateScheduleSelection();return};a:=cfg.Tasks[i];editingID=a.ID;selectedScheduleID=a.ID;send(21,0x14E,H(a.Action),0);send(25,0x14E,H(a.Repeat),0);appPath=a.Path;set(22,a.At.In(time.Local).Format("2006-01-02 15:04"));updateAppPicker();editState();redraw()}

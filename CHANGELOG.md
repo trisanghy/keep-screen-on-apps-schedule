@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.0-beta.9
+
+- Windows: auto-select new schedules, preserve selection by stable task ID on refresh, visibly highlight selected row, enable edit/delete only for valid selection, and select neighboring task after deletion. Regression test uses list mouse messages and multiple schedules.
+
 ## 2.0.0-beta.8
 
 - Windows: searchable installed/running EXE application picker, app images and manual browse fallback.

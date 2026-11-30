@@ -37,6 +37,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: windows-visual-beta8
+          name: windows-visual-beta9
           path: visual-win-results/
           if-no-files-found: warn
