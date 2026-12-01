@@ -48,6 +48,8 @@ final class Model: ObservableObject {
     @Published var apps: [AppEntry] = []
     @Published var appsLoading = false
     var lastPowerRead = Date.distantPast
+    var powerReading = false
+    var expectedPower: [Int?]?
     var manualTask: TaskItem?
     var manualDeadline = Date.distantPast
     var trace: [String] = []
@@ -208,6 +210,7 @@ struct Content: View {
     @State private var runningOnly=false
     @State private var showPower=false
     @State private var powerInputs=["","","",""]
+    @State private var powerBaseline=MacPowerSnapshot()
     @State private var copied=false
     @State private var confirmImport=false
     @State private var importedConfig: Config?
@@ -563,15 +566,24 @@ extension Model{
         }
     }
     func refreshPower(force:Bool=false){
-        guard !powerBusy,force || Date().timeIntervalSince(lastPowerRead)>=15 else{return}
-        lastPowerRead=Date()
+        guard !powerBusy,!powerReading,force || Date().timeIntervalSince(lastPowerRead)>=15 else{return}
+        powerReading=true;lastPowerRead=Date()
         DispatchQueue.global(qos:.utility).async{[weak self] in
             let p=Process();let pipe=Pipe();p.executableURL=URL(fileURLWithPath:"/usr/bin/pmset");p.arguments=["-g","custom"];p.standardOutput=pipe
-            do{try p.run();let data=pipe.fileHandleForReading.readDataToEndOfFile();p.waitUntilExit();let x=MacPowerSnapshot.parse(String(decoding:data,as:UTF8.self));DispatchQueue.main.async{if p.terminationStatus==0{self?.power=x}else{self?.debugTrace("pmset read failed")}}}catch{DispatchQueue.main.async{self?.debugTrace(error.localizedDescription)}}
+            do{try p.run();let data=pipe.fileHandleForReading.readDataToEndOfFile();p.waitUntilExit();let x=MacPowerSnapshot.parse(String(decoding:data,as:UTF8.self));DispatchQueue.main.async{
+                guard let self else{return};self.powerReading=false
+                if p.terminationStatus==0{
+                    self.power=x
+                    if let expected=self.expectedPower{
+                        self.powerMessage=x.values==expected ? self.t("Đã áp dụng và xác minh","Applied and verified","已应用并验证") : self.t("Giá trị đọc lại không khớp","Readback did not match","读取值不一致")
+                        self.expectedPower=nil
+                    }
+                }else{self.expectedPower=nil;self.powerMessage=self.t("Không đọc được cấu hình nguồn","Unable to read power settings","无法读取电源设置");self.debugTrace("pmset read failed")}
+            }}catch{DispatchQueue.main.async{self?.powerReading=false;self?.expectedPower=nil;self?.powerMessage=error.localizedDescription;self?.debugTrace(error.localizedDescription)}}
         }
     }
     func applyPower(_ inputs:[String],baseline:MacPowerSnapshot){
-        guard !powerBusy,inputs.count==4,baseline==power else{powerMessage=t("Cấu hình đã đổi, hãy đọc lại","Settings changed; reload","设置已更改，请重新读取");return}
+        guard !powerBusy,!powerReading,inputs.count==4,baseline==power else{powerMessage=t("Cấu hình đã đổi, hãy đọc lại","Settings changed; reload","设置已更改，请重新读取");return}
         var values=baseline.values
         for i in 0..<4 where baseline.values[i] != nil{guard let n=Int(inputs[i]),(0...10080).contains(n) else{powerMessage="0–10080 min";return};values[i]=n}
         // All shell arguments originate from validated integers; no arbitrary user commands.
@@ -586,7 +598,7 @@ extension Model{
         let shell="("+commands.joined(separator:" && ")+") || { "+restore.joined(separator:"; ")+"; exit 1; }"
         DispatchQueue.global(qos:.userInitiated).async{[weak self] in
             let p=Process();let pipe=Pipe();p.executableURL=URL(fileURLWithPath:"/usr/bin/osascript");p.arguments=["-e","do shell script \"\(shell)\" with administrator privileges"];p.standardError=pipe
-            do{try p.run();let data=pipe.fileHandleForReading.readDataToEndOfFile();p.waitUntilExit();let err=String(decoding:data,as:UTF8.self);DispatchQueue.main.async{guard let self else{return};self.powerBusy=false;self.lastPowerRead = .distantPast;self.refreshPower(force:true);self.powerMessage=p.terminationStatus==0 ? self.t("Đã gửi thiết lập, đang đọc lại","Applied; reading back","已应用，正在重新读取") : err;self.debugTrace("Power apply: \(p.terminationStatus)")}}catch{DispatchQueue.main.async{self?.powerBusy=false;self?.powerMessage=error.localizedDescription}}
+            do{try p.run();let data=pipe.fileHandleForReading.readDataToEndOfFile();p.waitUntilExit();let err=String(decoding:data,as:UTF8.self);DispatchQueue.main.async{guard let self else{return};self.powerBusy=false;self.lastPowerRead = .distantPast;self.expectedPower=p.terminationStatus==0 ? values : nil;self.powerMessage=p.terminationStatus==0 ? self.t("Đã gửi thiết lập, đang đọc lại","Applied; reading back","已应用，正在重新读取") : err;self.refreshPower(force:true);self.debugTrace("Power apply: \(p.terminationStatus)")}}catch{DispatchQueue.main.async{self?.powerBusy=false;self?.powerMessage=error.localizedDescription}}
         }
     }
 }
@@ -607,7 +619,7 @@ extension Content{
     }}
     func powerText(_ v:Int?)->String{guard let v else{return "—"};return v==0 ? m.t("Không bao giờ","Never","从不") : "\(v) "+m.t("phút","min","分钟")}
     var powerCard:some View{card{
-        HStack{section(m.t("Thiết lập nguồn macOS","macOS power settings","macOS 电源设置"),"battery.75percent");Spacer();Button(m.t("Điều chỉnh","Edit","调整")){powerInputs=m.power.values.map{$0.map(String.init) ?? ""};showPower=true;m.refreshPower(force:true)}.buttonStyle(CoffeeButton(dark:dark))}
+        HStack{section(m.t("Thiết lập nguồn macOS","macOS power settings","macOS 电源设置"),"battery.75percent");Spacer();Button(m.t("Điều chỉnh","Edit","调整")){powerBaseline=m.power;powerInputs=m.power.values.map{$0.map(String.init) ?? ""};showPower=true;m.refreshPower(force:true)}.buttonStyle(CoffeeButton(dark:dark))}
         Text(m.t("Tắt màn hình","Display off","关闭屏幕")+": "+m.t("Pin","Battery","电池")+" "+powerText(m.power.batteryDisplay)+" · "+m.t("Sạc","AC","接电")+" "+powerText(m.power.acDisplay))
         Text("Sleep: "+m.t("Pin","Battery","电池")+" "+powerText(m.power.batterySleep)+" · "+m.t("Sạc","AC","接电")+" "+powerText(m.power.acSleep))
         Text(m.t("Lịch tắt máy (app)","Shutdown (app)","关机（应用）")+": "+(m.cfg.tasks.filter{$0.action==2 && $0.at>Date()}.map{$0.at}.min()?.formatted() ?? "—")).font(.caption)
@@ -621,8 +633,8 @@ extension Content{
         }
         Text(m.t("Nhập phút; 0 = Không bao giờ. macOS có thể yêu cầu quyền quản trị.","Minutes; 0 = Never. macOS may request administrator authorization.","分钟；0 = 从不。macOS 可能需要管理员授权。")).font(.caption)
         Text(m.powerMessage).font(.caption)
-        HStack{Button(m.t("Đọc lại","Reload","重新读取")){m.refreshPower(force:true);powerInputs=m.power.values.map{$0.map(String.init) ?? ""}};Spacer();Button(m.t("Đóng","Close","关闭")){showPower=false};Button(m.t("Áp dụng","Apply","应用")){m.applyPower(powerInputs,baseline:m.power)}.buttonStyle(.borderedProminent).disabled(m.powerBusy || m.power.values.allSatisfy{$0==nil})}
-    }.padding(24).frame(width:560).onChange(of:m.power){x in powerInputs=x.values.map{$0.map(String.init) ?? ""}}}
+        HStack{Button(m.t("Đọc lại","Reload","重新读取")){powerBaseline=m.power;m.refreshPower(force:true);powerInputs=m.power.values.map{$0.map(String.init) ?? ""}};Spacer();Button(m.t("Đóng","Close","关闭")){showPower=false};Button(m.t("Áp dụng","Apply","应用")){m.applyPower(powerInputs,baseline:powerBaseline)}.buttonStyle(.borderedProminent).disabled(m.powerBusy || m.power.values.allSatisfy{$0==nil})}
+    }.padding(24).frame(width:560).onChange(of:m.power){x in powerBaseline=x;powerInputs=x.values.map{$0.map(String.init) ?? ""}}}
     func powerInput(_ i:Int)->some View{HStack{TextField("—",text:$powerInputs[i]).frame(width:65);Menu{ForEach([1,2,5,10,15,30,60,120,0],id:\.self){n in Button(powerText(n)){powerInputs[i]=String(n)}}}label:{Image(systemName:"chevron.down")}.menuStyle(.borderlessButton).frame(width:30)}.disabled(m.power.values[i]==nil || m.powerBusy)}
     var appPicker:some View{VStack(alignment:.leading,spacing:12){
         Text(m.t("Chọn ứng dụng","Choose application","选择应用")).font(.title2.bold())
@@ -656,9 +668,8 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
         }
         zoomObservation=model.$cfg.map{$0.zoom ?? 100}.removeDuplicates().sink{[weak self] n in
             guard let self else{return};let factor=CGFloat(min(125,max(90,n)))/100
-            let base=self.window.contentRect(forFrameRect:self.window.frame).size
-            self.window.setContentSize(NSSize(width:max(680,790*factor),height:max(680,755*factor)))
-            _ = base
+            let bounds=self.window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(x:0,y:0,width:1600,height:1000)
+            self.window.setContentSize(NSSize(width:min(bounds.width,max(680,790*factor)),height:min(max(680,bounds.height-36),max(680,755*factor))))
         }
         status=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
         statusMenu.delegate=self

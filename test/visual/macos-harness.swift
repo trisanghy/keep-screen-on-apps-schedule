@@ -124,7 +124,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     m.cfg.theme=0;m.tab=2;m.save()
     if let bytes=try? Data(contentsOf:m.url),let config=try? JSONDecoder().decode(Config.self,from:bytes){check("persistent settings and history",config.theme==0 && config.lang==0 && !config.history.isEmpty)}else{check("persistent settings",false)}
     // Test real AppKit menu construction and callbacks, not mouse automation.
-    let menu=d.status.menu!;d.menuWillOpen(menu)
+    let menu=d.statusMenu;d.menuWillOpen(menu)
     check("native menu bar item",d.status.button?.image != nil && menu.items.count==5)
     d.start();check("menu start",m.started != nil && m.end==nil);m.tab=0;await shot("35-menu-start")
     d.stop();check("menu stop",m.started==nil)
