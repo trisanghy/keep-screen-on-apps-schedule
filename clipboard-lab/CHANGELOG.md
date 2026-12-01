@@ -1,3 +1,9 @@
+# 0.2.1 Preview
+- Display version, CI build number and source commit in macOS window title, header and settings; Windows title includes version and build.
+- Publish a tested Universal DMG and SHA256 to a dedicated artifact-only branch, experiment/open-clipboard-builds, before publishing a GitHub Release. No changes to main.
+- Windows: disambiguate searchBox from std::search (previous CI compilation error).
+- CI and actual UI verification pending.
+
 # Open Clipboard Pro 0.2.0 Preview
 - macOS: Vietnamese and English UI selector, persistent collapsible navigation, Open IPTV Pro navy/purple design tokens, System/Light/Dark/AMOLED plus six color palettes, configurable accent, sorting, source/date filtering, trim/uppercase/lowercase copy.
 - Windows: Vietnamese/English and Light/Dark/AMOLED via notification-area context menu, persisted preferences. Native button chrome remains system-controlled on legacy Windows.

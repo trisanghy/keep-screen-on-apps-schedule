@@ -6,6 +6,12 @@ import ServiceManagement
 import CryptoKit
 import UniformTypeIdentifiers
 
+enum BuildInfo {
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.1"
+    static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "local"
+    static let commit = Bundle.main.object(forInfoDictionaryKey: "OpenClipboardCommit") as? String ?? "local"
+    static var label: String { "v\(version) · build \(build) · \(commit)" }
+}
 struct Payload: Codable, Hashable {
     var formats: [String: Data]
 }
@@ -295,7 +301,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(ProcessInfo.processInfo.arguments.contains("--temporary") ? .regular : .accessory); store.controller = self
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 710), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        window.title = "Open Clipboard Pro"; window.minSize = NSSize(width: 540, height: 460); window.isReleasedWhenClosed = false; window.delegate = self; window.level = store.floating ? .floating : .normal; window.alphaValue = store.opacity; window.setFrameAutosaveName("OpenClipboardMain"); window.center()
+        window.title = "Open Clipboard Pro — " + BuildInfo.label; window.minSize = NSSize(width: 540, height: 460); window.isReleasedWhenClosed = false; window.delegate = self; window.level = store.floating ? .floating : .normal; window.alphaValue = store.opacity; window.setFrameAutosaveName("OpenClipboardMain"); window.center()
         window.contentView = NSHostingView(rootView: MainView(store: store))
         window.makeKeyAndOrderFront(nil)
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -390,7 +396,7 @@ struct MainView: View {
         HStack(spacing: 0) { sidebar; Divider(); VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Image(systemName: "clipboard.fill").font(.system(size: 22)).foregroundStyle(accent)
-                VStack(alignment: .leading, spacing: 2) { Text("Open Clipboard").font(.system(size: 17, weight: .semibold)); Text("PRO  •  LOCAL FIRST").font(.system(size: 9, weight: .semibold, design: .monospaced)).foregroundStyle(.secondary) }
+                VStack(alignment: .leading, spacing: 2) { Text("Open Clipboard").font(.system(size: 17, weight: .semibold)); Text(BuildInfo.label).font(.system(size: 9, weight: .semibold, design: .monospaced)).foregroundStyle(.secondary) }
                 Spacer()
                 Button { store.paused.toggle() } label: { Image(systemName: store.paused ? "play.circle" : "pause.circle").font(.system(size: 20)) }.buttonStyle(.borderless).help(store.tr(store.paused ? "Resume capture" : "Pause capture"))
                 Button { settings = true } label: { Image(systemName: "gearshape").font(.system(size: 19)) }.buttonStyle(.borderless).help(store.tr("Settings")).keyboardShortcut(",", modifiers: .command)
@@ -458,7 +464,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 10) { Toggle(store.tr("Ignore concealed, transient and Handoff data"), isOn: $store.skipPrivate); Text(store.tr("Ignored application bundle IDs (comma separated)")).font(.caption); TextEditor(text: $store.ignored).font(.system(.caption, design: .monospaced)).frame(height: 90).border(.secondary.opacity(0.3)); Text(store.tr("Clipboard history is saved locally in your user account. Sensitive data may not be marked by its source application; pause recording before copying secrets. Backups and sync files are not encrypted by this app.")).font(.caption).foregroundStyle(.secondary); Spacer() }.padding(16).tabItem { Label(store.tr("Privacy"), systemImage: "lock.shield") }
             VStack(alignment: .leading, spacing: 12) { Text(store.tr("Backup & optional folder sync")).font(.headline); HStack { Button(store.tr("Export backup")) { store.exportArchive() }; Button(store.tr("Import backup")) { store.importArchive() } }; Divider(); Text(store.tr("Select a folder in iCloud Drive or another trusted file-sync service on each Mac. Favorites only by default. No automatic upload without choosing a folder.")).font(.caption); Text(store.syncPath.isEmpty ? store.tr("Sync disabled") : store.syncPath).font(.caption).textSelection(.enabled); Toggle(store.tr("Sync entire history (including potentially sensitive contents)"), isOn: $store.syncAll); HStack { Button(store.tr("Choose folder…")) { store.chooseSync() }; Button(store.tr("Sync now")) { store.sync() }.disabled(store.syncPath.isEmpty); Button(store.tr("Disable")) { store.syncPath = "" }.disabled(store.syncPath.isEmpty) }; Spacer() }.padding(16).tabItem { Label(store.tr("Data"), systemImage: "externaldrive") }
         }.frame(height: 310)
-        Text(store.tr("Open Clipboard Pro 0.2.0 • Native macOS • All features unlocked")).font(.caption).foregroundStyle(.secondary)
+        Text("Open Clipboard Pro " + BuildInfo.label + " • Native macOS").font(.caption).foregroundStyle(.secondary)
     }.padding(20).frame(width: 520, height: 400) }
 }
 let application = NSApplication.shared
