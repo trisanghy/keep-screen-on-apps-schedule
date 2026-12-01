@@ -1,61 +1,181 @@
-# Keep Screen On – Apps Schedule
+<p align="center"><img src="assets/icon.svg" alt="Keep Screen On logo" width="112"></p>
+
+<h1 align="center">Keep Screen On – Apps Schedule</h1>
+
+<p align="center"><strong>Giữ sáng đúng lúc · Tự động hóa công việc · Nhẹ và nguyên bản</strong></p>
+
+<p align="center">Windows 11 · macOS 13+ · Native Go / Swift · MIT</p>
 
 [Tiếng Việt](README.md) · [English](docs/i18n/README.en.md) · [简体中文](docs/i18n/README.zh.md)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Native build](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml/badge.svg)](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml)
+[![Stable v2.0.0](https://img.shields.io/badge/Stable-v2.0.0-7253c7)](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Native CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml/badge.svg)](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml)
 
-<p align="center"><img src="assets/icon.svg" alt="Keep Screen On" width="120"></p>
+[⬇ Tải Stable mới nhất](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest) · [Changelog](CHANGELOG.md) · [Báo lỗi](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues)
 
-**Giữ màn hình sáng, lên lịch ứng dụng và quản lý nguồn trên Windows 11 và macOS 13+.** Native Go/Win32 và SwiftUI/AppKit, không Electron/Chromium, không cần tài khoản. Cấu hình lưu cục bộ.
+## Giới thiệu
+
+Keep Screen On là tiện ích desktop giúp máy tính không tự tắt màn hình trong lúc bạn làm việc, trình chiếu, tải dữ liệu hoặc theo dõi tác vụ dài. Bạn có thể lên lịch mở/đóng ứng dụng và gửi yêu cầu ngủ, tắt máy hay khởi động lại ngay trong cùng một công cụ.
+
+Bản **2.0.0 Stable** chuyển hoàn toàn sang Go/Win32 trên Windows và SwiftUI/AppKit trên macOS, không đóng gói Electron, Chromium hoặc Node.js. Không cần tài khoản; cấu hình và lịch được lưu trên thiết bị.
+
+<p align="center"><a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png" alt="Keep Screen On 2.0.0 – dashboard macOS thực tế" width="1000"></a></p>
+
+*Ảnh chụp cửa sổ native thật của Stable 2.0.0 trên GitHub Actions; không phải ảnh AI hoặc bản thiết kế.*
+
+## Mục lục
+
+[Tải & cài đặt](#tải-và-cài-đặt) · [Tính năng](#tính-năng) · [Ảnh giao diện](#ảnh-giao-diện-thực-tế) · [Hướng dẫn](#hướng-dẫn-sử-dụng) · [Dữ liệu & bảo mật](#dữ-liệu-và-bảo-mật) · [Kiểm thử](#kiểm-thử-và-giới-hạn) · [Build](#phát-triển-và-build)
 
 ## Tải và cài đặt
 
-[Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases) · [CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions) · [Changelog](CHANGELOG.md) · [Issues](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues)
+| Nền tảng | Bộ cài | Chạy trực tiếp |
+|---|---|---|
+| Windows 11 x64 (Intel / AMD) | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-amd64-Setup.exe) · 1,38 MB | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-amd64-Portable.exe) · 3,00 MB |
+| Windows 11 ARM64 | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-arm64-Setup.exe) · 1,27 MB | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-arm64-Portable.exe) · 2,89 MB |
+| macOS 13+ (Apple Silicon / Intel) | [Universal DMG](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-mac-universal.dmg) · 1,78 MB | [Universal ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-mac-universal.zip) · 1,25 MB |
 
-Chọn bản Stable mới nhất đã xuất hiện trên [Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest). Nếu chưa có Stable, xem [tất cả bản thử nghiệm](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases). Không dùng link bộ cài chưa được phát hành.
+[Toàn bộ tệp Stable 2.0.0](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0) · [SHA-256](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/SHA256SUMS.txt) · [Tất cả phiên bản](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases)
 
-| Nền tảng | Tệp |
-|---|---|
-| Windows Intel/AMD x64 | amd64-Setup.exe hoặc amd64-Portable.exe |
-| Windows ARM64 | arm64-Setup.exe hoặc arm64-Portable.exe |
-| macOS Apple Silicon / Intel | mac-universal.dmg hoặc mac-universal.zip |
+### macOS – cài đặt bằng một lệnh
 
-Kiểm tra SHA256SUMS.txt của chính Release. Windows có thể cảnh báo SmartScreen; Mac ký ad-hoc, chưa notarize. Không tắt cơ chế bảo vệ toàn hệ thống. Chỉ mở tệp đã xác minh từ dự án.
-
-### Chạy nhanh Mac, tự dọn file tạm
+Mở Terminal, dán lệnh sau. Script tự chọn **Stable mới nhất** (không dùng Beta hay artifact CI), kiểm tra SHA-256, phiên bản và chữ ký ứng dụng, cài vào Applications rồi mở app.
 
 ```bash
-bash -c 'set -o pipefail; curl -fsSL "https://raw.githubusercontent.com/trisanghy/keep-screen-on-apps-schedule/main/scripts/RUN_MAC_LATEST_TEMP.sh?t=$(date +%s)" | bash'
+bash -c 'set -o pipefail; curl -fsSL "https://raw.githubusercontent.com/trisanghy/keep-screen-on-apps-schedule/main/scripts/INSTALL_MAC_STABLE.sh?t=$(date +%s)" | bash'
 ```
 
-Launcher chọn bản Mac mới nhất có sẵn (kể cả artifact CI đã kiểm thử, nếu mới hơn Release). Artifact cần GitHub CLI đã đăng nhập; nếu không có, launcher có thể build đúng commit với Xcode Command Line Tools. Khi thoát hoàn toàn bằng Cmd+Q hoặc menu Thoát, bản tạm được dọn; dữ liệu giữ nguyên. Nút X chỉ ẩn cửa sổ để chạy nền.
+Không cần Homebrew, GitHub CLI, Xcode hay tài khoản GitHub. Nếu không có quyền ghi vào /Applications, cài mới vào ~/Applications. Khi cập nhật, script giữ nguyên vị trí bản cài trước đó và yêu cầu thoát app nếu đang chạy. Không tự xóa ứng dụng khi đóng; chỉ dọn tệp tải/cài tạm. Nếu thư mục cài hiện có không cho phép ghi, dùng DMG chính thức.
+
+**Cài thủ công:** tải Universal DMG, mở và kéo app vào Applications. Hoặc giải nén ZIP và chuyển app đến thư mục mong muốn. Universal hỗ trợ cả M1 trở lên và Intel, yêu cầu macOS 13+.
+
+### Windows 11
+
+1. Kiểm tra System type trong Settings → System → About: Intel/AMD chọn x64, thiết bị Windows on ARM chọn ARM64.
+2. Chạy Setup EXE nếu muốn cài đặt và có shortcut Start Menu. Chọn Portable EXE để chạy trực tiếp.
+3. Đóng cửa sổ bằng X để chạy nền. Chọn Thoát từ khay hệ thống nếu muốn dừng hẳn.
+
+> Bộ cài Windows chưa có chữ ký nhà phát hành; macOS ký ad-hoc, chưa được Apple notarize. Hãy tải từ Release chính thức, đối chiếu SHA-256 và giữ bảo vệ hệ điều hành bật.
 
 ## Tính năng
 
-- Giữ sáng 15/30/60/120 phút, tùy chỉnh 1–10.080 phút hoặc vô hạn; đồng hồ và tiến trình.
-- Lịch mở/đóng ứng dụng, Sleep, Shutdown, Restart; một lần, hằng ngày, hằng tuần. Tác vụ đóng ứng dụng và nguồn cảnh báo từ 60 giây trước giờ hẹn, thực thi vào giờ hẹn; hủy chỉ bỏ lần đang chờ. Chạy ngay tác vụ đóng/nguồn có cảnh báo 60 giây.
-- Tìm kiếm, sắp xếp, chọn nhiều lịch, sửa/xóa, chạy ngay, chọn ứng dụng đã cài/đang chạy, nhật ký, thống kê, sao chép debug.
-- Xem/chỉnh thời gian tắt màn hình và sleep theo pin/sạc bằng API hệ thống; đọc lại giá trị sau khi áp dụng. macOS có thể yêu cầu quyền quản trị.
-- Giao diện tối/sáng/theo hệ thống, 5 màu nhấn, 3 ngôn ngữ, tùy chỉnh tỷ lệ Windows hoặc kích thước cửa sổ Mac, thông báo tùy chọn và khởi động khi đăng nhập.
-- Sao lưu/khôi phục JSON; sao lưu cấu hình hiện tại trước khi nhập và bỏ lịch quá giờ. Bản Native dùng dữ liệu riêng, không tự nhập lịch Electron đời cũ.
-- Cửa sổ rộng từ 1180 × 710 điểm logic: điều hướng dọc, đồng hồ/điều khiển, lịch/trạng thái/nhật ký và cài đặt chia cột. Cửa sổ nhỏ giữ bố cục dọc.
+| Nhóm | Khả năng |
+|---|---|
+| Giữ màn hình sáng | 15, 30, 60, 120 phút; tùy chỉnh 1–10.080 phút; vô hạn; đồng hồ và thanh tiến trình. |
+| Lịch ứng dụng | Mở và đóng ứng dụng đã chọn; tìm ứng dụng cài đặt hoặc đang chạy; một lần, hằng ngày, hằng tuần. |
+| Tác vụ nguồn | Gửi yêu cầu Sleep, Shutdown, Restart; cảnh báo 60 giây trước giờ hẹn với tác vụ đóng/nguồn; cho phép hủy. |
+| Quản lý lịch | Tìm kiếm không dấu, sắp xếp, sửa/xóa, chạy ngay, chọn nhiều lịch, thu gọn biểu mẫu. |
+| Theo dõi | Nhật ký, trạng thái lịch và bộ đếm kết quả, sao chép debug. |
+| Quản lý nguồn | Xem và chỉnh thời gian tắt màn hình / sleep khi dùng pin hoặc cắm sạc; kiểm tra lại giá trị. |
+| Giao diện | Dark, Light, System; 5 màu nhấn; 3 ngôn ngữ; bố cục rộng tự thích ứng. |
+| Tiện ích nền | Tray Windows, menu bar macOS, tùy chọn thông báo và khởi động khi đăng nhập. |
+| Dữ liệu | Xuất/nhập JSON, sao lưu trước khi khôi phục, giữ lịch và cấu hình giữa các bản native. |
+
+## Ảnh giao diện thực tế
+
+**Stable 2.0.0 – cùng một phiên bản trên hai nền tảng.** Khi nội dung cửa sổ đạt 1180 × 710 điểm logic, ứng dụng chuyển sang bố cục rộng: thanh điều hướng dọc và các thẻ chức năng chia cột. Cửa sổ nhỏ trở lại bố cục dọc.
+
+| Cửa sổ rộng | Windows 11 | macOS |
+|---|---|---|
+| **Màn hình** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/01-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/01-wide-screen.png" alt="Windows Màn hình" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png" alt="macOS Màn hình" width="480"></a> |
+| **Lịch tác vụ** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/01-wide-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/01-wide-schedule.png" alt="Windows Lịch tác vụ" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-schedule.png" alt="macOS Lịch tác vụ" width="480"></a> |
+| **Cài đặt** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/01-wide-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/01-wide-settings.png" alt="Windows Cài đặt" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-settings.png" alt="macOS Cài đặt" width="480"></a> |
+
+<details>
+<summary>Cửa sổ nhỏ · Windows / macOS</summary>
+
+| | Màn hình | Lịch tác vụ | Cài đặt |
+|---|---|---|---|
+| Windows | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/win32-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/win32-screen.png" alt="Windows Màn hình" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/win32-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/win32-schedule.png" alt="Windows Lịch tác vụ" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/win32-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/win32-settings.png" alt="Windows Cài đặt" width="300"></a> |
+| macOS | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-screen.png" alt="macOS Màn hình" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-schedule.png" alt="macOS Lịch tác vụ" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-settings.png" alt="macOS Cài đặt" width="300"></a> |
+
+</details>
+
+<details>
+<summary>Thêm ảnh kiểm thử Windows: chọn ứng dụng, cấu hình nguồn, giao diện sáng</summary>
+
+| Chọn ứng dụng | Cấu hình nguồn | Giao diện sáng |
+|---|---|---|
+| <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/12-picker-list.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/12-picker-list.png" alt="Windows app picker" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/01-power-editor.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/01-power-editor.png" alt="Windows power editor" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/29-light-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/29-light-screen.png" alt="Windows light theme" width="320"></a> |
+
+</details>
+
+Ảnh chụp thật được lưu kèm [Release Stable](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0). Ảnh toàn màn hình là cửa sổ rộng trong môi trường kiểm thử, không phải ảnh compositing menu bar vật lý.
 
 ## Hướng dẫn sử dụng
 
-**Màn hình:** chọn preset hoặc nhập phút, bấm Bắt đầu. Bấm Dừng để trả quyền quản lý màn hình về hệ điều hành. Trên Mac, chuột trái vào biểu tượng menu bar bật/tắt giữ sáng theo cấu hình hiện tại; khi chạy hiện thời gian còn lại hoặc ∞. Chuột phải mở menu nhanh. Windows dùng khay hệ thống.
+### 1. Giữ sáng màn hình
 
-**Lịch tác vụ:** chọn hành động, chọn ứng dụng nếu cần, ngày giờ và kiểu lặp; bấm Thêm lịch. Dùng tìm kiếm, sắp xếp hoặc chọn nhiều để quản lý. Nhật ký ghi kết quả gửi yêu cầu, không bảo đảm hệ điều hành thực hiện thành công mọi tác vụ nguồn. Cần để app chạy trong phiên đăng nhập; lịch không tự đánh thức máy đang ngủ/tắt.
+Chọn một preset hoặc nhập số phút. Bấm **Bắt đầu** để kích hoạt quyền giữ sáng native; đồng hồ đếm ngược và thanh tiến trình cập nhật theo thời gian. Bấm **Dừng** hoặc đợi hết giờ để trả quản lý màn hình về hệ điều hành. Chế độ vô hạn duy trì đến khi dừng hoặc thoát ứng dụng.
 
-**Cài đặt:** đổi ngôn ngữ, theme, màu nhấn, khởi động khi đăng nhập, thông báo và xuất/nhập JSON. Dữ liệu: Windows `%APPDATA%/KeepScreenOnNative/settings.json`; macOS `~/Library/Application Support/KeepScreenOnNative/settings.json`. Chỉ chọn khởi động khi đăng nhập cho bản cài đặt cố định, không phải app chạy tạm.
+Trên Mac, nhấp trái icon menu bar để bắt đầu theo cấu hình đã lưu; nhấp lần nữa để dừng. Khi hoạt động, icon hiện thời gian còn lại hoặc ∞. Nhấp phải mở menu nhanh. Đóng cửa sổ chỉ chạy nền; Cmd+Q hoặc **Thoát** kết thúc ứng dụng.
 
-## Ảnh thực tế và kiểm thử
+### 2. Lập lịch mở / đóng ứng dụng
 
-Ảnh cửa sổ native và báo cáo integration đi kèm từng [Release](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases); ảnh cửa sổ rộng Mac được tạo từ harness chạy thật trên CI. Không sử dụng ảnh Electron cũ làm ảnh bản Native.
+- Vào Lịch tác vụ, chọn Mở ứng dụng hoặc Đóng ứng dụng.
+- Chọn app từ danh sách, tìm tên hoặc duyệt tệp thủ công.
+- Chọn ngày giờ và kiểu lặp: Một lần, Hằng ngày, Hằng tuần.
+- Bấm Thêm lịch. Tìm kiếm, sửa, xóa hoặc chạy ngay từ danh sách.
 
-Stable chỉ phát hành khi build, kiểm thử mở/đóng ứng dụng theo lịch, kiểm thử chức năng native và harness giao diện Windows x64/macOS thành công. Các lệnh nguồn được chặn trước thực thi OS trong CI; chưa xác minh sleep/shutdown/restart vật lý, đăng nhập thật, thao tác chuột menu bar hay mọi tổ hợp thiết bị. Windows ARM64 và Intel Mac được build nhưng không đồng nghĩa đã kiểm thử runtime trên phần cứng tương ứng. [Kiểm thử nguồn](docs/POWER-TESTING.md).
+Ứng dụng gửi yêu cầu đóng bình thường để app đích có thể hỏi lưu tài liệu; không ép kết thúc tiến trình. Với tác vụ đóng và tác vụ nguồn, cảnh báo bắt đầu trước giờ hẹn 60 giây; đến giờ mới gửi yêu cầu thực thi. Hủy chỉ bỏ lần đang chờ. Chạy ngay tác vụ đóng/nguồn cũng có cảnh báo 60 giây.
 
-## Build từ mã nguồn
+### 3. Sleep, Shutdown và Restart
 
-Windows: Go 1.23+, `cd apps/windows && go test`, build bằng Go/Win32; NSIS tạo Setup. Mac: Xcode Command Line Tools, tạo icon bằng `scripts/icons.py` (Pillow, CairoSVG), chạy `bash scripts/build-mac.sh` để tạo Universal DMG/ZIP. [Workflow](.github/workflows/release.yml).
+Chọn tác vụ nguồn, thời gian và kiểu lặp như với lịch ứng dụng. Hãy lưu công việc trước khi lên lịch. Tác vụ cần ứng dụng tiếp tục chạy trong phiên đăng nhập; không tự bật hoặc đánh thức máy đã ngủ/tắt. Hệ điều hành có thể yêu cầu quyền hoặc chặn thao tác. Xem nhật ký để kiểm tra kết quả yêu cầu.
 
-Lịch sử Electron: [v1.0.0-beta.1](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v1.0.0-beta.1). Giấy phép [MIT](LICENSE).
+### 4. Thiết lập nguồn
+
+Tại thẻ nguồn trong tab Màn hình, chọn **Điều chỉnh** để chỉnh thời gian tắt màn hình và sleep khi dùng pin/cắm sạc. Giá trị 0 nghĩa là không bao giờ. Đọc lại và kiểm tra sau khi áp dụng; macOS có thể yêu cầu quyền quản trị. Tính năng giữ sáng tạm thời không cần sửa chính sách nguồn mặc định.
+
+### 5. Cá nhân hóa và sao lưu
+
+Chọn ngôn ngữ Việt/Anh/Trung, theme, màu nhấn, kích thước cửa sổ/tỷ lệ hiển thị, thông báo. Bật khởi động khi đăng nhập chỉ khi dùng bản cài cố định. Xuất cấu hình JSON để sao lưu; nhập cấu hình sẽ yêu cầu xác nhận và sao lưu dữ liệu hiện tại trước khi thay thế. Các lịch quá giờ được xử lý theo quy tắc của ứng dụng.
+
+## Dữ liệu và bảo mật
+
+| Hệ điều hành | Dữ liệu Native |
+|---|---|
+| Windows | `%APPDATA%\KeepScreenOnNative\settings.json` |
+| macOS | `~/Library/Application Support/KeepScreenOnNative/settings.json` |
+
+Không có tài khoản hoặc dịch vụ đồng bộ bắt buộc. Gỡ app không đồng nghĩa xóa cấu hình. Bản Electron đời cũ có dữ liệu riêng, không tự chuyển sang Native.
+
+**Xác minh tệp trước khi chạy:** đối chiếu kết quả với đúng tên tệp trong [SHA256SUMS.txt](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/SHA256SUMS.txt).
+
+Windows PowerShell:
+```powershell
+Get-FileHash .\Keep-Screen-On-2.0.0-amd64-Setup.exe -Algorithm SHA256
+```
+macOS:
+```bash
+shasum -a 256 ~/Downloads/Keep-Screen-On-2.0.0-mac-universal.dmg
+```
+
+Nếu Gatekeeper/SmartScreen cảnh báo, kiểm tra lại nguồn tải, hash và chữ ký. Không tắt bảo vệ toàn hệ thống. Nếu macOS chỉ báo nhà phát triển chưa xác minh, xem tùy chọn Open Anyway trong Privacy & Security sau khi tự xác minh và tin cậy nguồn; không bỏ qua cảnh báo mã độc hay chữ ký lỗi.
+
+## Kiểm thử và giới hạn
+
+Stable 2.0.0 đã hoàn tất [CI phát hành](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46688594323): build Mac Universal, Windows x64/ARM64, integration mở/đóng app theo lịch, kiểm thử chức năng native và harness giao diện Windows x64/macOS. [Windows integration JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/windows.json) · [macOS integration JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos.json).
+
+- Kiểm thử nguồn chặn lệnh trước khi thực thi trên hệ điều hành; chưa xác minh sleep/tắt máy/restart vật lý hoặc mọi cấu hình quyền.
+- Intel Mac và Windows ARM64 có binary nhưng chưa được kiểm thử runtime trên phần cứng tương ứng.
+- Menu bar, đăng nhập thực tế và hành vi ngủ/đánh thức phụ thuộc macOS/Windows; cần kiểm thử thiết bị thực. [Hướng dẫn kiểm thử nguồn](docs/POWER-TESTING.md).
+
+| Vấn đề | Xử lý |
+|---|---|
+| Đóng cửa sổ nhưng app còn chạy | Đây là thiết kế chạy nền. Chọn Thoát từ tray/menu bar. |
+| Lịch không chạy | Kiểm tra giờ hẹn, trạng thái app, phiên đăng nhập và nhật ký; máy ngủ/tắt không tự chạy lịch. |
+| App không đóng | Kiểm tra đúng app đích, quyền Automation, hộp thoại lưu dữ liệu. |
+| Không áp dụng thiết lập nguồn | Kiểm tra quyền hệ thống, đọc lại giá trị; gửi debug nếu lỗi. |
+| Cài đặt không thành công | Tải lại Stable chính thức, kiểm tra hash; thoát bản đang chạy trước khi cập nhật. |
+| Cần báo lỗi | Mở tab Lịch tác vụ → Sao chép debug; bỏ đường dẫn/tên riêng tư trước khi gửi issue. |
+
+## Phát triển và build
+
+| Thành phần | Công nghệ |
+|---|---|
+| Windows | Go 1.23+, Win32/GDI, SetThreadExecutionState, API power plan; NSIS cho Setup. |
+| macOS | Swift 5 language mode, SwiftUI/AppKit, IOKit, Universal arm64/x86_64. |
+
+Windows: chạy `go test` trong `apps/windows`. CI tạo resource icon và build portable/installer cho hai kiến trúc. macOS: Xcode Command Line Tools, Python với Pillow/CairoSVG để tạo icon (`python scripts/icons.py`), rồi `bash scripts/build-mac.sh`. [Workflow](.github/workflows/release.yml) · [Mã nguồn Windows](apps/windows) · [Mã nguồn Mac](apps/macos).
+
+Dự án phát hành theo [MIT License](LICENSE). Xem [Changelog](CHANGELOG.md), [Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases) và [Issues](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues). Lịch sử Electron: [v1.0.0-beta.1](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v1.0.0-beta.1).

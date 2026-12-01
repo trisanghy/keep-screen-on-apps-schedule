@@ -2,20 +2,68 @@
 
 [Tiếng Việt](../../README.md) · [English](README.en.md) · [简体中文](README.zh.md)
 
-Native Windows 11 (Go/Win32) and macOS 13+ (SwiftUI/AppKit) utility. No Electron runtime or account. [Downloads](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases) · [CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions) · [Changelog](../../CHANGELOG.md).
+**Keep your screen awake, automate app schedules, and manage power settings.** Native Go/Win32 for Windows 11 and SwiftUI/AppKit for macOS 13+. No Electron runtime or account. [Latest Stable](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest) · [Changelog](../../CHANGELOG.md) · [MIT](../../LICENSE)
 
-- Keep the display awake for 15/30/60/120 minutes, 1–10,080 custom minutes, or indefinitely.
-- Schedule app launch/close, sleep, shutdown or restart once, daily or weekly. Close/power warnings begin 60 seconds before the scheduled deadline; cancel skips that occurrence.
-- Search, sort, edit, run now and bulk-delete schedules; app picker, history, statistics, debug, JSON backup/restore.
-- AC/battery display and sleep settings, themes, five accents, three languages, optional notifications and login launch.
-- Responsive wide dashboard with vertical navigation and columns. macOS menu-bar left-click toggles the configured timer; right-click opens the menu.
+<a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png" alt="Stable 2.0.0 macOS wide dashboard" width="1000"></a>
 
-Download Setup or Portable EXE for Windows amd64/arm64, or universal DMG/ZIP for Apple Silicon/Intel. Check SHA256SUMS.txt. Binaries are not publisher signed/notarized; macOS is ad-hoc signed. Do not disable OS security globally.
+## Download and install
 
-On Mac, run the temporary launcher:
+| Platform | Installer | Portable |
+|---|---|---|
+| Windows x64 | [Setup](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-amd64-Setup.exe) | [EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-amd64-Portable.exe) |
+| Windows ARM64 | [Setup](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-arm64-Setup.exe) | [EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-arm64-Portable.exe) |
+| macOS 13+ Apple Silicon / Intel | [Universal DMG](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-mac-universal.dmg) | [Universal ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-mac-universal.zip) |
+
+[Stable 2.0.0](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0) · [SHA-256](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/SHA256SUMS.txt).
+
+### One-command macOS installation
+
 ```bash
-bash -c 'set -o pipefail; curl -fsSL "https://raw.githubusercontent.com/trisanghy/keep-screen-on-apps-schedule/main/scripts/RUN_MAC_LATEST_TEMP.sh?t=$(date +%s)" | bash'
+bash -c 'set -o pipefail; curl -fsSL "https://raw.githubusercontent.com/trisanghy/keep-screen-on-apps-schedule/main/scripts/INSTALL_MAC_STABLE.sh?t=$(date +%s)" | bash'
 ```
-It can select a tested CI artifact before Release (authenticated gh or local Swift compiler may be needed). Quit with Cmd+Q to clean temporary files; closing the window hides it. Settings remain local. Schedules require the app and logged-in session to remain running.
 
-Stable requires native build, integration and visual checks. Physical power actions, login, menu-bar compositor and ARM64 Windows/Intel Mac runtime require device validation. See the [Vietnamese README](../../README.md) for full instructions. [MIT](../../LICENSE).
+The installer selects the newest published **Stable** (never Beta/CI), checks the checksum, bundle version and code signature, installs to Applications, and opens the app. No Homebrew, GitHub CLI or compiler is required. New installations fall back to ~/Applications if /Applications is not writable. Quit the existing app before updating. The application remains installed; only temporary installation files are removed. Alternatively, drag the app from the DMG to Applications.
+
+On Windows, use Setup for installation or the Portable EXE to run without installing. Native packages are not publisher-signed/notarized (macOS ad-hoc signature); verify checksums and do not disable system security globally.
+
+## Features
+
+- Keep awake for 15/30/60/120 minutes, 1–10,080 custom minutes or indefinitely; countdown and progress.
+- Schedule app launch/close, sleep, shutdown or restart once, daily or weekly. Close/power warnings start 60 seconds before the deadline; cancellation skips that occurrence. Run-now close/power requests also warn for 60 seconds.
+- App picker, search, sort, edit, run now, bulk delete, history, status counts and debug export.
+- View/edit AC and battery display/sleep timeout. Optional login launch and notifications, three languages, dark/light/system themes and five accent colors.
+- Native tray/menu bar, responsive dashboard (wide at 1180×710 logical points), JSON backup/restore.
+
+## Actual screenshots
+
+Stable 2.0.0 CI captures, not mockups.
+
+| Wide window | Windows 11 | macOS |
+|---|---|---|
+| **Screen** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/01-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/01-wide-screen.png" alt="Windows Screen" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png" alt="macOS Screen" width="480"></a> |
+| **Schedules** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/01-wide-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/01-wide-schedule.png" alt="Windows Schedules" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-schedule.png" alt="macOS Schedules" width="480"></a> |
+| **Settings** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/01-wide-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/01-wide-settings.png" alt="Windows Settings" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-settings.png" alt="macOS Settings" width="480"></a> |
+
+<details>
+<summary>Compact window · Windows / macOS</summary>
+
+| | Screen | Schedules | Settings |
+|---|---|---|---|
+| Windows | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/win32-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/win32-screen.png" alt="Windows Screen" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/win32-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/win32-schedule.png" alt="Windows Schedules" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/win32-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/win32-settings.png" alt="Windows Settings" width="300"></a> |
+| macOS | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-screen.png" alt="macOS Screen" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-schedule.png" alt="macOS Schedules" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-settings.png" alt="macOS Settings" width="300"></a> |
+
+</details>
+
+## Usage
+
+Choose a preset or custom duration and Start. Stop releases the keep-awake assertion. On macOS, left-click the menu bar icon to toggle the configured duration; right-click opens the quick menu. Closing the window keeps the app running; Cmd+Q/Quit exits it.
+
+For schedules, choose an action, application when needed, date/time and recurrence. Add, edit or manage schedules in the list. Closing sends a graceful request, not a forced kill. Power requests depend on permissions and OS behavior; save work first. The app and logged-in session must remain running; it does not wake a sleeping or powered-off machine.
+
+Configure power timeouts separately for battery and AC (0 means never). macOS may require administrator approval. Export JSON for backup; restoring requires confirmation and backups the previous configuration. Native data is local: Windows `%APPDATA%\KeepScreenOnNative\settings.json`, Mac `~/Library/Application Support/KeepScreenOnNative/settings.json`. Older Electron settings are separate.
+
+## Verification and development
+
+[Stable CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46688594323) passed native builds, Windows x64/macOS real app scheduling integration and visual harness tests. [Windows report](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/windows.json) · [Mac report](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos.json). Physical power actions are intercepted in CI; real login, menu bar compositor and ARM64 Windows/Intel Mac runtime need device validation.
+
+Build Windows with Go 1.23+ and NSIS; Mac with Swift/Xcode Command Line Tools, icon generation via Python Pillow/CairoSVG and `bash scripts/build-mac.sh`. [Workflow](../../.github/workflows/release.yml). For troubleshooting, verify downloads and include a redacted debug report in [Issues](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues). More detail in the [Vietnamese README](../../README.md).
