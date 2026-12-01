@@ -4,9 +4,7 @@ import("fmt";"time")
 var wideLayout bool
 var frameW,frameH int32=774,780
 var panels=map[string]Rect{}
-var panels["powerEditor"]=Rect{l,top,right,bottom}
- if width>920{p:=panels["powerEditor"];p.Left=l+(width-920)/2;p.Right=p.Left+920;panels["powerEditor"]=p}
- actualRects=map[int]Rect{}
+var actualRects=map[int]Rect{}
 func box(x,y,w,h int32)Rect{return Rect{x,y,x+w,y+h}}
 func remap(q,src,dst Rect)Rect{
  x:=func(v int32)int32{return dst.Left+(v-src.Left)*(dst.Right-dst.Left)/(src.Right-src.Left)}
@@ -48,6 +46,8 @@ func layoutFrame(){
   panels["background"]=Rect{mid+gap,top,right,top+232}
   panels["info"]=Rect{l,top+250,right,top+318}
  }
+ panels["powerEditor"]=Rect{l,top,right,bottom}
+ if width>920{p:=panels["powerEditor"];p.Left=l+(width-920)/2;p.Right=p.Left+920;panels["powerEditor"]=p}
  actualRects=map[int]Rect{}
  for id,q:=range controlRects{
   dst:=q

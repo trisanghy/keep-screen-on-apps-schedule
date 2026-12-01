@@ -19,7 +19,8 @@ func centerEdit(id int){center(id)}
 func fill(dc H,r Rect,c H){br:=call(g,"CreateSolidBrush",c);call(u,"FillRect",dc,ptr(&r),br);call(g,"DeleteObject",br)}
 func rounded(dc H,r Rect,c,edge H,rad int){if smoothRound(dc,r,c,edge,rad){return};br:=call(g,"CreateSolidBrush",c);pen:=call(g,"CreatePen",0,1,edge);ob:=call(g,"SelectObject",dc,br);op:=call(g,"SelectObject",dc,pen);call(g,"RoundRect",dc,H(r.Left),H(r.Top),H(r.Right),H(r.Bottom),H(scale(int32(rad))),H(scale(int32(rad))));call(g,"SelectObject",dc,ob);call(g,"SelectObject",dc,op);call(g,"DeleteObject",br);call(g,"DeleteObject",pen)}
 func drawText(dc H,r Rect,s string,color,f H,flags H){old:=call(g,"SelectObject",dc,f);call(g,"SetBkMode",dc,1);call(g,"SetTextColor",dc,color);call(u,"DrawTextW",dc,w(s),H(0xffffffff),ptr(&r),flags|0x800);call(g,"SelectObject",dc,old)}
-func redraw(){if uiDepth>0{uiDirty=true;return};if hwnd!=0{call(u,"RedrawWindow",hwnd,0,0,0x81)}}
+var fullRedraws uint64
+func redraw(){if uiDepth>0{uiDirty=true;return};if hwnd!=0{fullRedraws++;call(u,"RedrawWindow",hwnd,0,0,0x81)}}
 func invalidateChoices(){for _,id:=range []int{100,101,102,103,104}{call(u,"InvalidateRect",controls[id],0,0)}}
 var dwm=syscall.NewLazyDLL("dwmapi.dll")
 func styleTitle(){val:=uint32(0);if themeDark{val=1};call(dwm,"DwmSetWindowAttribute",hwnd,20,ptr(&val),4);corner:=uint32(2);call(dwm,"DwmSetWindowAttribute",hwnd,33,ptr(&corner),4);color:=uint32(bg());call(dwm,"DwmSetWindowAttribute",hwnd,34,ptr(&color),4);call(dwm,"DwmSetWindowAttribute",hwnd,35,ptr(&color),4)}
@@ -54,9 +55,10 @@ func gradRound(dc H,r Rect,top,bottom,edge H,rad int){if smoothGradient(dc,r,top
 func heroColors()(H,H){if themeDark{return rgb(89,46,156),rgb(48,25,86)};return rgb(239,220,255),rgb(249,242,255)}
 func blend(a,b H,f float64)H{if f<0{f=0};if f>1{f=1};return rgb(H(float64(a&255)*(1-f)+float64(b&255)*f),H(float64((a>>8)&255)*(1-f)+float64((b>>8)&255)*f),H(float64((a>>16)&255)*(1-f)+float64((b>>16)&255)*f))}
 
-func staticColor(dc,h H)H{c:=fg();for _,id:=range []int{5,6,19,24,26,45,53,55,56,57,58,59,63,65,67,69,70,71,72,73,309,310}{if controls[id]==h{c=muted()}};if h==controls[50]{c=rgb(234,166,63)};call(g,"SetTextColor",dc,c);call(g,"SetBkMode",dc,2);for _,id:=range []int{20,24,26,28,31,40,44,45,55,57,58,59,60,61,63,65,67,69,70,71,72,73,300,309,310,312,313,342,343,344,350,352,353,354,355,358,359,371,372,373,374}{if controls[id]==h{call(g,"SetBkColor",dc,panel());return editBrush}};call(g,"SetBkColor",dc,bg());return brush}
+func staticColor(dc,h H)H{c:=fg();for _,id:=range []int{5,6,19,24,26,45,53,55,56,57,58,59,63,65,67,69,70,71,72,73,309,310}{if controls[id]==h{c=muted()}};if h==controls[50]{c=rgb(234,166,63)};call(g,"SetTextColor",dc,c);call(g,"SetBkMode",dc,2);for _,id:=range []int{20,24,26,28,31,40,44,45,55,57,58,59,60,61,63,65,67,69,70,71,72,73,300,309,310,312,313,342,343,344,350,352,353,354,355,358,359,371,372,373,374,375,376}{if controls[id]==h{call(g,"SetBkColor",dc,panel());return editBrush}};call(g,"SetBkColor",dc,bg());return brush}
 func measure(m *MeasureItem){if m.Type==3{m.Height=uint32(scale(32))}else if m.Type==2{if m.ID==302{m.Height=uint32(scale(48))}else{m.Height=uint32(scale(29))}}}
-func drawItem(d *DrawItem){id:=int(d.ID);r:=d.R;dc:=d.DC
+func drawItem(d *DrawItem){bufferOwnerDraw(d)}
+func drawItemDirect(d *DrawItem){id:=int(d.ID);r:=d.R;dc:=d.DC
  if id==311{drawLoading(d);return};if id>=330&&id<=332{drawScroll(d);return};if d.Type==2&&id==302{drawAppRow(d);return};if d.Type==2&&id==29{drawScheduleRow(d);return};if d.Type==3||d.Type==2{
   fill(dc,r,panel());if d.State&1!=0{q:=r;q.Left+=2;q.Right-=2;q.Top+=2;q.Bottom-=2;rounded(dc,q,soft(),purple(),10);if id==29{fill(dc,Rect{q.Left+scale(2),q.Top+scale(4),q.Left+scale(5),q.Bottom-scale(4)},purple())}}
   if d.Item!=0xffffffff{msg:=H(0x148);if d.Type==2{msg=0x189};nmsg:=H(0x149);if d.Type==2{nmsg=0x18A};n:=send(id,nmsg,H(d.Item),0);if n<4096{b:=make([]uint16,n+1);send(id,msg,H(d.Item),ptr(&b[0]));r.Left+=9;drawText(dc,r,syscall.UTF16ToString(b),fg(),font,0x24|0x8000)}}
@@ -71,11 +73,11 @@ func drawItem(d *DrawItem){id:=int(d.ID);r:=d.R;dc:=d.DC
  if id>=100&&id<=103&&!unlimited{n,_:=strconv.Atoi(get(12));chosen=n==[]int{15,30,60,120}[id-100]}
  if id==104&&unlimited{chosen=true};if id>=110&&id<=114&&selected(21)==id-110{chosen=true}
  if chosen{col=soft();edge=purple()}
- if id==17||id==27||id==305||id==340||id==346&&!active{col=purple();edge=purple();ink=rgb(255,255,255)}
+ if id==17||id==27||id==305||id==340||id==368||id==346&&!active{col=purple();edge=purple();ink=rgb(255,255,255)}
  if id==51{col=rgb(127,66,29);edge=rgb(185,111,55);ink=rgb(255,255,255)}
  if d.State&1!=0{col=soft();ink=fg()};if d.State&0x10!=0{edge=purple()}
  if d.State&4!=0{ink=muted();col=panel();edge=border()}
- if ((chosen&&(id>=2&&id<=4||id>=110&&id<=114))||id==17||id==27||id==305||id==340||id==346&&!active)&&d.State&4==0{gradRound(dc,r,blend(purple(),rgb(255,255,255),0.17),blend(purple(),rgb(0,0,0),0.20),purple(),14);ink=rgb(255,255,255)}else{rounded(dc,r,col,edge,14)}
+ if ((chosen&&(id>=2&&id<=4||id>=110&&id<=114))||id==17||id==27||id==305||id==340||id==368||id==346&&!active)&&d.State&4==0{gradRound(dc,r,blend(purple(),rgb(255,255,255),0.17),blend(purple(),rgb(0,0,0),0.20),purple(),14);ink=rgb(255,255,255)}else{rounded(dc,r,col,edge,14)}
  s:=get(id)
  if _,ok:=comboValues[id];ok{
    q:=r;q.Left+=15;q.Right-=40;drawText(dc,q,s,ink,font,0x24|0x8000)

@@ -1,3 +1,7 @@
+## 2.0.0-beta.16
+
+- Fix dashboard declaration compilation failure. Buffer individual control paint and avoid redundant whole-window redraws when selecting task actions or the current tab. Avoid needless history list resets.
+
 ## 2.0.0-beta.15
 
 - Windows: editable AC/DC display and sleep timeouts using native power-plan API, presets and custom input, readback verification and rollback on partial failure. Fix unused variable in prior dashboard build.
