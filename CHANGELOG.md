@@ -1,3 +1,7 @@
+## 2.0.0-beta.17
+
+- macOS: left click toggles bordered menu-bar status with live countdown or infinity, right click alone opens quick menu; restores compact icon on second click. Added menu-bar state regression tests.
+
 ## 2.0.0-beta.16
 
 - Fix dashboard declaration compilation failure. Buffer individual control paint and avoid redundant whole-window redraws when selecting task actions or the current tab. Avoid needless history list resets.

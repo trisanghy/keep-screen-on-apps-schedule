@@ -204,7 +204,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text("NATIVE  /  2.0 β16").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text("NATIVE  /  2.0 β17").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -437,6 +437,10 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     var status:NSStatusItem!
     var hosting:NSHostingView<Content>!
     var themeObservation: AnyCancellable?
+    var statusExpanded = false
+    var statusMenu = NSMenu()
+    var statusTimer: Timer?
+    private var lastStatusKey: String?
     func applicationDidFinishLaunching(_ notification:Notification){
         hosting=NSHostingView(rootView:Content(m:model))
         window=NSWindow(contentRect:NSRect(x:0,y:0,width:790,height:755),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
@@ -445,21 +449,67 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
             self?.window.appearance = theme == 2 ? nil : NSAppearance(named:theme == 0 ? .darkAqua : .aqua)
         }
         status=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
-        status.button?.image=NSImage(systemSymbolName:"display",accessibilityDescription:"Keep Screen On")
-        status.button?.image?.isTemplate=true
-        let menu=NSMenu();menu.delegate=self;status.menu=menu
+        statusMenu.delegate=self
+        // A status item with a permanently assigned menu opens it on either click.
+        // Keep the menu detached until a right-click explicitly requests it.
+        status.menu=nil
+        status.button?.target=self
+        status.button?.action=#selector(statusClicked(_:))
+        status.button?.sendAction(on:[.leftMouseUp,.rightMouseUp])
+        refreshStatus()
+        let timer=Timer(timeInterval:0.5,repeats:true){[weak self] _ in self?.refreshStatus()}
+        RunLoop.main.add(timer,forMode:.common)
+        statusTimer=timer
         model.reveal={[weak self] in self?.show()}
         show()
         if model.capture { DispatchQueue.main.asyncAfter(deadline:.now()+1){self.capture(0)} }
     }
+    @objc func statusClicked(_ sender:NSStatusBarButton){
+        if NSApp.currentEvent?.type == .rightMouseUp || NSApp.currentEvent?.modifierFlags.contains(.control) == true {
+            status.menu=statusMenu
+            sender.performClick(nil)
+        } else { toggleStatus() }
+    }
+    func toggleStatus(){statusExpanded.toggle();refreshStatus()}
+    var statusCountdown: String {
+        guard model.started != nil else {return ""}
+        guard let end=model.end else {return "∞"}
+        let n=max(0,Int(ceil(end.timeIntervalSinceNow)))
+        if n>=3600{return String(format:"%dh%02d",n/3600,n/60%60)}
+        return String(format:"%02d:%02d",n/60,n%60)
+    }
+    func refreshStatus(){
+        guard let button=status?.button else{return}
+        let value=statusExpanded ? statusCountdown : ""
+        let key="\(statusExpanded)|\(value)"
+        guard key != lastStatusKey else{return};lastStatusKey=key
+        let symbol=NSImage(systemSymbolName:"display",accessibilityDescription:"Keep Screen On")
+        if !statusExpanded {
+            status.length=NSStatusItem.squareLength
+            symbol?.isTemplate=true;button.image=symbol;button.imagePosition = .imageOnly
+            return
+        }
+        let font=NSFont.monospacedDigitSystemFont(ofSize:11,weight:.medium)
+        let attrs:[NSAttributedString.Key:Any]=[.font:font,.foregroundColor:NSColor.black]
+        let size=(value as NSString).size(withAttributes:attrs)
+        let width:CGFloat=value.isEmpty ? 32 : ceil(size.width)+35
+        let image=NSImage(size:NSSize(width:width,height:20),flipped:false){rect in
+            NSColor.black.setStroke()
+            let outline=NSBezierPath(roundedRect:rect.insetBy(dx:0.75,dy:1.0),xRadius:9,yRadius:9);outline.lineWidth=1.0;outline.stroke()
+            symbol?.draw(in:NSRect(x:value.isEmpty ? (width-16)/2 : 7,y:2,width:16,height:16),from:.zero,operation:.sourceOver,fraction:1)
+            if !value.isEmpty{(value as NSString).draw(at:NSPoint(x:27,y:(20-size.height)/2),withAttributes:attrs)}
+            return true
+        }
+        image.isTemplate=true;status.length=width+5;button.image=image;button.imagePosition = .imageOnly
+    }
     @objc func show(){window.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)}
-    @objc func start(){model.start(0)}
-    @objc func stop(){model.stop()}
+    @objc func start(){model.start(0);refreshStatus()}
+    @objc func stop(){model.stop();refreshStatus()}
     @objc func cancel(){model.cancel()}
     @objc func quit(){NSApp.terminate(nil)}
     func windowShouldClose(_ sender:NSWindow)->Bool{sender.orderOut(nil);return false}
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows:Bool)->Bool{show();return true}
-    func applicationWillTerminate(_ notification:Notification){model.stop();model.save()}
+    func applicationWillTerminate(_ notification:Notification){statusTimer?.invalidate();model.stop();model.save()}
     func capture(_ tab:Int){
         guard tab<3 else {NSApp.terminate(nil);return}
         model.tab=tab
@@ -476,6 +526,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     }
 }
 extension Delegate:NSMenuDelegate{
+    func menuDidClose(_ menu:NSMenu){ if menu === statusMenu {status.menu=nil} }
     func menuWillOpen(_ menu:NSMenu){
         menu.removeAllItems()
         for (name,action) in [(model.t("Mở cửa sổ","Open window","打开窗口"),#selector(show)),(model.t("Giữ sáng không giới hạn","Keep on indefinitely","无限亮屏"),#selector(start)),(model.t("Dừng","Stop","停止"),#selector(stop)),(model.t("Hủy tác vụ","Cancel action","取消任务"),#selector(cancel)),(model.t("Thoát","Quit","退出"),#selector(quit))] {
