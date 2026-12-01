@@ -28,7 +28,16 @@ Windows 使用 Setup 安装或直接运行便携 EXE。Windows 未经发布者�
 
 ## 旧版 Windows 兼容性预览
 
-Windows 7 SP1、8、8.1 使用独立 Go 1.20.14 x64/x86 构建。[Legacy CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/windows-legacy.yml) · [Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases)。仅在现代 Windows CI 运行测试，旧系统实机尚未验证。自动应用搜索需要 PowerShell 3+（建议 5.1）。旧操作系统与 Go 1.20 已停止常规安全更新。
+**v2.0.0-legacy.1 已发布。** 使用独立 Go 1.20.14 构建，目标为 Windows 7 SP1、8、8.1 及 32 位 Windows 10。提供旧版 DPI API 回退，修复 WOW64 跨位数应用识别及关闭问题。Windows 10/11 x64/ARM64 优先选择 Stable；不支持 XP/Vista。
+
+| 架构 | 安装版 | 便携版 | ZIP |
+|---|---|---|---|
+| **x86 / 32-bit** | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-386-Setup.exe) · 1.25 MB | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-386-Portable.exe) · 2.62 MB | [ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-386-Portable.zip) · 1.21 MB |
+| **x64 / 64-bit** | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-amd64-Setup.exe) · 1.27 MB | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-amd64-Portable.exe) · 2.71 MB | [ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-amd64-Portable.zip) · 1.23 MB |
+
+[Legacy 发布页](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0-legacy.1) · [SHA-256](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/SHA256SUMS.txt) · [CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46696222382)
+
+根据控制面板中的系统类型选择架构。自动查找应用需要 PowerShell 3+（建议 5.1），也可手动选择 EXE。旧操作系统及 Go 1.20 已停止常规安全更新。现代 Windows CI 上两个架构各通过 98 项界面/功能检查，四种跨位数定时打开/关闭组合均通过。**尚未验证 Windows 7/8/8.1 实机运行。**
 
 ## 功能
 
@@ -58,6 +67,15 @@ Windows 7 SP1、8、8.1 使用独立 Go 1.20.14 x64/x86 构建。[Legacy CI](htt
 
 </details>
 
+### Legacy 真实截图
+
+| | 屏幕 | 任务计划 | 设置 |
+|---|---|---|---|
+| **x86** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-screen.png" alt="Legacy 386 屏幕" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-schedule.png" alt="Legacy 386 任务计划" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-settings.png" alt="Legacy 386 设置" width="320"></a> |
+| **x64** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-screen.png" alt="Legacy amd64 屏幕" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-schedule.png" alt="Legacy amd64 任务计划" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-settings.png" alt="Legacy amd64 设置" width="320"></a> |
+
+截图来自现代 Windows CI 中的实际发布版 EXE，并非 Windows 7/8 实机截图。
+
 ## 使用说明
 
 选择预设或自定义时长后开始，停止即可释放亮屏权限。Mac 菜单栏左键切换当前保持亮屏设置，右键打开快捷菜单。关闭窗口仍在后台运行，Cmd+Q 或退出结束应用。
@@ -70,4 +88,22 @@ Windows 7 SP1、8、8.1 使用独立 Go 1.20.14 x64/x86 构建。[Legacy CI](htt
 
 [稳定版 CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46688594323) 已通过原生构建、Windows x64/macOS 实际应用定时集成与界面测试。[Windows 报告](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/windows.json) · [Mac 报告](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos.json)。CI 拦截真实电源命令，物理电源操作、登录、菜单栏合成及 Windows ARM64/Intel Mac 运行仍需设备验证。
 
-Windows 使用 Go 1.23+ 和 NSIS；Mac 使用 Swift/Xcode 命令行工具、Python Pillow/CairoSVG 生成图标及 `bash scripts/build-mac.sh`。[工作流](../../.github/workflows/release.yml)。报告问题前验证下载并删除调试信息中的私人路径。[Issues](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues) · [越南语详细说明](../../README.md)。
+### Legacy 验证
+
+[Legacy CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46696222382) 已通过 Go 1.20.14 双架构构建、PowerShell 位数、安装器及 EXE 校验、196 次界面/功能检查（每个架构 98 项）。
+
+| Keep Screen On | 目标应用 | CI 报告 |
+|---|---|---|
+| x86 | x86 | [PASS](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-target-386-integration.json) |
+| x86 | x64 | [PASS](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-target-amd64-integration.json) |
+| x64 | x86 | [PASS](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-target-386-integration.json) |
+| x64 | x64 | [PASS](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-target-amd64-integration.json) |
+
+| Legacy 验证 | 报告 |
+|---|---|
+| x86 · 98/98 通过 | [JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-visual.json) |
+| x64 · 98/98 通过 | [JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-visual.json) |
+
+尚未直接验证真实电源操作、实际屏幕熄灭、重启后登录、原生文件选择器/托盘菜单点击及错误弹窗视觉效果。Windows 7/8/8.1 实机运行尚未验证。
+
+Windows Stable 使用 Go 1.23+ 和 NSIS；Legacy 使用独立 Go 1.20.14 兼容性构建；Mac 使用 Swift/Xcode 命令行工具、Python Pillow/CairoSVG 生成图标及 `bash scripts/build-mac.sh`。[工作流](../../.github/workflows/release.yml)。报告问题前验证下载并删除调试信息中的私人路径。[Issues](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues) · [越南语详细说明](../../README.md)。

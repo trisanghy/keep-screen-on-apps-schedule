@@ -26,9 +26,18 @@ The installer selects the newest published **Stable** (never Beta/CI), checks th
 
 On Windows, use Setup for installation or the Portable EXE to run without installing. Native packages are not publisher-signed/notarized (macOS ad-hoc signature); verify checksums and do not disable system security globally.
 
-## Legacy Windows preview
+## Legacy Windows — compatibility preview
 
-Windows 7 SP1, 8 and 8.1 require a separate Go 1.20.14 x64/x86 build. See [Legacy CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/windows-legacy.yml) and [Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases). Runtime on old Windows is not yet verified; current CI tests the preview on a modern Windows runner. PowerShell 3+ is needed for app discovery (5.1 recommended). Unsupported operating systems and Go 1.20 no longer receive routine security fixes.
+**v2.0.0-legacy.1 is available.** Separate Go 1.20.14 build targeting Windows 7 SP1, 8, 8.1 and 32-bit Windows 10. Includes DPI fallbacks and native PowerShell selection to fix WOW64 cross-bitness app discovery/closing. Prefer Stable for Windows 10/11 x64/ARM64; no XP/Vista support.
+
+| Architecture | Installer | Portable | ZIP |
+|---|---|---|---|
+| **x86 / 32-bit** | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-386-Setup.exe) · 1.25 MB | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-386-Portable.exe) · 2.62 MB | [ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-386-Portable.zip) · 1.21 MB |
+| **x64 / 64-bit** | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-amd64-Setup.exe) · 1.27 MB | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-amd64-Portable.exe) · 2.71 MB | [ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-amd64-Portable.zip) · 1.23 MB |
+
+[Legacy release](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0-legacy.1) · [SHA-256](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/SHA256SUMS.txt) · [CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46696222382)
+
+Select the architecture matching System type in Control Panel. PowerShell 3+ is required for app discovery (5.1 recommended); manual EXE selection is available. The legacy OS and Go 1.20 no longer receive routine security updates. Both builds passed 98 GUI/feature checks and four real cross-bitness scheduler combinations on a current Windows runner. **Actual Windows 7/8/8.1 runtime remains unverified.**
 
 ## Features
 
@@ -58,6 +67,15 @@ Stable 2.0.0 CI captures, not mockups.
 
 </details>
 
+### Legacy screenshots
+
+| | Screen | Schedules | Settings |
+|---|---|---|---|
+| **x86** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-screen.png" alt="Legacy 386 Screen" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-schedule.png" alt="Legacy 386 Schedules" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-settings.png" alt="Legacy 386 Settings" width="320"></a> |
+| **x64** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-screen.png" alt="Legacy amd64 Screen" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-schedule.png" alt="Legacy amd64 Schedules" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-settings.png" alt="Legacy amd64 Settings" width="320"></a> |
+
+Captured from the released EXEs on current Windows CI, not Windows 7/8 devices.
+
 ## Usage
 
 Choose a preset or custom duration and Start. Stop releases the keep-awake assertion. On macOS, left-click the menu bar icon to toggle the configured duration; right-click opens the quick menu. Closing the window keeps the app running; Cmd+Q/Quit exits it.
@@ -70,4 +88,22 @@ Configure power timeouts separately for battery and AC (0 means never). macOS ma
 
 [Stable CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46688594323) passed native builds, Windows x64/macOS real app scheduling integration and visual harness tests. [Windows report](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/windows.json) · [Mac report](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos.json). Physical power actions are intercepted in CI; real login, menu bar compositor and ARM64 Windows/Intel Mac runtime need device validation.
 
-Build Windows with Go 1.23+ and NSIS; Mac with Swift/Xcode Command Line Tools, icon generation via Python Pillow/CairoSVG and `bash scripts/build-mac.sh`. [Workflow](../../.github/workflows/release.yml). For troubleshooting, verify downloads and include a redacted debug report in [Issues](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues). More detail in the [Vietnamese README](../../README.md).
+### Legacy verification
+
+[Legacy CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46696222382) passed Go 1.20.14 builds, native PowerShell bitness, actual installer/EXE hash verification and 196 GUI/feature checks (98 per architecture).
+
+| Keep Screen On | Target app | CI evidence |
+|---|---|---|
+| x86 | x86 | [PASS](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-target-386-integration.json) |
+| x86 | x64 | [PASS](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-target-amd64-integration.json) |
+| x64 | x86 | [PASS](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-target-386-integration.json) |
+| x64 | x64 | [PASS](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-target-amd64-integration.json) |
+
+| Legacy verification | Report |
+|---|---|
+| x86 · 98/98 passed | [JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-visual.json) |
+| x64 · 98/98 passed | [JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-visual.json) |
+
+Physical power operations, physical display timeout, login after reboot, native file chooser/tray popup interaction and invalid-input modal visuals were not tested directly. Actual Windows 7/8/8.1 runtime is unverified.
+
+Build Stable Windows with Go 1.23+ and NSIS; Legacy uses Go 1.20.14 and an isolated compatibility source copy (`docs/legacy/prepare.py`); Mac with Swift/Xcode Command Line Tools, icon generation via Python Pillow/CairoSVG and `bash scripts/build-mac.sh`. [Workflow](../../.github/workflows/release.yml). For troubleshooting, verify downloads and include a redacted debug report in [Issues](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues). More detail in the [Vietnamese README](../../README.md).

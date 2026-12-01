@@ -1,0 +1,52 @@
+name: Sync published release notes
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-notes.yml'
+      - 'RELEASE_NOTES_2.0.0.md'
+      - 'docs/legacy/RELEASE.md'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sync-release-notes
+  cancel-in-progress: false
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update descriptions only; verify assets, flags and tags unchanged
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for tag in v2.0.0 v2.0.0-legacy.1; do
+            if [[ "$tag" == v2.0.0 ]]; then
+              notes=RELEASE_NOTES_2.0.0.md
+              expected=false
+            else
+              notes=docs/legacy/RELEASE.md
+              expected=true
+            fi
+            endpoint="repos/$GITHUB_REPOSITORY/releases/tags/$tag"
+            ref="repos/$GITHUB_REPOSITORY/git/ref/tags/$tag"
+            gh api "$endpoint" > before.json
+            gh api "$ref" > tag-before.json
+            jq -e --argjson expected "$expected" '.draft == false and .prerelease == $expected' before.json >/dev/null
+            id=$(jq -r '.id' before.json)
+            jq -n --rawfile body "$notes" '{body:$body}' > payload.json
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$id" --input payload.json > updated.json
+            gh api "$endpoint" > after.json
+            gh api "$ref" > tag-after.json
+            diff -u tag-before.json tag-after.json
+            for file in before after; do
+              jq -S '{id,tag_name,target_commitish,draft,prerelease,name,assets:[.assets[]|{id,name,size,digest}]}' "$file.json" > "$file.check"
+            done
+            diff -u before.check after.check
+            jq -e --rawfile notes "$notes" '.body == $notes' after.json >/dev/null
+            echo "Verified release description only: $tag"
+          done
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          test "$latest" = v2.0.0

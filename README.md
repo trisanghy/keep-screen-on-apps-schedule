@@ -4,13 +4,13 @@
 
 <p align="center"><strong>Giữ sáng đúng lúc · Tự động hóa công việc · Nhẹ và nguyên bản</strong></p>
 
-<p align="center">Windows 10/11 · macOS 13+ · Native Go / Swift · MIT</p>
+<p align="center">Windows 10/11 · Legacy Windows 7 SP1/8/8.1 (Preview) · macOS 13+ · Native Go / Swift · MIT</p>
 
 [Tiếng Việt](README.md) · [English](docs/i18n/README.en.md) · [简体中文](docs/i18n/README.zh.md)
 
 [![Stable v2.0.0](https://img.shields.io/badge/Stable-v2.0.0-7253c7)](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Native CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml/badge.svg)](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml)
 
-[⬇ Tải Stable mới nhất](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest) · [Changelog](CHANGELOG.md) · [Báo lỗi](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues)
+[⬇ Tải Stable mới nhất](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest) · [Tải Windows Legacy](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0-legacy.1) · [Changelog](CHANGELOG.md) · [Báo lỗi](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues)
 
 ## Giới thiệu
 
@@ -56,9 +56,20 @@ Không cần Homebrew, GitHub CLI, Xcode hay tài khoản GitHub. Nếu không c
 
 > Bộ cài Windows chưa có chữ ký nhà phát hành; macOS ký ad-hoc, chưa được Apple notarize. Hãy tải từ Release chính thức, đối chiếu SHA-256 và giữ bảo vệ hệ điều hành bật.
 
-### Windows 7 SP1 / 8 / 8.1 – Legacy thử nghiệm
+### Windows 7 SP1 / 8 / 8.1 / Windows 10 32-bit — Legacy
 
-Bản Native Stable dùng Go 1.23, có mục tiêu tương thích Windows 10 trở lên. Windows 7 SP1, 8 và 8.1 cần gói Legacy riêng (Go 1.20.14), x64 hoặc x86 (32-bit). Xem [tiến trình build Legacy](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/windows-legacy.yml) và [Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases). Chỉ tải gói Legacy sau khi được công bố. Đây là bản thử nghiệm tương thích: CI kiểm thử trên Windows hiện hành, chưa xác nhận chạy thật trên từng hệ điều hành cũ. PowerShell 3+ cần cho tìm kiếm app tự động; khuyến nghị 5.1. Không hạ cấp bảo mật hoặc dùng Windows hết hỗ trợ cho dữ liệu quan trọng. [Chi tiết](docs/legacy/RELEASE.md).
+**Đã phát hành v2.0.0-legacy.1 (thử nghiệm tương thích).** Dùng Go 1.20.14 thay cho Go 1.23, giữ bộ chức năng Native, có API DPI dự phòng và chọn PowerShell đúng kiến trúc để điều khiển ứng dụng 32/64-bit. Bản Legacy không thay thế Stable.
+
+| Kiến trúc | Cài đặt | Chạy trực tiếp | ZIP |
+|---|---|---|---|
+| **x86 / 32-bit** | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-386-Setup.exe) · 1.25 MB | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-386-Portable.exe) · 2.62 MB | [ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-386-Portable.zip) · 1.21 MB |
+| **x64 / 64-bit** | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-amd64-Setup.exe) · 1.27 MB | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-amd64-Portable.exe) · 2.71 MB | [ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/Keep-Screen-On-2.0.0-legacy.1-amd64-Portable.zip) · 1.23 MB |
+
+[Trang phát hành Legacy](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0-legacy.1) · [SHA-256](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/SHA256SUMS.txt) · [CI Legacy](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46696222382)
+
+**Chọn đúng bản:** Windows 7 SP1, 8, 8.1 dùng x86 hoặc x64 tương ứng với System type (Control Panel → System); Windows 10 32-bit dùng x86 Legacy. Windows 10/11 x64 hoặc ARM64 ưu tiên Stable. Không hỗ trợ XP/Vista. Chức năng tự tìm ứng dụng cần PowerShell 3+ (khuyến nghị 5.1); vẫn có thể duyệt EXE thủ công. Windows cũ và Go 1.20 đã hết cập nhật bảo mật thường xuyên.
+
+CI chạy trên Windows hiện hành, đã qua 98 bài kiểm thử giao diện/chức năng mỗi kiến trúc và cả bốn tổ hợp mở/đóng ứng dụng x86/x64. **Chưa xác minh trực tiếp trên Windows 7/8/8.1.**
 
 ## Tính năng
 
@@ -78,7 +89,7 @@ Bản Native Stable dùng Go 1.23, có mục tiêu tương thích Windows 10 tr�
 
 **Stable 2.0.0 – cùng một phiên bản trên hai nền tảng.** Khi nội dung cửa sổ đạt 1180 × 710 điểm logic, ứng dụng chuyển sang bố cục rộng: thanh điều hướng dọc và các thẻ chức năng chia cột. Cửa sổ nhỏ trở lại bố cục dọc.
 
-| Cửa sổ rộng | Windows 11 | macOS |
+| Cửa sổ rộng | Windows | macOS |
 |---|---|---|
 | **Màn hình** | <a href="docs/screenshots/v2.0.0/stable-2.0.0-windows-wide-screen.png"><img src="docs/screenshots/v2.0.0/stable-2.0.0-windows-wide-screen.png" alt="Windows Màn hình" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png" alt="macOS Màn hình" width="480"></a> |
 | **Lịch tác vụ** | <a href="docs/screenshots/v2.0.0/stable-2.0.0-windows-wide-schedule.png"><img src="docs/screenshots/v2.0.0/stable-2.0.0-windows-wide-schedule.png" alt="Windows Lịch tác vụ" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-schedule.png" alt="macOS Lịch tác vụ" width="480"></a> |
@@ -104,6 +115,15 @@ Bản Native Stable dùng Go 1.23, có mục tiêu tương thích Windows 10 tr�
 </details>
 
 Ảnh chụp thật được lưu kèm [Release Stable](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0). Ảnh toàn màn hình là cửa sổ rộng trong môi trường kiểm thử, không phải ảnh compositing menu bar vật lý.
+
+### Windows Legacy — ảnh từ EXE đã phát hành
+
+| | Màn hình | Lịch tác vụ | Cài đặt |
+|---|---|---|---|
+| **x86** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-screen.png" alt="Legacy 386 Màn hình" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-schedule.png" alt="Legacy 386 Lịch tác vụ" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-win32-settings.png" alt="Legacy 386 Cài đặt" width="320"></a> |
+| **x64** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-screen.png" alt="Legacy amd64 Màn hình" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-schedule.png" alt="Legacy amd64 Lịch tác vụ" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-win32-settings.png" alt="Legacy amd64 Cài đặt" width="320"></a> |
+
+Ảnh chụp trên Windows CI hiện hành, không phải ảnh Windows 7/8 thực tế.
 
 ## Hướng dẫn sử dụng
 
@@ -170,16 +190,35 @@ Stable 2.0.0 đã hoàn tất [CI phát hành](https://github.com/trisanghy/keep
 | Lịch không chạy | Kiểm tra giờ hẹn, trạng thái app, phiên đăng nhập và nhật ký; máy ngủ/tắt không tự chạy lịch. |
 | App không đóng | Kiểm tra đúng app đích, quyền Automation, hộp thoại lưu dữ liệu. |
 | Không áp dụng thiết lập nguồn | Kiểm tra quyền hệ thống, đọc lại giá trị; gửi debug nếu lỗi. |
-| Cài đặt không thành công | Tải lại Stable chính thức, kiểm tra hash; thoát bản đang chạy trước khi cập nhật. |
+| Cài đặt không thành công | Tải lại đúng kênh Stable/Legacy, kiểm tra hash; thoát bản đang chạy trước khi cập nhật. |
 | Cần báo lỗi | Mở tab Lịch tác vụ → Sao chép debug; bỏ đường dẫn/tên riêng tư trước khi gửi issue. |
+
+### Kiểm thử Legacy v2.0.0-legacy.1
+
+[CI phát hành Legacy](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46696222382) đã PASS: Go 1.20.14, x86/x64, kiểm tra PowerShell đúng kiến trúc, cài đặt Setup và hash EXE, 196 lượt kiểm thử giao diện/chức năng đạt (98 mỗi kiến trúc), không có FAIL trong bộ kiểm thử. Bốn tổ hợp scheduler chạy ứng dụng thật:
+
+| Keep Screen On | Ứng dụng đích | Báo cáo CI |
+|---|---|---|
+| x86 | x86 | [PASS](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-target-386-integration.json) |
+| x86 | x64 | [PASS](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-target-amd64-integration.json) |
+| x64 | x86 | [PASS](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-target-386-integration.json) |
+| x64 | x64 | [PASS](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-target-amd64-integration.json) |
+
+| Kiểm thử Legacy | Báo cáo |
+|---|---|
+| x86 · 98/98 đạt | [JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-386-visual.json) |
+| x64 · 98/98 đạt | [JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0-legacy.1/legacy-amd64-visual.json) |
+
+Các nhóm chưa kiểm thử trực tiếp: ngủ/tắt/khởi động lại vật lý (CI chặn lệnh trước thực thi), thời điểm màn hình thực sự tắt, đăng nhập sau reboot, hộp thoại chọn tệp/menu tray vật lý và hộp thoại thông báo lỗi. Windows 7/8/8.1 vẫn cần chạy trên máy/VM thực tế.
 
 ## Phát triển và build
 
 | Thành phần | Công nghệ |
 |---|---|
-| Windows | Go 1.23+, Win32/GDI, SetThreadExecutionState, API power plan; NSIS cho Setup. |
+| Windows Stable | Go 1.23+, Win32/GDI, SetThreadExecutionState, API power plan; NSIS cho Setup. |
+| Windows Legacy | Go 1.20.14, x86/x64; bản sao build riêng, API DPI/PowerShell dự phòng. |
 | macOS | Swift 5 language mode, SwiftUI/AppKit, IOKit, Universal arm64/x86_64. |
 
-Windows: chạy `go test` trong `apps/windows`. CI tạo resource icon và build portable/installer cho hai kiến trúc. macOS: Xcode Command Line Tools, Python với Pillow/CairoSVG để tạo icon (`python scripts/icons.py`), rồi `bash scripts/build-mac.sh`. [Workflow](.github/workflows/release.yml) · [Mã nguồn Windows](apps/windows) · [Mã nguồn Mac](apps/macos).
+Windows: chạy `go test` trong `apps/windows`. CI tạo resource icon và build portable/installer cho hai kiến trúc. Legacy: xem `docs/legacy/prepare.py` và `.github/workflows/windows-legacy.yml`. macOS: Xcode Command Line Tools, Python với Pillow/CairoSVG để tạo icon (`python scripts/icons.py`), rồi `bash scripts/build-mac.sh`. [Workflow](.github/workflows/release.yml) · [Mã nguồn Windows](apps/windows) · [Mã nguồn Mac](apps/macos).
 
 Dự án phát hành theo [MIT License](LICENSE). Xem [Changelog](CHANGELOG.md), [Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases) và [Issues](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues). Lịch sử Electron: [v1.0.0-beta.1](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v1.0.0-beta.1).

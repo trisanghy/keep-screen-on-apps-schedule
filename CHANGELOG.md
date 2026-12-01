@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0-legacy.1 (Windows compatibility preview)
+
+- Separate Go 1.20.14 x86 and x64 build targeting Windows 7 SP1/8/8.1 and 32-bit Windows 10; main Stable unchanged.
+- DPI fallbacks, guarded DWM and native PowerShell selection on WOW64 fix cross-bitness scheduled closing.
+- CI passed 98 visual/feature checks on each architecture, all four real scheduler bitness combinations, installer and EXE hash verification. Old-OS runtime still needs VM/device validation.
+- Added public download links, actual release screenshots and test reports in the three README languages.
+
 ## 2.0.0 (Stable)
 
 - Native Go/Win32 and SwiftUI/AppKit, responsive dashboard, power settings, task scheduling with warning 60 seconds before deadline, bulk management, backup/restore, debug, localization and menu-bar countdown.
