@@ -7,7 +7,7 @@ import CryptoKit
 import UniformTypeIdentifiers
 
 enum BuildInfo {
-    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.3"
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.4"
     static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "local"
     static let commit = Bundle.main.object(forInfoDictionaryKey: "OpenClipboardCommit") as? String ?? "local"
     static var label: String { "v\(version) · build \(build) · \(commit)" }
@@ -44,6 +44,19 @@ struct GlobalShortcut: Codable, Equatable {
         guard let data = UserDefaults.standard.data(forKey:"globalShortcuts"), let stored = try? JSONDecoder().decode([String:GlobalShortcut].self, from:data) else { return fallback }
         return fallback.merging(stored) { _, new in new }
     }
+    static let functionCodes: Set<UInt32> = [122,120,99,118,96,97,98,100,101,109,103,111,105,107,113,106,64,79,80,90]
+    static let selectableKeys: [GlobalShortcut] = {
+        let letters: [UInt32] = [0,11,8,2,14,3,5,4,34,38,40,37,46,45,31,35,12,15,1,17,32,9,13,7,16,6]
+        let digits: [UInt32] = [29,18,19,20,21,23,22,26,28,25]
+        let functions: [UInt32] = [122,120,99,118,96,97,98,100,101,109,103,111,105,107,113,106,64,79,80,90]
+        var keys = zip(Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ").map(String.init), letters).map { GlobalShortcut(code:$0.1, modifiers:0, key:$0.0) }
+        keys += digits.enumerated().map { GlobalShortcut(code:$0.element, modifiers:0, key:String($0.offset)) }
+        keys += functions.enumerated().map { GlobalShortcut(code:$0.element, modifiers:0, key:"F\($0.offset+1)") }
+        let extras: [(UInt32,String)] = [(49,"Space"),(36,"Return"),(48,"Tab"),(53,"Esc"),(51,"Delete"),(117,"Forward Delete"),(123,"←"),(124,"→"),(125,"↓"),(126,"↑"),(115,"Home"),(119,"End"),(116,"Page Up"),(121,"Page Down"),(27,"-"),(24,"="),(33,"["),(30,"]"),(42,"Backslash"),(41,";"),(39,"'"),(43,","),(47,"."),(44,"/"),(50,"Grave"),(65,"Keypad ."),(67,"Keypad *"),(69,"Keypad +"),(71,"Keypad Clear"),(75,"Keypad /"),(76,"Keypad Enter"),(78,"Keypad -"),(81,"Keypad ="),(82,"Keypad 0"),(83,"Keypad 1"),(84,"Keypad 2"),(85,"Keypad 3"),(86,"Keypad 4"),(87,"Keypad 5"),(88,"Keypad 6"),(89,"Keypad 7"),(91,"Keypad 8"),(92,"Keypad 9")]
+        keys += extras.map { GlobalShortcut(code:$0.0, modifiers:0, key:$0.1) }
+        return keys
+    }()
+    var isValidGlobal: Bool { modifiers & UInt32(cmdKey | controlKey | optionKey) != 0 || Self.functionCodes.contains(code) }
     static func capture(_ event: NSEvent) -> GlobalShortcut? {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let functionKeys: Set<UInt16> = [122,120,99,118,96,97,98,100,101,109,103,111,105,107,113,106,64,79,80,90]
@@ -398,6 +411,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if !registeredShortcutFailures.isEmpty { store.status = store.language == "vi" ? "Một số phím tắt đang bị trùng hoặc không khả dụng" : "Some shortcuts are conflicting or unavailable" }
     }
     func setShortcut(_ name:String, _ value:GlobalShortcut) -> Bool {
+        guard value.isValidGlobal else { registerKeys(); return false }
         let old = store.globalShortcuts
         let oldDisabled = store.disabledShortcuts
         if old.contains(where: { $0.key != name && !oldDisabled.contains($0.key) && $0.value.conflicts(with:value) }) { registerKeys(); return false }
@@ -541,9 +555,70 @@ struct ShortcutSettings: View {
     @State private var recording: String? = nil
     @State private var monitor: Any? = nil
     @State private var message = ""
+    @State private var choosing: String? = nil
+    @State private var chosenCode: UInt32 = 9
+    @State private var command = false
+    @State private var control = false
+    @State private var option = false
+    @State private var shift = false
+    var keyChoices: [GlobalShortcut] {
+        let choices = GlobalShortcut.selectableKeys
+        if let name = choosing, let current = store.globalShortcuts[name], !choices.contains(where: { $0.code == current.code }) {
+            return choices + [current]
+        }
+        return choices
+    }
+    var chosenShortcut: GlobalShortcut {
+        var mods: UInt32 = 0
+        if command { mods |= UInt32(cmdKey) }
+        if control { mods |= UInt32(controlKey) }
+        if option { mods |= UInt32(optionKey) }
+        if shift { mods |= UInt32(shiftKey) }
+        return GlobalShortcut(code: chosenCode, modifiers: mods, key: keyChoices.first(where: { $0.code == chosenCode })?.key ?? "?")
+    }
+    func choose(_ name:String) {
+        finish()
+        let value = store.globalShortcuts[name] ?? GlobalShortcut(code: 9, modifiers: UInt32(controlKey | optionKey), key: "V")
+        chosenCode = value.code
+        command = value.modifiers & UInt32(cmdKey) != 0
+        control = value.modifiers & UInt32(controlKey) != 0
+        option = value.modifiers & UInt32(optionKey) != 0
+        shift = value.modifiers & UInt32(shiftKey) != 0
+        choosing = name; message = ""
+    }
+    func saveChoice() {
+        guard let name = choosing else { return }
+        let value = chosenShortcut
+        guard value.isValidGlobal else { return }
+        let accepted = store.controller?.setShortcut(name, value) ?? false
+        if accepted { choosing = nil }
+        message = accepted ? (store.language == "vi" ? "Đã lưu phím tắt." : "Shortcut saved.") : (store.language == "vi" ? "Phím tắt bị trùng hoặc không khả dụng; giữ phím cũ." : "Shortcut conflicts or is unavailable; old shortcut kept.")
+    }
+    var choiceEditor: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(store.language == "vi" ? "Chọn phím" : "Choose key").font(.headline)
+                Spacer()
+                Picker("", selection: $chosenCode) { ForEach(keyChoices, id: \.code) { Text($0.key).tag($0.code) } }.labelsHidden().frame(width: 145)
+            }
+            HStack(spacing: 12) {
+                Toggle("⌘ Cmd", isOn: $command)
+                Toggle("⌃ Ctrl", isOn: $control)
+                Toggle("⌥ Opt", isOn: $option)
+                Toggle("⇧ Shift", isOn: $shift)
+            }.toggleStyle(.checkbox)
+            HStack {
+                Text(chosenShortcut.label).font(.headline.monospaced())
+                Spacer()
+                Button(store.tr("Cancel")) { choosing = nil }
+                Button(store.tr("Save")) { saveChoice() }.disabled(!chosenShortcut.isValidGlobal)
+            }
+            if !chosenShortcut.isValidGlobal { Text(store.language == "vi" ? "Chọn ⌘, ⌃ hoặc ⌥, hoặc một phím F1–F20." : "Choose Command, Control or Option, or F1–F20.").font(.caption).foregroundStyle(.secondary) }
+        }.padding(10).background(.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+    }
     func finish() {
         if let monitor = monitor { NSEvent.removeMonitor(monitor); self.monitor = nil }
-        recording = nil
+        recording = nil; choosing = nil
         store.controller?.registerKeys()
     }
     func record(_ name: String) {
@@ -563,18 +638,23 @@ struct ShortcutSettings: View {
         }
     }
     func row(_ name: String, _ title: String) -> some View {
-        HStack(spacing: 8) {
-            Text(title)
-            Spacer()
-            Button(recording == name ? (store.language == "vi" ? "Nhấn tổ hợp…" : "Press shortcut…") : (store.disabledShortcuts.contains(name) ? "—" : (store.globalShortcuts[name]?.label ?? "—"))) {
-                if recording == name { finish() } else { record(name) }
-            }.monospaced().frame(minWidth: 105)
-            Button {
-                finish()
-                store.disabledShortcuts.insert(name)
-                store.controller?.registerKeys()
-            } label: { Image(systemName: "xmark.circle") }
-                .buttonStyle(.borderless).disabled(store.disabledShortcuts.contains(name)).help(store.language == "vi" ? "Bỏ phím tắt" : "Remove shortcut")
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text(title).lineLimit(2)
+                Spacer(minLength: 4)
+                Button(recording == name ? (store.language == "vi" ? "Nhấn phím…" : "Press keys…") : (store.disabledShortcuts.contains(name) ? "—" : (store.globalShortcuts[name]?.label ?? "—"))) {
+                    if recording == name { finish() } else { record(name) }
+                }.monospaced().frame(minWidth: 80).help(store.language == "vi" ? "Gõ trực tiếp từ bàn phím" : "Record from keyboard")
+                Button { choose(name) } label: { Image(systemName: "slider.horizontal.3") }
+                    .help(store.language == "vi" ? "Chọn phím và phím bổ trợ" : "Choose key and modifiers")
+                Button {
+                    finish()
+                    store.disabledShortcuts.insert(name)
+                    store.controller?.registerKeys()
+                } label: { Image(systemName: "xmark.circle") }
+                    .buttonStyle(.borderless).disabled(store.disabledShortcuts.contains(name)).help(store.language == "vi" ? "Bỏ phím tắt" : "Remove shortcut")
+            }
+            if choosing == name { choiceEditor }
         }
     }
     var body: some View {
@@ -585,7 +665,7 @@ struct ShortcutSettings: View {
                 Spacer()
             }
             if !message.isEmpty { Text(message).font(.caption).foregroundStyle(.secondary) }
-            Text(store.language == "vi" ? "Nhấn ô phím tắt rồi nhập tổ hợp mới. Esc để hủy." : "Click a shortcut, then press a new combination. Esc cancels.").font(.caption)
+            Text(store.language == "vi" ? "Nhấn ô phím tắt để gõ từ bàn phím, hoặc nút tùy chỉnh để chọn từng phím. Esc để hủy ghi." : "Click the shortcut to record from keyboard, or the sliders button to choose individual keys. Esc cancels recording.").font(.caption)
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     row("window", store.language == "vi" ? "Mở / ẩn clipboard" : "Show / hide clipboard")

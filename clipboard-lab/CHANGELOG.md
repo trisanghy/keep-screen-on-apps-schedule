@@ -1,3 +1,8 @@
+# 0.2.4 macOS Preview
+- All 23 global shortcuts support both direct keyboard recording and manual key selection with independent Cmd/Ctrl/Option/Shift toggles, preview and Save/Cancel.
+- Manual key list includes A–Z, 0–9, F1–F20, navigation, punctuation and keypad. Both paths use same validation and conflict handling. Ordinary typing keys require Cmd/Ctrl/Option; OS-reserved shortcuts may remain unavailable. Bare F keys allowed.
+- Existing history, themes, click behaviors and launcher retained. CI and interactive verification pending.
+
 # 0.2.3 macOS Preview
 - Individually record or disable all 23 global shortcuts, including each recent/favorite slot; scrollable shortcut settings, persisted assignments, reset defaults and conflict checks.
 - Allow bare F1–F20 and modified Escape; ordinary typing keys require Command, Control or Option to avoid intercepting normal input. Escape alone cancels recording. OS-reserved shortcuts may not be available.
