@@ -37,12 +37,28 @@ replace('advanced.go','q:=u.NewProc("GetDpiForWindow");base:=int32(96);if q.Find
 replace('ui.go','func styleTitle(){val:=uint32(0);','func styleTitle(){if dwm.NewProc("DwmSetWindowAttribute").Find()!=nil{return};val:=uint32(0);')
 # PowerShell 3+ supports ConvertTo-Json; avoid PS5-only constructor syntax.
 replace('app_picker.go','[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false)','[Console]::OutputEncoding=New-Object System.Text.UTF8Encoding -ArgumentList $false')
+# 32-bit PowerShell on WOW64 cannot reliably read paths for 64-bit processes.
+# Use native system PowerShell for discovery, graceful close and suspend.
+replace('app_picker.go','exec.CommandContext(ctx,"powershell.exe"','exec.CommandContext(ctx,legacyPowerShell()')
+replace('main.go','case 1:c=exec.Command("powershell.exe"','case 1:c=exec.Command(legacyPowerShell()')
+replace('main.go','case 3:c=exec.Command("powershell.exe"','case 3:c=exec.Command(legacyPowerShell()')
 # Distinguish this preview in the UI/debug report without changing settings paths.
 replace('diagnostics.go','const appVersion="2.0.0"','const appVersion="2.0.0-legacy.1"')
 file=out/'main.go'
 file.write_text(file.read_text(encoding='utf-8').replace('NATIVE  /  2.0.0','LEGACY  /  2.0.0'),encoding='utf-8')
 (out/'legacy_compat.go').write_text('''//go:build windows
 package main
+import("os";"path/filepath";"runtime")
+
+func legacyPowerShell() string {
+ root:=os.Getenv("SystemRoot")
+ if root==""{root=os.Getenv("WINDIR")}
+ if runtime.GOARCH=="386" {
+  p:=filepath.Join(root,"Sysnative","WindowsPowerShell","v1.0","powershell.exe")
+  if info,err:=os.Stat(p);err==nil&&!info.IsDir(){return p}
+ }
+ return filepath.Join(root,"System32","WindowsPowerShell","v1.0","powershell.exe")
+}
 
 func legacyAccentIndex(n int) int {if n<0{return 0};if n>4{return 4};return n}
 func legacyDPI(window H) int32 {
@@ -63,7 +79,15 @@ func legacyDPI(window H) int32 {
 ''',encoding='utf-8')
 (out/'legacy_compat_test.go').write_text('''//go:build windows
 package main
-import "testing"
+import("testing";"os";"os/exec";"runtime";"strings";"syscall")
+func TestLegacyNativePowerShell(t *testing.T){
+ c:=exec.Command(legacyPowerShell(),"-NoProfile","-NonInteractive","-Command","[IntPtr]::Size")
+ c.SysProcAttr=&syscall.SysProcAttr{HideWindow:true}
+ b,err:=c.Output();if err!=nil{t.Fatal(err)}
+ want:="4";if runtime.GOARCH=="amd64"||os.Getenv("PROCESSOR_ARCHITEW6432")!=""{want="8"}
+ if got:=strings.TrimSpace(string(b));got!=want{t.Fatalf("wrong PowerShell bitness %s; expected %s",got,want)}
+ t.Logf("Native PowerShell: %s (%s bytes)",legacyPowerShell(),want)
+}
 func TestLegacyFallbacks(t *testing.T){
  for _,v:=range []struct{in,want int}{{-1,0},{0,0},{2,2},{4,4},{99,4}}{
   if got:=legacyAccentIndex(v.in);got!=v.want{t.Fatalf("accent %d: %d",v.in,got)}

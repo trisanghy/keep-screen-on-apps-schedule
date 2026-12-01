@@ -82,17 +82,54 @@ jobs:
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
           go version -m ../legacy-dist/Keep-Screen-On-2.0.0-legacy.1-${{ matrix.arch }}-Portable.exe
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-      - name: Exercise actual legacy executable scheduler on current Windows runner
+      - name: Exercise real scheduler with both x86 and x64 target applications
         shell: pwsh
-        timeout-minutes: 4
+        timeout-minutes: 6
         run: |
           New-Item -ItemType Directory -Force download | Out-Null
           Copy-Item legacy-dist/*-Portable.exe download/Keep-Screen-On-2.0.0-amd64-Portable.exe
-          ./test/integration/windows.ps1
-          $report=Get-Content integration-results/windows.json -Raw | ConvertFrom-Json
-          $report.version='v2.0.0-legacy.1'
-          $report.platform='Windows current CI runner, legacy binary ${{ matrix.arch }}'
-          $report | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 "legacy-dist/legacy-${{ matrix.arch }}-integration.json"
+          foreach($target in @('386','amd64')){
+            $env:GOARCH=$target
+            Write-Host "Testing legacy ${{ matrix.arch }} against target $target"
+            if(Test-Path integration-work){Remove-Item integration-work -Recurse -Force}
+            if(Test-Path integration-results){Remove-Item integration-results -Recurse -Force}
+            ./test/integration/windows.ps1
+            $report=Get-Content integration-results/windows.json -Raw | ConvertFrom-Json
+            $report.version='v2.0.0-legacy.1'
+            $report.platform='Windows current CI runner, legacy binary ${{ matrix.arch }}'
+            $report | Add-Member -NotePropertyName targetArchitecture -NotePropertyValue $target
+            $report | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 "legacy-dist/legacy-${{ matrix.arch }}-target-$target-integration.json"
+          }
+          Remove-Item Env:GOARCH
+      - name: Full native GUI and feature regression on legacy source
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          python docs/legacy/prepare-visual.py
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          New-Item -ItemType Directory -Force visual-win-fixture,visual-win-results | Out-Null
+          $env:GOARCH='amd64'
+          go build -ldflags="-H windowsgui" -o visual-win-fixture/ScheduleFixture.exe test/integration/windows-fixture/main.go
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          $env:GOARCH="${{ matrix.arch }}"
+          $env:KSO_VISUAL_DIR=(Resolve-Path visual-win-results).Path
+          $env:KSO_VISUAL_FIXTURE=(Resolve-Path visual-win-fixture/ScheduleFixture.exe).Path
+          $env:KSO_VISUAL_ICON_EXE=(Resolve-Path (Get-ChildItem legacy-dist/*-Portable.exe | Select-Object -First 1).FullName).Path
+          Push-Location visual-win-work
+          go test -v -count=1 -run TestVisualFeatures
+          $code=$LASTEXITCODE
+          Pop-Location
+          if($code -ne 0){exit $code}
+          Copy-Item visual-win-results/results.json "legacy-dist/legacy-${{ matrix.arch }}-visual.json"
+          Remove-Item Env:GOARCH
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: legacy-diagnostics-${{ matrix.arch }}
+          path: |
+            integration-results/
+            visual-win-results/
+          if-no-files-found: warn
       - name: Capture actual executable and package
         shell: pwsh
         timeout-minutes: 4
@@ -105,6 +142,13 @@ jobs:
           $out=Join-Path (Get-Location) "legacy-dist/Keep-Screen-On-2.0.0-legacy.1-${{ matrix.arch }}-Setup.exe"
           & $nsis "/DEXE=$exe" "/DOUT=$out" scripts/installer.nsi
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          $installDir=Join-Path $env:RUNNER_TEMP "KSO-Legacy-${{ matrix.arch }}-Install"
+          $setup=Start-Process -FilePath $out -ArgumentList @('/S',"/D=$installDir") -Wait -PassThru
+          if($setup.ExitCode -ne 0){throw "Setup exit $($setup.ExitCode)"}
+          $installed=Join-Path $installDir 'KeepScreenOn.exe'
+          if(!(Test-Path $installed)){throw 'Installer did not install the app'}
+          if((Get-FileHash $installed).Hash -ne (Get-FileHash $exe).Hash){throw 'Installed EXE does not match portable EXE'}
+          if(!(Test-Path (Join-Path $installDir 'Uninstall.exe'))){throw 'Uninstaller missing'}
           Compress-Archive -Path $exe,LICENSE -DestinationPath "legacy-dist/Keep-Screen-On-2.0.0-legacy.1-${{ matrix.arch }}-Portable.zip"
       - uses: actions/upload-artifact@v4
         with:
@@ -135,7 +179,9 @@ jobs:
             test -s "Keep-Screen-On-2.0.0-legacy.1-$arch-Portable.exe"
             test -s "Keep-Screen-On-2.0.0-legacy.1-$arch-Setup.exe"
             test -s "Keep-Screen-On-2.0.0-legacy.1-$arch-Portable.zip"
-            test -s "legacy-$arch-integration.json"
+            test -s "legacy-$arch-target-386-integration.json"
+            test -s "legacy-$arch-target-amd64-integration.json"
+            test -s "legacy-$arch-visual.json"
           done
           sha256sum * > SHA256SUMS.txt
           gh release create "$tag" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Keep Screen On 2.0.0 Legacy (compatibility preview)" --notes-file ../docs/legacy/RELEASE.md
