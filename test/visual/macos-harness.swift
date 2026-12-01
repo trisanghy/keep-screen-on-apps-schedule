@@ -34,7 +34,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     await shot("01-idle")
     let powerFixture=MacPowerSnapshot.parse("Battery Power:\n displaysleep 5\n sleep 10\nAC Power:\n displaysleep 15\n sleep 30")
     check("power parse AC and battery",powerFixture.values == [5,15,10,30])
-    check("debug contains version",m.debugReport().contains("2.0.0-beta.22"))
+    check("debug contains version",m.debugReport().contains("2.0.0-beta.23"))
     let previousConfig=try! JSONDecoder().decode(Config.self,from:Data("{\"lang\":0,\"theme\":0,\"tasks\":[],\"history\":[]}".utf8))
     check("legacy config migration",previousConfig.accent==nil && Model.validateBackup(previousConfig))
     m.cfg.accent=2;m.cfg.zoom=110;m.cfg.sort=1

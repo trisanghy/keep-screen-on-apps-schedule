@@ -1,3 +1,7 @@
+## 2.0.0-beta.23
+
+- macOS: restore the original Beta 18 in-window tab transition (360 ms ease-in-out opacity, respecting Reduce Motion). Remove tab-specific blur state and delayed tab switching. Keep the fixed-width menu-bar icon and its independent blur-only effect from Beta 22 unchanged.
+
 ## 2.0.0-beta.22
 
 - macOS menu bar: fixed 84-point native status item and 76×20-point image canvas, with the original monitor glyph anchored in exactly the same position in both states. Reserve countdown space while idle to eliminate native menu-bar relocation. Two-phase 320 ms Gaussian blur without resizing, translation, or crossfade. Reuse Core Image input across animation frames. Added frame-by-frame invariant checks on item and image size during expansion and collapse. Real menu-bar compositor behavior still requires device validation.

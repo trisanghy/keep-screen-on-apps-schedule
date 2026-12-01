@@ -225,8 +225,6 @@ struct Content: View {
     @State private var copied=false
     @State private var confirmImport=false
     @State private var importedConfig: Config?
-    @State private var tabBlur: CGFloat = 0
-    @State private var tabAnimationID = UUID()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var dark: Bool { m.cfg.theme == 2 ? systemScheme == .dark : m.cfg.theme == 0 }
     var accent: Color { macAccent(m.cfg.accent ?? 0) }
@@ -244,13 +242,13 @@ struct Content: View {
             if let p=m.pending { warning(p) }
             ScrollView {
                 VStack(alignment:.leading,spacing:15) {
-                    Group { if m.tab == 0 { screen } else if m.tab == 1 { schedule } else { settings } }.transition(.identity)
+                    Group { if m.tab == 0 { screen } else if m.tab == 1 { schedule } else { settings } }.transition(.opacity)
                     if !m.error.isEmpty {
                         HStack { Image(systemName:"exclamationmark.circle");Text(m.error).font(.callout);Spacer();Button { m.error="" } label:{Image(systemName:"xmark")}.buttonStyle(.plain) }
                             .foregroundStyle(dark ? Color.orange : Color(red:0.65,green:0.21,blue:0.1)).padding(12).background(field,in:RoundedRectangle(cornerRadius:10))
                     }
                 }.padding(2)
-            }.blur(radius:tabBlur)
+            }
             HStack(spacing:7) {
                 Image(systemName:"info.circle")
                 Text(m.t("Đóng cửa sổ để chạy nền. Điều khiển nhanh từ thanh menu.","Runs in the background. Use the menu bar for quick control.","关闭窗口后继续运行，可通过菜单栏快速控制。"))
@@ -280,29 +278,17 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text("NATIVE  /  2.0 β22").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text("NATIVE  /  2.0 β23").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
         HStack(spacing:5) {
             ForEach(0..<3) { i in
-                Button {switchTab(i)} label: {
+                Button { withAnimation(reduceMotion ? nil : .easeInOut(duration:0.36)){m.tab=i} } label: {
                     Label(tabs[i],systemImage:["display","calendar","gearshape"][i]).frame(maxWidth:.infinity)
                 }.buttonStyle(CoffeeButton(selected:m.tab==i,prominent:m.tab==i,dark:dark))
             }
         }.padding(4).background(field,in:RoundedRectangle(cornerRadius:15)).overlay(RoundedRectangle(cornerRadius:15).strokeBorder(edge,lineWidth:1))
-    }
-    func switchTab(_ next:Int){
-        guard next != m.tab else{return}
-        let id=UUID();tabAnimationID=id
-        var tx=Transaction(animation:nil);tx.disablesAnimations=true
-        if reduceMotion {withTransaction(tx){tabBlur=0;m.tab=next};return}
-        withAnimation(.easeIn(duration:0.16)){tabBlur=7}
-        DispatchQueue.main.asyncAfter(deadline:.now()+0.16){
-            guard tabAnimationID==id else{return}
-            withTransaction(tx){m.tab=next}
-            withAnimation(.easeOut(duration:0.16)){tabBlur=0}
-        }
     }
     func card<V:View>(@ViewBuilder _ content:()->V) -> some View {
         VStack(alignment:.leading,spacing:12,content:content)
@@ -564,7 +550,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.0-beta.22","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.0-beta.23","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
