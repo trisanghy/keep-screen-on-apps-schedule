@@ -1,0 +1,77 @@
+name: Open Clipboard Pro - Windows portable preview
+on:
+  push:
+    branches: [experiment/open-clipboard-pro]
+    paths: ['clipboard-lab/windows/**', '.github/workflows/clipboard-windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: clipboard-windows-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/experiment/open-clipboard-pro'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64
+      - name: Cross-compile Win32 x86 and x64
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for arch in i686 x86_64; do
+            "$arch-w64-mingw32-g++" -std=c++17 -Os -municode -mwindows -static -static-libgcc -static-libstdc++ -Wl,--subsystem,windows:6.01 clipboard-lab/windows/main.cpp -o "dist/OpenClipboardPro-$arch.exe" -lcomctl32 -lcrypt32 -lshell32 -ladvapi32 -lole32 -lgdi32 -luser32
+            "$arch-w64-mingw32-objdump" -p "dist/OpenClipboardPro-$arch.exe" > "dist/imports-$arch.txt"
+          done
+          (cd dist && sha256sum *.exe > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clipboard-windows-build
+          path: dist/
+  smoke:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: clipboard-windows-build
+          path: dist
+      - name: Verify both architectures and DPAPI persistence
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach ($arch in @('i686','x86_64')) {
+            $exe=(Resolve-Path "dist/OpenClipboardPro-$arch.exe").Path
+            $test=Start-Process -FilePath $exe -ArgumentList '--self-test' -Wait -PassThru
+            if ($test.ExitCode -ne 0) { throw "Self-test failed for $arch : $($test.ExitCode)" }
+            $p=Start-Process -FilePath $exe -PassThru
+            try {
+              Start-Sleep -Seconds 5
+              $p.Refresh()
+              if ($p.HasExited) { throw "App exited unexpectedly for $arch" }
+              if ($p.MainWindowHandle -eq 0) { throw "No visible main window for $arch" }
+            } finally {
+              if (!$p.HasExited) { Stop-Process -Id $p.Id -Force }
+            }
+          }
+  publish:
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: clipboard-windows-build
+          path: dist
+      - name: Publish immutable Windows preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "clipboard-windows-lab-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Open Clipboard Pro Windows preview $GITHUB_RUN_NUMBER" --notes "Portable native Win32 x86/x64; Windows 7 SP1 API target, tested on Windows CI only. Not a Keep Screen Awake release." dist/*.exe dist/SHA256SUMS.txt
