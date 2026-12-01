@@ -16,27 +16,30 @@ func layoutFrame(){
  if controls[332]==0{return};var r Rect;call(u,"GetClientRect",hwnd,ptr(&r));if r.Right<=0||r.Bottom<=0{return}
  frameW,frameH=unscale(r.Right),unscale(r.Bottom);frameOffset=0
  previousWide:=wideLayout;wideLayout=frameW>=1180&&frameH>=710
- l,right:=int32(24),frameW-24;top:=int32(140);bottom:=frameH-62
+ l,right:=int32(24),frameW-24;top:=int32(140);bottom:=frameH-46
  if wideLayout{l=224;top=94}
- if bottom<top+540&&!wideLayout{bottom=top+540}
+ if bottom<top+520&&!wideLayout{bottom=top+520}
  
  width:=right-l
  panels=map[string]Rect{}
  panels["nav"]=Rect{22,78,frameW-22,134}
  if wideLayout{panels["nav"]=Rect{12,94,208,bottom}}
  panels["hero"]=Rect{l,150,right,350};panels["screenControls"]=Rect{l,370,right,610}
- panels["form"]=Rect{l,top,right,top+310}
- panels["upcoming"]=Rect{l,top+320,right,top+320+(bottom-top-330)/2}
- panels["history"]=Rect{l,panels["upcoming"].Bottom+10,right,bottom}
+ formH:=int32(244);if scheduleFormCollapsed{formH=52}
+ panels["form"]=Rect{l,top,right,top+formH}
+ listTop:=top+formH+10;split:=listTop+(bottom-listTop-10)*46/100
+ panels["upcoming"]=Rect{l,listTop,right,split}
+ panels["history"]=Rect{l,split+10,right,bottom}
+ panels["power"]=Rect{l,616,right,bottom-8}
  panels["personal"]=Rect{l,top,right,top+232}
  panels["background"]=Rect{l,top+250,right,top+417}
  panels["info"]=Rect{l,top+435,right,top+503}
  panels["picker"]=Rect{l,top,right,bottom}
  if wideLayout{
   mid:=l+width*59/100;gap:=int32(16)
-  panels["hero"]=Rect{l,top,mid,bottom-46};panels["screenControls"]=Rect{mid+gap,top,right,bottom-46}
-  panels["form"]=Rect{l,top,mid,top+310}
-  panels["upcoming"]=Rect{l,top+324,mid,bottom}
+  panels["hero"]=Rect{l,top,mid,bottom-156};panels["screenControls"]=Rect{mid+gap,top,right,bottom-46};panels["power"]=Rect{l,bottom-144,mid,bottom-46}
+  wideFormH:=int32(310);if scheduleFormCollapsed{wideFormH=52};panels["form"]=Rect{l,top,mid,top+wideFormH}
+  panels["upcoming"]=Rect{l,top+wideFormH+14,mid,bottom}
   panels["status"]=Rect{mid+gap,top,right,top+220}
   panels["history"]=Rect{mid+gap,top+234,right,bottom}
   panels["personal"]=Rect{l,top,mid,top+232}
@@ -54,7 +57,7 @@ func layoutFrame(){
    case 50:dst=box(l,frameH-39,width-190,25)
    case 51:dst=box(right-177,frameH-48,177,39)}
   case 0:
-   if id==19{dst=box(l,bottom-16,width,24)}else if id==10||id==11||id==53||id==52{
+   if id==19{dst=box(l,bottom-16,width,24)}else if id>=352&&id<=355{p:=panels["power"];dst=box(p.Left+14,p.Top+5+int32(id-352)*20,p.Right-p.Left-28,20)}else if id==10||id==11||id==53||id==52{
     p:=panels["hero"];h:=p.Bottom-p.Top
     centerY:=p.Top+h/2;switch id{case 10:dst=box(p.Left+18,centerY-81,p.Right-p.Left-36,28);case 11:dst=box(p.Left+18,centerY-43,p.Right-p.Left-36,84);case 53:dst=box(p.Left+18,centerY+45,p.Right-p.Left-36,24);case 52:dst=box(p.Left+26,p.Bottom-22,p.Right-p.Left-52,8)}
    }else if wideLayout{p:=panels["screenControls"];ww:=p.Right-p.Left;xx:=p.Left+18;ww-=36
@@ -71,9 +74,10 @@ func layoutFrame(){
     p:=panels["upcoming"];ww:=p.Right-p.Left;runW,editW,delW:=scheduleButtonWidths();rightEdge:=p.Right-18;deleteX:=rightEdge-delW;editX:=deleteX-8-editW;runX:=editX-8-runW
     switch id{case 28:dst=box(p.Left+18,p.Top+13,runX-p.Left-72,26);case 67:dst=box(runX-50,p.Top+16,46,22);case 340:dst=box(runX,p.Top+8,runW,35);case 68:dst=box(editX,p.Top+8,editW,35);case 30:dst=box(deleteX,p.Top+8,delW,35);case 345:dst=box(p.Left+26,p.Top+53,ww-230,27);case 347:dst=box(p.Right-190,p.Top+49,40,35);case 348:dst=box(p.Right-142,p.Top+49,124,35)}
    case 29,58:p:=panels["upcoming"];offset:=int32(52);if wideLayout{offset=92};dst=box(p.Left+18,p.Top+offset,p.Right-p.Left-49,p.Bottom-p.Top-offset-8);if id==58{dst=box(p.Left+18,(p.Top+offset+p.Bottom)/2-12,p.Right-p.Left-36,24)}
-   case 31,32,59,341:p:=panels["history"];switch id{case 31:dst=box(p.Left+18,p.Top+12,p.Right-p.Left-142,26);case 341:dst=box(p.Right-112,p.Top+7,94,34);case 32:dst=box(p.Left+18,p.Top+49,p.Right-p.Left-49,p.Bottom-p.Top-57);case 59:dst=box(p.Left+18,(p.Top+49+p.Bottom)/2-12,p.Right-p.Left-36,24)}
+   case 31,32,59,341,351:p:=panels["history"];switch id{case 31:dst=box(p.Left+18,p.Top+9,p.Right-p.Left-154,24);case 341:dst=box(p.Right-132,p.Top+5,114,30);case 32:dst=box(p.Left+18,p.Top+40,p.Right-p.Left-49,p.Bottom-p.Top-80);case 59:dst=box(p.Left+18,(p.Top+40+p.Bottom-38)/2-12,p.Right-p.Left-36,24);case 351:dst=box(p.Left+18,p.Bottom-35,p.Right-p.Left-36,29)}
    case 342,343,344,346,350:p:=panels["status"];switch id{case 342:dst=box(p.Left+18,p.Top+12,p.Right-p.Left-36,27);case 343:dst=box(p.Left+18,p.Top+46,p.Right-p.Left-36,30);case 344:dst=box(p.Left+18,p.Top+82,p.Right-p.Left-36,28);case 346:dst=box(p.Left+18,p.Top+124,p.Right-p.Left-36,42);case 350:dst=box(p.Left+18,p.Top+180,p.Right-p.Left-36,28)}
-   default:dst=remap(q,Rect{24,140,749,470},panels["form"])}
+   case 356:p:=panels["form"];dst=box(p.Right-150,p.Top+8,132,30)
+   default:if wideLayout{p:=panels["form"];if scheduleFormCollapsed{p.Bottom=p.Top+310};dst=remap(q,Rect{24,140,749,470},p);if id==20{dst.Right-=150}}else{dst=compactFormRect(id,q,panels["form"])}}
   case 2:
    if id==349{dst=box(l+18,panels["info"].Bottom+14,196,36)}else if id==62{dst=box(right-164,panels["info"].Bottom+14,146,36)}else if id==45{dst=remap(q,Rect{24,575,749,643},panels["info"])}else if id>=61&&id!=69&&id!=70&&id!=71||id==43{if id==61||id==72||id==73||id==43{dst=remap(q,Rect{24,390,749,557},panels["background"])}else{dst=remap(q,Rect{24,140,749,372},panels["personal"])}}else{dst=remap(q,Rect{24,140,749,372},panels["personal"])}
   case 3:
@@ -89,7 +93,7 @@ func layoutFrame(){
  }
  for _,id:=range []int{342,343,344,345,346,347,348,350}{setVisible(id,wideLayout&&activeTab==1)}
  if previousWide!=wideLayout{rowHeight:=int32(29);if wideLayout{rowHeight=46};send(29,0x1A0,0,H(scale(rowHeight)));if !wideLayout&&get(345)!=""{suppressScheduleSearch=true;set(345,"");suppressScheduleSearch=false;rebuildScheduleList()}}
- syncPickerLoading();refreshScrolls()
+ syncPickerLoading();refreshScrolls();syncFormVisibility()
 }
 func moveControl(id int,x,y,width,height int32){q:=box(x,y,width,height);if controlRects[id]==q{return};controlRects[id]=q;if uiDepth==0{beginUI();layoutFrame();redraw();endUI()}}
 func heroSurface()H{if themeDark{return rgb(65,37,112)};return rgb(237,223,255)}
@@ -103,11 +107,11 @@ func paintBackground(dc,h H){
  switch activeTab{
  case 0:
   if p,ok:=panels["hero"];ok{rounded(dc,scaledRect(p),heroSurface(),border(),22)}
-  if wideLayout{drawPanel("screenControls")}
+  if wideLayout{drawPanel("screenControls")};drawPanel("power")
   if p,ok:=actualRects[12];ok{p.Left-=12;p.Top-=10;p.Bottom+=10;if q,ok:=actualRects[63];ok{p.Right=q.Right+6};rounded(dc,scaledRect(p),panel(),border(),12)}
  case 1:
   drawPanel("form");drawPanel("upcoming");drawPanel("history");if wideLayout{drawPanel("status");if q,ok:=actualRects[345];ok{q.Left-=8;q.Top-=5;q.Right+=5;q.Bottom+=5;rounded(dc,scaledRect(q),panel(),border(),12)}}
-  for _,id:=range []int{22,24}{if q,ok:=actualRects[id];ok{q.Left-=9;q.Top-=7;q.Right+=5;q.Bottom+=7;rounded(dc,scaledRect(q),panel(),border(),12)}}
+  if !scheduleFormCollapsed{for _,id:=range []int{22,24}{if q,ok:=actualRects[id];ok{q.Left-=9;q.Top-=7;q.Right+=5;q.Bottom+=7;rounded(dc,scaledRect(q),panel(),border(),12)}}}
  case 2:drawPanel("personal");drawPanel("background");drawPanel("info")
  case 3:drawPanel("picker");if q,ok:=actualRects[301];ok{q.Left-=8;q.Top-=5;q.Right+=8;q.Bottom+=5;rounded(dc,scaledRect(q),panel(),border(),12)}
  }

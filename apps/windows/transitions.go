@@ -50,7 +50,11 @@ func syncTabVisibility(){
   case 58:on=activeTab==1&&len(displayedScheduleIDs)==0
   case 32:on=activeTab==1&&len(cfg.History)>0
   case 59:on=activeTab==1&&len(cfg.History)==0
-  case 66:on=activeTab==1&&editingID!=""
+  case 66:on=activeTab==1&&editingID!=""&&!scheduleFormCollapsed
+  case 55:on=activeTab==1&&wideLayout&&!scheduleFormCollapsed
+  case 19:on=false
+  case 355:p:=panels["power"];on=activeTab==0&&p.Bottom-p.Top>=87
+  case 23,24,26,57,22,25,65,27,64,110,111,112,113,114:on=activeTab==1&&!scheduleFormCollapsed
   case 51:on=pending!=nil
   case 342,343,344,345,346,347,348,350:on=activeTab==1&&wideLayout
   case 311,312,313:on=activeTab==3&&pickerLoading

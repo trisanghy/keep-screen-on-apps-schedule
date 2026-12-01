@@ -1,3 +1,7 @@
+## 2.0.0-beta.14
+
+- Windows: debug clipboard report, native AC/DC display and sleep timeouts, next app shutdown deadline, compact schedule form and collapsible editor to enlarge history and upcoming lists, asynchronous command failure reporting.
+
 ## 2.0.0-beta.13
 
 - Windows: bulk selection, inline edit/delete, sort, JSON backup/restore, configurable accent and scale, optional result notifications and result counters.
