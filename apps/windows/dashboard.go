@@ -37,8 +37,8 @@ func layoutFrame(){
   panels["hero"]=Rect{l,top,mid,bottom-46};panels["screenControls"]=Rect{mid+gap,top,right,bottom-46}
   panels["form"]=Rect{l,top,mid,top+310}
   panels["upcoming"]=Rect{l,top+324,mid,bottom}
-  panels["status"]=Rect{mid+gap,top,right,top+184}
-  panels["history"]=Rect{mid+gap,top+198,right,bottom}
+  panels["status"]=Rect{mid+gap,top,right,top+220}
+  panels["history"]=Rect{mid+gap,top+234,right,bottom}
   panels["personal"]=Rect{l,top,mid,top+232}
   panels["background"]=Rect{mid+gap,top,right,top+232}
   panels["info"]=Rect{l,top+250,right,top+318}
@@ -67,15 +67,15 @@ func layoutFrame(){
     case 17,18:dst=box(xx,p.Bottom-130+int32(id-17)*60,ww,50)}
    }else{dst=remap(q,Rect{24,370,749,610},Rect{l,370,right,610})}
   case 1:
-   switch id{case 28,67,68,30,340,345,347:
+   switch id{case 28,67,68,30,340,345,347,348:
     p:=panels["upcoming"];ww:=p.Right-p.Left;runW,editW,delW:=scheduleButtonWidths();rightEdge:=p.Right-18;deleteX:=rightEdge-delW;editX:=deleteX-8-editW;runX:=editX-8-runW
-    switch id{case 28:dst=box(p.Left+18,p.Top+13,runX-p.Left-72,26);case 67:dst=box(runX-50,p.Top+16,46,22);case 340:dst=box(runX,p.Top+8,runW,35);case 68:dst=box(editX,p.Top+8,editW,35);case 30:dst=box(deleteX,p.Top+8,delW,35);case 345:dst=box(p.Left+26,p.Top+53,ww-98,27);case 347:dst=box(p.Right-58,p.Top+49,40,35)}
+    switch id{case 28:dst=box(p.Left+18,p.Top+13,runX-p.Left-72,26);case 67:dst=box(runX-50,p.Top+16,46,22);case 340:dst=box(runX,p.Top+8,runW,35);case 68:dst=box(editX,p.Top+8,editW,35);case 30:dst=box(deleteX,p.Top+8,delW,35);case 345:dst=box(p.Left+26,p.Top+53,ww-230,27);case 347:dst=box(p.Right-190,p.Top+49,40,35);case 348:dst=box(p.Right-142,p.Top+49,124,35)}
    case 29,58:p:=panels["upcoming"];offset:=int32(52);if wideLayout{offset=92};dst=box(p.Left+18,p.Top+offset,p.Right-p.Left-49,p.Bottom-p.Top-offset-8);if id==58{dst=box(p.Left+18,(p.Top+offset+p.Bottom)/2-12,p.Right-p.Left-36,24)}
    case 31,32,59,341:p:=panels["history"];switch id{case 31:dst=box(p.Left+18,p.Top+12,p.Right-p.Left-142,26);case 341:dst=box(p.Right-112,p.Top+7,94,34);case 32:dst=box(p.Left+18,p.Top+49,p.Right-p.Left-49,p.Bottom-p.Top-57);case 59:dst=box(p.Left+18,(p.Top+49+p.Bottom)/2-12,p.Right-p.Left-36,24)}
-   case 342,343,344,346:p:=panels["status"];switch id{case 342:dst=box(p.Left+18,p.Top+12,p.Right-p.Left-36,27);case 343:dst=box(p.Left+18,p.Top+46,p.Right-p.Left-36,30);case 344:dst=box(p.Left+18,p.Top+82,p.Right-p.Left-36,28);case 346:dst=box(p.Left+18,p.Top+124,p.Right-p.Left-36,42)}
+   case 342,343,344,346,350:p:=panels["status"];switch id{case 342:dst=box(p.Left+18,p.Top+12,p.Right-p.Left-36,27);case 343:dst=box(p.Left+18,p.Top+46,p.Right-p.Left-36,30);case 344:dst=box(p.Left+18,p.Top+82,p.Right-p.Left-36,28);case 346:dst=box(p.Left+18,p.Top+124,p.Right-p.Left-36,42);case 350:dst=box(p.Left+18,p.Top+180,p.Right-p.Left-36,28)}
    default:dst=remap(q,Rect{24,140,749,470},panels["form"])}
   case 2:
-   if id==62{dst=box(l+(width-146)/2,panels["info"].Bottom+14,146,32)}else if id==45{dst=remap(q,Rect{24,575,749,643},panels["info"])}else if id>=61&&id!=69&&id!=70&&id!=71||id==43{if id==61||id==72||id==73||id==43{dst=remap(q,Rect{24,390,749,557},panels["background"])}else{dst=remap(q,Rect{24,140,749,372},panels["personal"])}}else{dst=remap(q,Rect{24,140,749,372},panels["personal"])}
+   if id==349{dst=box(l+18,panels["info"].Bottom+14,196,36)}else if id==62{dst=box(right-164,panels["info"].Bottom+14,146,36)}else if id==45{dst=remap(q,Rect{24,575,749,643},panels["info"])}else if id>=61&&id!=69&&id!=70&&id!=71||id==43{if id==61||id==72||id==73||id==43{dst=remap(q,Rect{24,390,749,557},panels["background"])}else{dst=remap(q,Rect{24,140,749,372},panels["personal"])}}else{dst=remap(q,Rect{24,140,749,372},panels["personal"])}
   case 3:
    p:=panels["picker"];switch id{case 300,310,301,303,304,308:dst=remap(q,Rect{24,140,749,302},Rect{p.Left,p.Top,p.Right,p.Top+162});if id==301{dst.Left+=8;dst.Top+=5;dst.Right-=8;dst.Bottom-=5}
    case 302:dst=box(p.Left+18,p.Top+170,p.Right-p.Left-49,p.Bottom-p.Top-256)
@@ -87,7 +87,7 @@ func layoutFrame(){
   if id>=330&&id<=332{continue}
   actualRects[id]=dst;placeControl(id,scaledRect(dst))
  }
- for _,id:=range []int{342,343,344,345,346,347}{setVisible(id,wideLayout&&activeTab==1)}
+ for _,id:=range []int{342,343,344,345,346,347,348,350}{setVisible(id,wideLayout&&activeTab==1)}
  if previousWide!=wideLayout{rowHeight:=int32(29);if wideLayout{rowHeight=46};send(29,0x1A0,0,H(scale(rowHeight)));if !wideLayout&&get(345)!=""{suppressScheduleSearch=true;set(345,"");suppressScheduleSearch=false;rebuildScheduleList()}}
  syncPickerLoading();refreshScrolls()
 }
@@ -121,8 +121,11 @@ func setupDashboard(){
  control(345,1,"EDIT",[3]string{},42,530,280,27,0x10000|0x80);send(345,0xD3,3,0x00050005);send(345,0x1501,0,w(tx("Tìm trong lịch tác vụ…","Search schedules…","搜索计划…")))
  button(346,1,"Giữ sáng 60 phút","Keep awake 60 min","保持亮屏60分钟",42,240,300,42)
  button(347,1,"×","×","×",330,530,40,35)
+ button(348,1,"Quản lý","Manage","管理",380,530,124,35)
+ button(349,2,"Cài đặt nâng cao","Advanced settings","高级设置",42,657,196,36)
+ label(350,1,"","","",42,240,300,28);send(350,0x30,smallFont,1)
 }
-func refreshDashboard(clock string){if controls[343]==0{return};s:=tx("Chưa bật giữ sáng","Screen awake is off","亮屏已关闭");if active{s=tx("Đang giữ màn hình sáng","Keeping screen on","正在保持亮屏")};set(343,s+"  ·  "+clock);waiting:=0;if pending!=nil{waiting=1};set(344,fmt.Sprintf("%d %s  ·  %d %s",len(cfg.Tasks),tx("lịch sắp tới","upcoming","个待执行"),waiting,tx("đang chờ","pending","个等待")));if active{set(346,tx("Dừng giữ sáng","Stop keeping awake","停止亮屏"))}else{set(346,tx("Giữ sáng 60 phút","Keep awake 60 min","保持亮屏60分钟"))}}
+func refreshDashboard(clock string){if controls[343]==0{return};s:=tx("Chưa bật giữ sáng","Screen awake is off","亮屏已关闭");if active{s=tx("Đang giữ màn hình sáng","Keeping screen on","正在保持亮屏")};set(343,s+"  ·  "+clock);waiting:=0;if pending!=nil{waiting=1};set(344,fmt.Sprintf("%d %s  ·  %d %s",len(cfg.Tasks),tx("lịch sắp tới","upcoming","个待执行"),waiting,tx("đang chờ","pending","个等待")));set(350,fmt.Sprintf("%s %d  ·  %s %d  ·  %s %d",tx("Đã gửi","Sent","已发送"),cfg.Stats.Requested,tx("Lỗi","Errors","错误"),cfg.Stats.Failed,tx("Bỏ lỡ","Missed","错过"),cfg.Stats.Missed));if active{set(346,tx("Dừng giữ sáng","Stop keeping awake","停止亮屏"))}else{set(346,tx("Giữ sáng 60 phút","Keep awake 60 min","保持亮屏60分钟"))}}
 func runSelectedNow(){i:=selectedList();if i<0{return};t:=cfg.Tasks[i];if pending!=nil{message(tx("Đang có tác vụ chờ. Hãy hủy hoặc đợi hoàn tất.","Another action is pending. Cancel it or wait.","已有待执行任务。"));return};if t.Action==0{run(t)}else{manualPending=&t;manualUntil=time.Now().Add(time.Minute);updateWarning(time.Now(),true)};refresh()}
 func syncPickerLoading(){if controls[311]==0{return};for _,id:=range []int{311,312,313}{setVisible(id,activeTab==3&&pickerLoading)};setVisible(302,activeTab==3&&!pickerLoading);pickerSelection()}
 func drawLoading(d *DrawItem){r:=d.R;fill(d.DC,r,panel());rounded(d.DC,r,soft(),soft(),10);width:=r.Right-r.Left;segment:=width/4;phase:=int32(time.Now().UnixMilli()%1800);x:=r.Left+(width-segment)*phase/1800;rounded(d.DC,Rect{x,r.Top,x+segment,r.Bottom},purple(),purple(),10)}

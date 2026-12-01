@@ -22,11 +22,11 @@ func drawIconLabel(dc H,r Rect,name,s string,ink,f H){
 func drawScheduleRow(d *DrawItem){
  r,dc:=d.R,d.DC;fill(dc,r,panel());if d.Item==0xffffffff||int(d.Item)>=len(displayedScheduleIDs){return}
  id:=displayedScheduleIDs[d.Item];var task Task;found:=false;for _,t:=range cfg.Tasks{if t.ID==id{task=t;found=true;break}};if !found{return}
- if d.State&1!=0{q:=r;q.Left+=2;q.Right-=2;q.Top+=2;q.Bottom-=2;rounded(dc,q,soft(),purple(),10)}
+ if d.State&1!=0||markedSchedules[id]{q:=r;q.Left+=2;q.Right-=2;q.Top+=2;q.Bottom-=2;rounded(dc,q,soft(),purple(),10)}
  if !wideLayout||r.Bottom-r.Top<scale(40){q:=r;q.Left+=scale(10);q.Right-=scale(6);drawText(dc,q,scheduleDescription(task),fg(),font,0x24|0x8000);return}
- q:=Rect{r.Left+scale(8),r.Top,r.Left+scale(34),r.Bottom};name:=[]string{"play","stop","power","moon","restart"}[task.Action]
+ drawTaskActions(dc,r,id);q:=Rect{r.Left+scale(30),r.Top,r.Left+scale(56),r.Bottom};name:=[]string{"play","stop","power","moon","restart"}[task.Action]
  if task.Path!=""{ico:=appIcon(task.Path);if ico!=0{call(u,"DrawIconEx",dc,H(q.Left),H((q.Top+q.Bottom-scale(26))/2),ico,H(scale(26)),H(scale(26)),0,0,3)}else{svgIcon(dc,q,name,fg())}}else{svgIcon(dc,q,name,fg())}
  title:=actions()[task.Action];if task.Path!=""{title+=" · "+filepath.Base(task.Path)}
- q=Rect{r.Left+scale(43),r.Top+scale(2),r.Right-scale(8),r.Top+scale(24)};drawText(dc,q,title,fg(),font,0x24|0x8000)
+ q=Rect{r.Left+scale(65),r.Top+scale(2),r.Right-scale(78),r.Top+scale(24)};drawText(dc,q,title,fg(),font,0x24|0x8000)
  q.Top=q.Bottom;q.Bottom=r.Bottom-scale(2);drawText(dc,q,task.At.Format("2006-01-02 15:04")+"  ·  "+repeats()[task.Repeat],muted(),smallFont,0x24|0x8000)
 }

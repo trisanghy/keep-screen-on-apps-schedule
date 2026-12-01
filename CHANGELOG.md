@@ -1,5 +1,6 @@
 ## 2.0.0-beta.13
 
+- Windows: bulk selection, inline edit/delete, sort, JSON backup/restore, configurable accent and scale, optional result notifications and result counters.
 - Both platforms: warning starts 60 seconds before deadline; dispatch at original time, cancel skips occurrence, independent due tasks are not delayed. Updated real fixture timing checks.
 
 ## 2.0.0-beta.12

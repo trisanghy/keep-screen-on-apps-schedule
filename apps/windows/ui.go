@@ -9,10 +9,10 @@ var comboValues=map[int][]string{}
 var comboSelection=map[int]int{}
 var progressValue H
 func rgb(r,g,b H)H{return r|g<<8|b<<16}
-func purple()H{return rgb(143,74,240)}
+func purple()H{return accentColor()}
 func muted()H{if themeDark{return rgb(169,158,193)};return rgb(103,90,124)}
-func border()H{if themeDark{return rgb(86,56,132)};return rgb(215,192,242)}
-func soft()H{if themeDark{return rgb(78,45,130)};return rgb(231,214,255)}
+func border()H{if themeDark{return blend(panel(),purple(),0.35)};return blend(panel(),purple(),0.25)}
+func soft()H{if themeDark{return blend(panel(),purple(),0.42)};return blend(panel(),purple(),0.18)}
 func makeFont(n,weight int)H{return call(g,"CreateFontW",H(uint32(-scale(int32(n)))),0,0,0,H(weight),0,0,0,1,0,0,5,0,w("Segoe UI"))}
 func center(id int){h:=controls[id];style:=call(u,"GetWindowLongW",h,H(0xfffffff0));call(u,"SetWindowLongW",h,H(0xfffffff0),style|1)}
 func centerEdit(id int){center(id)}
@@ -34,7 +34,7 @@ func enableDPI(){p:=u.NewProc("SetProcessDpiAwarenessContext");if p.Find()==nil{
 func initWindowScale(){q:=u.NewProc("GetDpiForWindow");if q.Find()==nil{d,_,_:=q.Call(hwnd);if d>=96&&d<=480{uiDPI=int32(d)}};fitInitialWindow()}
 func fitInitialWindow(){var mi monitorInfo;mi.Size=uint32(40);mon:=call(u,"MonitorFromWindow",hwnd,2);if call(u,"GetMonitorInfoW",mon,ptr(&mi))==0{return};width,height:=scale(790),scale(780);if height>mi.Work.Bottom-mi.Work.Top{uiDPI=uiDPI*(mi.Work.Bottom-mi.Work.Top)/height;width,height=scale(790),scale(780)};if width>mi.Work.Right-mi.Work.Left{uiDPI=uiDPI*(mi.Work.Right-mi.Work.Left)/width;width,height=scale(790),scale(780)};x:=mi.Work.Left+(mi.Work.Right-mi.Work.Left-width)/2;y:=mi.Work.Top+(mi.Work.Bottom-mi.Work.Top-height)/2;call(u,"SetWindowPos",hwnd,0,H(x),H(y),H(width),H(height),0x14)}
 func updateDPI(d int32,r Rect){if d<96||d>480{return};uiDPI=d;rebuildFonts();call(u,"SetWindowPos",hwnd,0,H(r.Left),H(r.Top),H(r.Right-r.Left),H(r.Bottom-r.Top),0x14);layoutFrame();redraw()}
-func rebuildFonts(){if font==0{return};old:=[]H{font,titleFont,smallFont,timerFont,sectionFont};font=makeFont(16,500);titleFont=makeFont(25,700);smallFont=makeFont(13,400);timerFont=makeFont(62,700);sectionFont=makeFont(18,650);for id,h:=range controls{f:=font;switch id{case 1:f=titleFont;case 5,6,19,24,26,45,55,57,58,59,63,65,67,69,70,71,72,73,309,310,313,343,344:f=smallFont;case 13,20,28,31,40,44,54,60,61,300,312,342:f=sectionFont};call(u,"SendMessageW",h,0x30,f,1)};for _,id:=range []int{29,32}{send(id,0x1A0,0,H(scale(29)))};send(302,0x1A0,0,H(scale(48)));for _,f:=range old{if f!=0{call(g,"DeleteObject",f)}}}
+func rebuildFonts(){if font==0{return};old:=[]H{font,titleFont,smallFont,timerFont,sectionFont};font=makeFont(16,500);titleFont=makeFont(25,700);smallFont=makeFont(13,400);timerFont=makeFont(62,700);sectionFont=makeFont(18,650);for id,h:=range controls{f:=font;switch id{case 1:f=titleFont;case 5,6,19,24,26,45,55,57,58,59,63,65,67,69,70,71,72,73,309,310,313,343,344,350:f=smallFont;case 13,20,28,31,40,44,54,60,61,300,312,342:f=sectionFont};call(u,"SendMessageW",h,0x30,f,1)};for _,id:=range []int{29,32}{height:=int32(29);if id==29&&wideLayout{height=46};send(id,0x1A0,0,H(scale(height)))};send(302,0x1A0,0,H(scale(48)));for _,f:=range old{if f!=0{call(g,"DeleteObject",f)}}}
 func integrateFrame(){styleTitle();call(u,"SetWindowPos",hwnd,0,0,0,0,0,0x27)}
 func frameHit(h,l H)H{
  var p Point;p.X=int32(int16(l&0xffff));p.Y=int32(int16((l>>16)&0xffff));call(u,"ScreenToClient",h,ptr(&p));var r Rect;call(u,"GetClientRect",h,ptr(&r))
@@ -54,7 +54,7 @@ func gradRound(dc H,r Rect,top,bottom,edge H,rad int){if smoothGradient(dc,r,top
 func heroColors()(H,H){if themeDark{return rgb(89,46,156),rgb(48,25,86)};return rgb(239,220,255),rgb(249,242,255)}
 func blend(a,b H,f float64)H{if f<0{f=0};if f>1{f=1};return rgb(H(float64(a&255)*(1-f)+float64(b&255)*f),H(float64((a>>8)&255)*(1-f)+float64((b>>8)&255)*f),H(float64((a>>16)&255)*(1-f)+float64((b>>16)&255)*f))}
 
-func staticColor(dc,h H)H{c:=fg();for _,id:=range []int{5,6,19,24,26,45,53,55,56,57,58,59,63,65,67,69,70,71,72,73,309,310}{if controls[id]==h{c=muted()}};if h==controls[50]{c=rgb(234,166,63)};call(g,"SetTextColor",dc,c);call(g,"SetBkMode",dc,2);for _,id:=range []int{20,24,26,28,31,40,44,45,55,57,58,59,60,61,63,65,67,69,70,71,72,73,300,309,310,312,313,342,343,344}{if controls[id]==h{call(g,"SetBkColor",dc,panel());return editBrush}};call(g,"SetBkColor",dc,bg());return brush}
+func staticColor(dc,h H)H{c:=fg();for _,id:=range []int{5,6,19,24,26,45,53,55,56,57,58,59,63,65,67,69,70,71,72,73,309,310}{if controls[id]==h{c=muted()}};if h==controls[50]{c=rgb(234,166,63)};call(g,"SetTextColor",dc,c);call(g,"SetBkMode",dc,2);for _,id:=range []int{20,24,26,28,31,40,44,45,55,57,58,59,60,61,63,65,67,69,70,71,72,73,300,309,310,312,313,342,343,344,350}{if controls[id]==h{call(g,"SetBkColor",dc,panel());return editBrush}};call(g,"SetBkColor",dc,bg());return brush}
 func measure(m *MeasureItem){if m.Type==3{m.Height=uint32(scale(32))}else if m.Type==2{if m.ID==302{m.Height=uint32(scale(48))}else{m.Height=uint32(scale(29))}}}
 func drawItem(d *DrawItem){id:=int(d.ID);r:=d.R;dc:=d.DC
  if id==311{drawLoading(d);return};if id>=330&&id<=332{drawScroll(d);return};if d.Type==2&&id==302{drawAppRow(d);return};if d.Type==2&&id==29{drawScheduleRow(d);return};if d.Type==3||d.Type==2{
@@ -65,7 +65,7 @@ func drawItem(d *DrawItem){id:=int(d.ID);r:=d.R;dc:=d.DC
  if d.Type==5{fill(dc,r,heroSurface());f:=font;if id==11{f=timerFont}else if id==53{f=smallFont};ink:=fg();if id==10&&active{ink=rgb(112,219,170)};if id==53{ink=muted()};drawText(dc,r,get(id),ink,f,0x25);return};if d.Type!=4{return}
  if id>=80&&id<=82{fill(dc,r,bg());if d.State&1!=0{fill(dc,r,soft())};name:=map[int]string{80:"minimize",81:"maximize",82:"close"}[id];if id==81&&call(u,"IsZoomed",hwnd)!=0{name="restore"};svgIcon(dc,r,name,fg());return}
  if id==52{fill(dc,r,heroSurface());rounded(dc,r,soft(),soft(),9);if progressValue>0{r.Right=r.Left+int32(H(r.Right-r.Left)*progressValue/100);if r.Right>r.Left{rounded(dc,r,purple(),purple(),9)}};return}
- fill(dc,r,bg());if id>=303&&id<=308||id>=340&&id<=347||id==23||id==27||id==30||id==43||id==21||id==25||id==41||id==42||id==64||id==66||id==68||id>=110&&id<=114||id>=2&&id<=4{fill(dc,r,panel())}
+ fill(dc,r,bg());if id>=303&&id<=308||id>=340&&id<=349||id==23||id==27||id==30||id==43||id==21||id==25||id==41||id==42||id==64||id==66||id==68||id>=110&&id<=114||id>=2&&id<=4{fill(dc,r,panel())}
  col,edge,ink:=panel(),border(),fg()
  chosen:=id>=2&&id<=4&&activeTab==id-2||id==3&&activeTab==3||id==303&&!pickerRunning||id==304&&pickerRunning
  if id>=100&&id<=103&&!unlimited{n,_:=strconv.Atoi(get(12));chosen=n==[]int{15,30,60,120}[id-100]}
@@ -75,7 +75,7 @@ func drawItem(d *DrawItem){id:=int(d.ID);r:=d.R;dc:=d.DC
  if id==51{col=rgb(127,66,29);edge=rgb(185,111,55);ink=rgb(255,255,255)}
  if d.State&1!=0{col=soft();ink=fg()};if d.State&0x10!=0{edge=purple()}
  if d.State&4!=0{ink=muted();col=panel();edge=border()}
- if ((chosen&&(id>=2&&id<=4||id>=110&&id<=114))||id==17||id==27||id==305||id==340||id==346&&!active)&&d.State&4==0{gradRound(dc,r,rgb(174,86,250),rgb(100,41,216),purple(),14);ink=rgb(255,255,255)}else{rounded(dc,r,col,edge,14)}
+ if ((chosen&&(id>=2&&id<=4||id>=110&&id<=114))||id==17||id==27||id==305||id==340||id==346&&!active)&&d.State&4==0{gradRound(dc,r,blend(purple(),rgb(255,255,255),0.17),blend(purple(),rgb(0,0,0),0.20),purple(),14);ink=rgb(255,255,255)}else{rounded(dc,r,col,edge,14)}
  s:=get(id)
  if _,ok:=comboValues[id];ok{
    q:=r;q.Left+=15;q.Right-=40;drawText(dc,q,s,ink,font,0x24|0x8000)

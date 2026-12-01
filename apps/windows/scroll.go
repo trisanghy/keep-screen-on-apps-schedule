@@ -15,7 +15,7 @@ func scrollSubclass(h H,msg uint32,a,b,id,ref H)H{
  if list,ok:=scrollToList[n];ok{
   if msg==0x201||msg==0x200&&a&1!=0{if msg==0x201{call(u,"SetCapture",h)};var r Rect;call(u,"GetClientRect",h,ptr(&r));_,count,visible:=scrollInfo(list);y:=int(int16(b>>16));height:=int(r.Bottom);if height>0{scrollList(list,y*(count-visible)/height)};return 0}
   if msg==0x202{call(u,"ReleaseCapture");return 0}
- }else if msg==0x20A{top,_,_:=scrollInfo(n);delta:=int(int16(a>>16));scrollList(n,top-delta/120*3);return 0}
+ }else if n==29&&msg==0x201&&wideLayout&&clickTaskAction(b){return 0}else if msg==0x20A{top,_,_:=scrollInfo(n);delta:=int(int16(a>>16));scrollList(n,top-delta/120*3);return 0}
  result:=call(cc,"DefSubclassProc",h,H(msg),a,b)
  if msg==0x101||msg==0x202||msg==0x115{refreshScrolls()}
  if msg==0x82{call(cc,"RemoveWindowSubclass",h,scrollCallback,id)}
