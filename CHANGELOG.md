@@ -1,3 +1,7 @@
+## 2.0.0-beta.25
+
+- macOS: responsive Windows-style wide dashboard at 1180×710 content points. Vertical navigation; 59/41 screen timer and controls columns; task form/upcoming schedules beside status/history; two-column settings. Compact layout retained. Native title bar no longer overlaps header, native fullscreen supported. Added actual wide-window screenshots and breakpoint/titlebar checks. Menu bar behavior and scheduler logic unchanged.
+
 ## 2.0.0-beta.24
 
 - macOS: fit menu bar status width to visible content in idle, unlimited and timed modes. Resize at the peak of blur; keep in-window tab transition unchanged. Update status geometry tests.

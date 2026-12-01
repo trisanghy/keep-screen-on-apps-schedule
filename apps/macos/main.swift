@@ -235,26 +235,25 @@ struct Content: View {
     var background: LinearGradient { LinearGradient(colors: dark ? [Color(red:0.12,green:0.075,blue:0.21),Color(red:0.065,green:0.05,blue:0.125)] : [Color(red:0.98,green:0.96,blue:1),Color(red:0.93,green:0.90,blue:0.98)],startPoint:.topLeading,endPoint:.bottomTrailing) }
     var actionIcons: [String] { ["play.fill","stop.fill","power","moon.fill","arrow.clockwise"] }
     var tabs: [String] { [m.t("Màn hình","Screen","屏幕"),m.t("Lịch tác vụ","Schedules","计划任务"),m.t("Cài đặt","Settings","设置")] }
+    static func usesWideLayout(_ size:CGSize)->Bool {size.width>=1180 && size.height>=710}
     var body: some View {
-        VStack(alignment:.leading,spacing:15) {
-            header
-            navigation
-            if let p=m.pending { warning(p) }
-            ScrollView {
-                VStack(alignment:.leading,spacing:15) {
-                    Group { if m.tab == 0 { screen } else if m.tab == 1 { schedule } else { settings } }.transition(.opacity)
-                    if !m.error.isEmpty {
-                        HStack { Image(systemName:"exclamationmark.circle");Text(m.error).font(.callout);Spacer();Button { m.error="" } label:{Image(systemName:"xmark")}.buttonStyle(.plain) }
-                            .foregroundStyle(dark ? Color.orange : Color(red:0.65,green:0.21,blue:0.1)).padding(12).background(field,in:RoundedRectangle(cornerRadius:10))
-                    }
-                }.padding(2)
-            }
-            HStack(spacing:7) {
-                Image(systemName:"info.circle")
-                Text(m.t("Đóng cửa sổ để chạy nền. Điều khiển nhanh từ thanh menu.","Runs in the background. Use the menu bar for quick control.","关闭窗口后继续运行，可通过菜单栏快速控制。"))
-            }.font(.system(size:12)).foregroundStyle(muted).frame(maxWidth:.infinity)
+        GeometryReader { g in
+            let wide=Self.usesWideLayout(g.size)
+            VStack(alignment:.leading,spacing:15) {
+                header
+                if wide {
+                    HStack(alignment:.top,spacing:16){
+                        wideNavigation.frame(width:196)
+                        dashboardContent(wide:true,width:max(0,g.size.width-256),height:max(0,g.size.height-150))
+                    }.frame(maxHeight:.infinity,alignment:.top)
+                }else{
+                    navigation
+                    dashboardContent(wide:false,width:max(0,g.size.width-44),height:max(0,g.size.height-190))
+                }
+                footer
+            }.padding(22).frame(width:g.size.width,height:g.size.height,alignment:.topLeading)
         }
-        .padding(22).frame(minWidth:660,minHeight:650)
+        .frame(minWidth:660,minHeight:650)
         .foregroundStyle(ink).background(background).tint(accent)
         .environment(\.colorScheme,dark ? .dark : .light)
         .environment(\.macAccent,accent)
@@ -267,6 +266,48 @@ struct Content: View {
         .confirmationDialog(m.t("Xóa nhật ký?","Clear history?","清空记录？"),isPresented:$showClear){Button(m.t("Xóa","Delete","删除"),role:.destructive){m.cfg.history=[];m.save()}}
         .confirmationDialog(m.t("Thay thế cấu hình hiện tại?","Replace current configuration?","替换当前配置？"),isPresented:$confirmImport){Button(m.t("Khôi phục","Restore","恢复"),role:.destructive){if let importedConfig{m.restore(importedConfig);marked.removeAll();editing=nil}}}
     }
+    var footer:some View {
+        HStack(spacing:7){
+            Image(systemName:"info.circle")
+            Text(m.t("Đóng cửa sổ để chạy nền. Điều khiển nhanh từ thanh menu.","Runs in the background. Use the menu bar for quick control.","关闭窗口后继续运行，可通过菜单栏快速控制。"))
+        }.font(.system(size:12)).foregroundStyle(muted).frame(maxWidth:.infinity)
+    }
+    func dashboardContent(wide:Bool,width:CGFloat,height:CGFloat)->some View{
+        VStack(alignment:.leading,spacing:10){
+            if let p=m.pending {warning(p)}
+            ScrollView {
+                VStack(alignment:.leading,spacing:15){
+                    Group {
+                        if wide {
+                            if m.tab==0{wideScreen(width:width,height:height)}
+                            else if m.tab==1{wideSchedule(width:width,height:height)}
+                            else{wideSettings(width:width)}
+                        }else{
+                            if m.tab==0{screen}
+                            else if m.tab==1{schedule}
+                            else{settings}
+                        }
+                    }.transition(.opacity)
+                    if !m.error.isEmpty {
+                        HStack {Image(systemName:"exclamationmark.circle");Text(m.error).font(.callout);Spacer();Button{m.error=""}label:{Image(systemName:"xmark")}.buttonStyle(.plain)}
+                            .foregroundStyle(dark ? Color.orange : Color(red:0.65,green:0.21,blue:0.1)).padding(12).background(field,in:RoundedRectangle(cornerRadius:10))
+                    }
+                }.padding(2).frame(maxWidth:.infinity,alignment:.topLeading)
+            }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.top)
+        }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
+    }
+    var wideNavigation:some View{
+        VStack(spacing:12){
+            ForEach(0..<3){i in
+                Button{withAnimation(reduceMotion ? nil : .easeInOut(duration:0.36)){m.tab=i}}label:{
+                    HStack{Image(systemName:["display","calendar","gearshape"][i]);Text(tabs[i]);Spacer(minLength:0)}
+                        .frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,3)
+                }.buttonStyle(CoffeeButton(selected:m.tab==i,prominent:m.tab==i,dark:dark))
+            }
+            Spacer(minLength:0)
+        }.padding(12).frame(maxHeight:.infinity,alignment:.top)
+            .background(field,in:RoundedRectangle(cornerRadius:18)).overlay(RoundedRectangle(cornerRadius:18).strokeBorder(edge,lineWidth:1))
+    }
     var header: some View {
         HStack(spacing:13) {
             Image(systemName:"display").font(.system(size:25,weight:.semibold)).foregroundStyle(.white)
@@ -278,7 +319,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text("NATIVE  /  2.0 β24").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text("NATIVE  /  2.0 β25").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -328,9 +369,8 @@ struct Content: View {
             Button(m.t("Hủy tác vụ","Cancel action","取消任务")){m.cancel()}.buttonStyle(CoffeeButton(dark:dark))
         }.padding(10).background(field,in:RoundedRectangle(cornerRadius:12)).overlay(RoundedRectangle(cornerRadius:12).strokeBorder(Color.orange.opacity(0.7),lineWidth:1))
     }
-    var screen: some View {
-        VStack(alignment:.leading,spacing:17) {
-            VStack(spacing:9) {
+    func timerPanel(height:CGFloat=0)->some View{
+        VStack(spacing:9) {
                 HStack(spacing:9) {
                     Image(systemName:m.started == nil ? "display" : "display.and.arrow.down").font(.system(size:20,weight:.semibold)).foregroundStyle(dark ? Color.white : accent)
                     Circle().fill(m.started != nil ? Color.green : muted).frame(width:7,height:7)
@@ -344,11 +384,12 @@ struct Content: View {
                         Capsule().fill(LinearGradient(colors:[Color(red:0.83,green:0.54,blue:1),accent],startPoint:.leading,endPoint:.trailing)).frame(width:g.size.width * CGFloat(m.progress))
                     }
                 }.frame(height:7).padding(.top,10)
-            }.padding(24).frame(maxWidth:.infinity)
+            }.padding(24).frame(maxWidth:.infinity,minHeight:height)
                 .background(LinearGradient(colors:dark ? [Color(red:0.34,green:0.18,blue:0.60),Color(red:0.18,green:0.105,blue:0.34),Color(red:0.29,green:0.13,blue:0.49)] : [Color(red:0.93,green:0.86,blue:1),Color.white,Color(red:0.91,green:0.85,blue:1)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:22))
                 .overlay(RoundedRectangle(cornerRadius:22).strokeBorder(accent.opacity(0.7),lineWidth:1))
-            section(m.t("Chọn thời gian nhanh","Quick presets","快捷预设"),"bolt.fill")
-            HStack(spacing:8) {
+    }
+    var quickPresets:some View{
+        HStack(spacing:8) {
                 ForEach([15,30,60,120],id:\.self){n in
                     Button {m.unlimited=false;m.minutes=String(n)} label:{ Text("\(n) "+m.t("phút","min","分钟")).frame(maxWidth:.infinity) }
                         .buttonStyle(CoffeeButton(selected:!m.unlimited && Int(m.minutes)==n,dark:dark))
@@ -356,7 +397,9 @@ struct Content: View {
                 Button {m.unlimited=true} label:{Text("∞  "+m.t("Vô hạn","Unlimited","无限制")).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)}
                     .buttonStyle(CoffeeButton(selected:m.unlimited,dark:dark))
             }
-            HStack(spacing:8) {
+    }
+    var customTime:some View{
+        HStack(spacing:8) {
                 section(m.t("Tùy chỉnh","Custom time","自定义"),"slider.horizontal.3")
                 Spacer(minLength:6)
                 control {
@@ -367,20 +410,67 @@ struct Content: View {
                     Button(n == -1 ? "−" : n == 1 ? "+" : "+15"){adjust(n)}.buttonStyle(CoffeeButton(dark:dark))
                 }
             }
-            HStack(spacing:12) {
+    }
+    var screenActions:some View{
+        HStack(spacing:12) {
                 Button {minuteFocus=false;m.error="";m.start()} label:{Label(m.t("Bắt đầu","Start","开始"),systemImage:"play.fill").frame(maxWidth:.infinity).padding(.vertical,5)}
                     .buttonStyle(CoffeeButton(prominent:true,dark:dark))
                 Button {m.stop()} label:{Label(m.t("Dừng","Stop","停止"),systemImage:"stop.fill").frame(maxWidth:.infinity).padding(.vertical,5)}
                     .buttonStyle(CoffeeButton(dark:dark)).disabled(m.started==nil)
             }
+    }
+    var screen:some View{
+        VStack(alignment:.leading,spacing:17){
+            timerPanel()
+            section(m.t("Chọn thời gian nhanh","Quick presets","快捷预设"),"bolt.fill")
+            quickPresets
+            customTime
+            screenActions
             powerCard
+        }
+    }
+    func dashboardColumns(_ width:CGFloat)->(CGFloat,CGFloat){
+        let usable=max(0,width-20)
+        let left=floor(usable*0.59)
+        return(left,usable-left)
+    }
+    func wideScreen(width:CGFloat,height:CGFloat)->some View{
+        let cols=dashboardColumns(width)
+        let panelHeight=max(540,height)
+        return HStack(alignment:.top,spacing:16){
+            VStack(spacing:14){
+                timerPanel(height:max(280,panelHeight-185))
+                powerCard
+            }.frame(width:cols.0,alignment:.top)
+            card{
+                section(m.t("Chọn thời gian nhanh","Quick presets","快捷预设"),"bolt.fill")
+                LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:10){
+                    ForEach([15,30,60,120],id:\.self){n in
+                        Button{m.unlimited=false;m.minutes=String(n)}label:{Text("\(n) "+m.t("phút","min","分钟")).frame(maxWidth:.infinity).padding(.vertical,4)}
+                            .buttonStyle(CoffeeButton(selected:!m.unlimited && Int(m.minutes)==n,dark:dark))
+                    }
+                }
+                Button{m.unlimited=true}label:{Text("∞  "+m.t("Vô hạn","Unlimited","无限制")).frame(maxWidth:.infinity).padding(.vertical,4)}
+                    .buttonStyle(CoffeeButton(selected:m.unlimited,dark:dark))
+                Divider().overlay(edge.opacity(0.3))
+                section(m.t("Tùy chỉnh","Custom time","自定义"),"slider.horizontal.3")
+                HStack(spacing:6){
+                    control{
+                        TextField("",text:Binding(get:{m.minutes},set:{m.minutes=$0;m.unlimited=false})).textFieldStyle(.plain).focused($minuteFocus).font(.system(size:20,weight:.semibold)).monospacedDigit().multilineTextAlignment(.center)
+                        Text(m.t("phút","min","分钟")).font(.caption)
+                    }.frame(minWidth:70)
+                    ForEach([-1,1,15],id:\.self){n in Button(n == -1 ? "−" : n == 1 ? "+" : "+15"){adjust(n)}.buttonStyle(CoffeeButton(dark:dark))}
+                }
+                Spacer(minLength:15)
+                Button{minuteFocus=false;m.error="";m.start()}label:{Label(m.t("Bắt đầu","Start","开始"),systemImage:"play.fill").frame(maxWidth:.infinity).padding(.vertical,6)}.buttonStyle(CoffeeButton(prominent:true,dark:dark))
+                Button{m.stop()}label:{Label(m.t("Dừng","Stop","停止"),systemImage:"stop.fill").frame(maxWidth:.infinity).padding(.vertical,6)}.buttonStyle(CoffeeButton(dark:dark)).disabled(m.started==nil)
+            }.frame(minHeight:panelHeight,alignment:.top).frame(width:cols.1)
         }
     }
     func adjust(_ n:Int){m.unlimited=false;m.minutes=String(max(1,min(10080,(Int(m.minutes) ?? 1)+n)))}
     func fieldTitle(_ value:String)->some View {Text(value).font(.system(size:12,weight:.medium)).foregroundStyle(muted)}
-    var schedule: some View {
-        VStack(alignment:.leading,spacing:13) {
-            card {
+    var scheduleForm:some View{
+        card {
                 HStack {
                     section(editing == nil ? m.t("Tạo lịch mới","New schedule","新建计划") : m.t("Chỉnh sửa lịch","Edit schedule","编辑计划"),"calendar.badge.plus")
                     Spacer();Button(collapsed ? m.t("Mở tạo lịch","Expand","展开") : m.t("Thu gọn","Collapse","收起")){collapsed.toggle()}.buttonStyle(CoffeeButton(dark:dark))
@@ -415,7 +505,16 @@ struct Content: View {
                 }
                 }
             }
-            ViewThatFits(in:.horizontal){HStack(alignment:.top,spacing:13){upcoming.frame(minWidth:480);VStack{statusCard;history}.frame(minWidth:400)};VStack(spacing:13){upcoming;statusCard;history}}
+    }
+    var schedule:some View{
+        VStack(alignment:.leading,spacing:13){scheduleForm;upcoming;statusCard;history}
+    }
+    func wideSchedule(width:CGFloat,height:CGFloat)->some View{
+        let cols=dashboardColumns(width)
+        let listHeight=max(210,height-(collapsed ? 100 : 355))
+        return HStack(alignment:.top,spacing:16){
+            VStack(spacing:14){scheduleForm;upcomingPanel(maxListHeight:listHeight)}.frame(width:cols.0,alignment:.top)
+            VStack(spacing:14){statusCard;historyPanel(maxListHeight:max(220,height-275))}.frame(width:cols.1,alignment:.top)
         }
     }
     var appRow: some View {
@@ -445,7 +544,8 @@ struct Content: View {
         HStack(spacing:8){Image(systemName:icon);Text(text)}.font(.system(size:13)).foregroundStyle(muted).frame(maxWidth:.infinity).padding(.vertical,12)
             .background(field,in:RoundedRectangle(cornerRadius:11))
     }
-    var upcoming: some View {
+    var upcoming:some View{upcomingPanel(maxListHeight:320,fill:false)}
+    func upcomingPanel(maxListHeight:CGFloat,fill:Bool=true)->some View{
         card {
             HStack {section(m.t("Lịch sắp tới","Upcoming","即将执行"),"calendar");Spacer();Text("\(m.cfg.tasks.count)").font(.caption.monospacedDigit()).padding(.horizontal,10).padding(.vertical,5).background(accent.opacity(0.18),in:Capsule())}
             TextField(m.t("Tìm lịch tác vụ…","Search schedules…","搜索计划…"),text:$search).textFieldStyle(.roundedBorder)
@@ -473,23 +573,22 @@ struct Content: View {
                         Button(m.t("Xóa","Delete","删除"),role:.destructive){m.removeTasks(Set([a.id]));marked.remove(a.id);if editing==a.id{editing=nil}}
                     } label:{Image(systemName:"ellipsis").frame(width:24,height:25)}.menuStyle(.borderlessButton).menuIndicator(.hidden)
                 }.padding(9).background(field,in:RoundedRectangle(cornerRadius:11))
-            }} }.frame(minHeight:170,maxHeight:320)
+            }} }.frame(minHeight:fill ? max(170,maxListHeight) : 170,maxHeight:max(170,maxListHeight))
         }
     }
-    var history: some View {
+    var history:some View{historyPanel(maxListHeight:340,fill:false)}
+    func historyPanel(maxListHeight:CGFloat,fill:Bool=true)->some View{
         card {
             HStack {section(m.t("Nhật ký","History","记录"),"clock.arrow.circlepath");Spacer();Button(m.t("Xóa nhật ký","Clear history","清空记录")){showClear=true}.buttonStyle(CoffeeButton(dark:dark))}
             if m.cfg.history.isEmpty {empty(m.t("Chưa có hoạt động","No activity yet","暂无记录"),"clock")}
             ScrollView { LazyVStack(spacing:5) { ForEach(Array(m.cfg.history.enumerated()),id:\.offset){entry in
                 HStack(spacing:8){Image(systemName:"clock").foregroundStyle(muted);Text(entry.element).font(.system(size:12)).fixedSize(horizontal:false,vertical:true);Spacer(minLength:0)}
                     .padding(9).frame(maxWidth:.infinity,alignment:.leading).background(field,in:RoundedRectangle(cornerRadius:10))
-            }} }.frame(minHeight:190,maxHeight:340)
+            }} }.frame(minHeight:fill ? max(190,maxListHeight) : 190,maxHeight:max(190,maxListHeight))
             Button {m.copyDebug();copied=true} label:{Label(copied ? m.t("Đã sao chép","Copied","已复制") : m.t("Sao chép debug","Copy debug","复制调试"),systemImage:"doc.on.doc").frame(maxWidth:.infinity)}.buttonStyle(CoffeeButton(dark:dark))
         }
     }
-    var settings: some View {
-        VStack(alignment:.leading,spacing:14) {
-            card {
+    var personalCard:some View{card {
                 section(m.t("Cá nhân hóa","Personalization","个性化"),"slider.horizontal.3",m.t("Điều chỉnh theo sở thích của bạn.","Make the app yours.","自定义应用。"))
                 HStack {
                     section(m.t("Ngôn ngữ","Language","语言"),"globe",m.t("Ngôn ngữ hiển thị của ứng dụng.","Choose the display language.","选择显示语言。"))
@@ -502,27 +601,33 @@ struct Content: View {
                     Spacer()
                     selector([m.t("Tối","Dark","深色"),m.t("Sáng","Light","浅色"),m.t("Theo hệ thống","System","系统")],Binding(get:{m.cfg.theme},set:{m.cfg.theme=$0;m.save()})).frame(width:175)
                 }
-            }
-            card {
+            }}
+    var backgroundCard:some View{card {
                 section(m.t("Chạy nền","Background behavior","后台运行"),"bolt.horizontal.circle",m.t("Quản lý cách tiện ích hoạt động.","Manage background operation.","管理后台行为。"))
                 HStack {
                     section(m.t("Khởi động khi đăng nhập","Launch at login","登录时启动"),"power",m.t("Tự mở ứng dụng khi đăng nhập macOS.","Open automatically when you log in.","登录 macOS 时自动启动。"))
                     Spacer()
                     Toggle("",isOn:Binding(get:{m.login},set:{m.setLogin($0)})).toggleStyle(.switch).labelsHidden().tint(accent).accessibilityLabel(m.t("Khởi động khi đăng nhập","Launch at login","登录时启动"))
                 }
-            }
-            card {
+            }}
+    var infoCard:some View{card {
                 HStack(alignment:.top,spacing:10){Image(systemName:"info.circle").font(.title3);Text(m.t("Cấu hình chỉ lưu trên máy Mac. Lịch tác vụ yêu cầu ứng dụng tiếp tục chạy nền.","Settings stay on your Mac. Schedules require the app to keep running.","设置仅保存在本机，任务需要应用保持后台运行。")).font(.callout)}
                     .foregroundStyle(muted)
-            }
-            card {
+            }}
+    var advancedCard:some View{card {
                 section(m.t("Cài đặt nâng cao","Advanced settings","高级设置"),"gearshape.2")
                 HStack{Text(m.t("Màu nhấn","Accent","强调色"));Spacer();ForEach(0..<5){i in Button{m.cfg.accent=i;m.save()}label:{Circle().fill(macAccent(i)).frame(width:25,height:25).overlay(Circle().strokeBorder(ink,lineWidth:(m.cfg.accent ?? 0)==i ? 3 : 0))}.buttonStyle(.plain)}}
                 HStack{Text(m.t("Kích thước cửa sổ","Window size","窗口大小"));Spacer();selector(["90%","100%","110%","125%"],Binding(get:{[90,100,110,125].firstIndex(of:m.cfg.zoom ?? 100) ?? 1},set:{m.cfg.zoom=[90,100,110,125][$0];m.save()})).frame(width:150)}
                 Toggle(m.t("Thông báo kết quả","Result notifications","结果通知"),isOn:Binding(get:{m.cfg.notify ?? false},set:{m.setNotify($0)}))
                 HStack{Button(m.t("Xuất cấu hình","Export JSON","导出配置")){m.exportConfig()}.buttonStyle(CoffeeButton(dark:dark));Button(m.t("Nhập cấu hình","Import JSON","导入配置")){if let x=m.readBackup(){importedConfig=x;confirmImport=true}}.buttonStyle(CoffeeButton(dark:dark))}
-            }
-            Link("MIT License",destination:URL(string:"https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/LICENSE")!).font(.caption).foregroundStyle(accent).frame(maxWidth:.infinity)
+            }}
+    var licenseLink:some View{Link("MIT License",destination:URL(string:"https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/LICENSE")!).font(.caption).foregroundStyle(accent).frame(maxWidth:.infinity)}
+    var settings:some View{VStack(alignment:.leading,spacing:14){personalCard;backgroundCard;infoCard;advancedCard;licenseLink}}
+    func wideSettings(width:CGFloat)->some View{
+        let cols=dashboardColumns(width)
+        return HStack(alignment:.top,spacing:16){
+            VStack(spacing:14){personalCard;infoCard;advancedCard;licenseLink}.frame(width:cols.0,alignment:.top)
+            VStack(spacing:14){backgroundCard}.frame(width:cols.1,alignment:.top)
         }
     }
 }
@@ -550,7 +655,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.0-beta.24","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.0-beta.25","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
@@ -681,7 +786,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     func applicationDidFinishLaunching(_ notification:Notification){
         hosting=NSHostingView(rootView:Content(m:model))
         window=NSWindow(contentRect:NSRect(x:0,y:0,width:790,height:755),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
-        window.title="Keep Screen On – Apps Schedule";window.titlebarAppearsTransparent=true;window.contentView=hosting;window.delegate=self;window.minSize=NSSize(width:680,height:680);window.center()
+        window.title="Keep Screen On – Apps Schedule";window.titlebarAppearsTransparent=false;window.collectionBehavior.insert(.fullScreenPrimary);window.contentView=hosting;window.delegate=self;window.minSize=NSSize(width:680,height:680);window.center()
         themeObservation=model.$cfg.map{$0.theme}.removeDuplicates().sink { [weak self] theme in
             self?.window.appearance = theme == 2 ? nil : NSAppearance(named:theme == 0 ? .darkAqua : .aqua)
         }
