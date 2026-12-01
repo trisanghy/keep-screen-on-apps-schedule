@@ -1,3 +1,7 @@
+## 2.0.0-beta.21
+
+- macOS menu bar: restore the original native display symbol, preserve its aspect ratio in the countdown pill, and replace per-frame status-item resizing with a single native layout change between two subtle blur phases. Install the smaller image before shrinking; allow AppKit layout to settle before drawing the expanded image. Regression checks for exactly one length change per toggle and restored native glyph size.
+
 ## 2.0.0-beta.20
 
 - macOS: two-phase Gaussian blur menu-bar expansion/collapse (320ms), smooth status width interpolation, no opacity crossfade. Keep-awake starts/stops immediately; countdown refresh does not restart animation. Tab transition now blurs out then in. Respect Reduce Motion. Regression tests cover transition settling and rapid clicks.
