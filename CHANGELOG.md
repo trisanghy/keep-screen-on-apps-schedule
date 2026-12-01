@@ -1,3 +1,7 @@
+## 2.0.0-beta.15
+
+- Windows: editable AC/DC display and sleep timeouts using native power-plan API, presets and custom input, readback verification and rollback on partial failure. Fix unused variable in prior dashboard build.
+
 ## 2.0.0-beta.14
 
 - Windows: debug clipboard report, native AC/DC display and sleep timeouts, next app shutdown deadline, compact schedule form and collapsible editor to enlarge history and upcoming lists, asynchronous command failure reporting.
