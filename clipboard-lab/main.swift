@@ -7,10 +7,51 @@ import CryptoKit
 import UniformTypeIdentifiers
 
 enum BuildInfo {
-    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.1"
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.2"
     static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "local"
     static let commit = Bundle.main.object(forInfoDictionaryKey: "OpenClipboardCommit") as? String ?? "local"
     static var label: String { "v\(version) · build \(build) · \(commit)" }
+}
+struct GlobalShortcut: Codable, Equatable {
+    let code: UInt32
+    let modifiers: UInt32
+    let key: String
+    var label: String {
+        var prefix = ""
+        if modifiers & UInt32(controlKey) != 0 { prefix += "⌃" }
+        if modifiers & UInt32(optionKey) != 0 { prefix += "⌥" }
+        if modifiers & UInt32(shiftKey) != 0 { prefix += "⇧" }
+        if modifiers & UInt32(cmdKey) != 0 { prefix += "⌘" }
+        return prefix + key
+    }
+    func conflicts(with other: GlobalShortcut) -> Bool { code == other.code && modifiers == other.modifiers }
+    static func defaultsFor(_ legacy: String) -> [String: GlobalShortcut] {
+        let codes: [String:Int] = ["V":kVK_ANSI_V,"C":kVK_ANSI_C,"B":kVK_ANSI_B,"Space":kVK_Space]
+        let mods = UInt32(controlKey | optionKey)
+        return ["window":GlobalShortcut(code: UInt32(codes[legacy] ?? kVK_ANSI_V), modifiers: mods, key: legacy == "Space" ? "Space" : (codes[legacy] == nil ? "V" : legacy)),
+                "plain":GlobalShortcut(code: UInt32(kVK_ANSI_T), modifiers: mods, key:"T"),
+                "next":GlobalShortcut(code: UInt32(kVK_ANSI_N), modifiers: mods, key:"N")]
+    }
+    static func load() -> [String: GlobalShortcut] {
+        let fallback = defaultsFor(UserDefaults.standard.string(forKey:"hotkey") ?? "V")
+        guard let data = UserDefaults.standard.data(forKey:"globalShortcuts"), let stored = try? JSONDecoder().decode([String:GlobalShortcut].self, from:data) else { return fallback }
+        return fallback.merging(stored) { _, new in new }
+    }
+    static func capture(_ event: NSEvent) -> GlobalShortcut? {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard flags.contains(.command) || flags.contains(.control) || flags.contains(.option) else { return nil }
+        var mods: UInt32 = 0
+        if flags.contains(.command) { mods |= UInt32(cmdKey) }
+        if flags.contains(.control) { mods |= UInt32(controlKey) }
+        if flags.contains(.option) { mods |= UInt32(optionKey) }
+        if flags.contains(.shift) { mods |= UInt32(shiftKey) }
+        let code = UInt32(event.keyCode)
+        let special: [UInt32:String] = [49:"Space",36:"Return",48:"Tab",51:"Delete",117:"Forward Delete",123:"←",124:"→",125:"↓",126:"↑",115:"Home",119:"End",116:"Page Up",121:"Page Down",122:"F1",120:"F2",99:"F3",118:"F4",96:"F5",97:"F6",98:"F7",100:"F8",101:"F9",109:"F10",103:"F11",111:"F12",105:"F13",107:"F14",113:"F15",106:"F16",64:"F17",79:"F18",80:"F19",90:"F20"]
+        let raw = event.charactersIgnoringModifiers ?? ""
+        let key = special[code] ?? raw.uppercased()
+        guard !key.isEmpty, special[code] != nil || !key.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) || $0.value >= 0xF700 && $0.value <= 0xF8FF }) else { return nil }
+        return GlobalShortcut(code:code, modifiers:mods, key:key)
+    }
 }
 struct Payload: Codable, Hashable {
     var formats: [String: Data]
@@ -53,7 +94,8 @@ struct Archive: Codable { var clips: [Clip]; var deleted: [UUID: Date] = [:] }
 
 final class Store: ObservableObject {
     @Published var language = UserDefaults.standard.string(forKey: "language") ?? "vi" { didSet { defaults.set(language, forKey: "language") } }
-    @Published var compactSidebar = UserDefaults.standard.bool(forKey: "compactSidebar") { didSet { defaults.set(compactSidebar, forKey: "compactSidebar") } }
+    @Published var globalShortcuts = GlobalShortcut.load() { didSet { if let data = try? JSONEncoder().encode(globalShortcuts) { defaults.set(data, forKey: "globalShortcuts") } } }
+    var windowShortcutLabel: String { globalShortcuts["window"]?.label ?? "⌃⌥V" }
     @Published var accentName = UserDefaults.standard.string(forKey: "accentName") ?? "Theme" { didSet { defaults.set(accentName, forKey: "accentName") } }
     static let vi: [String: String] = [
         "All": "Tất cả",
@@ -196,9 +238,7 @@ final class Store: ObservableObject {
     @Published var rowSize = UserDefaults.standard.object(forKey: "rowSize") as? Double ?? 66 { didSet { defaults.set(rowSize, forKey: "rowSize") } }
     @Published var fontSize = UserDefaults.standard.object(forKey: "fontSize") as? Double ?? 14 { didSet { defaults.set(fontSize, forKey: "fontSize") } }
     @Published var opacity = UserDefaults.standard.object(forKey: "opacity") as? Double ?? 1 { didSet { defaults.set(opacity, forKey: "opacity"); controller?.window.alphaValue = opacity } }
-    @Published var hotkey = UserDefaults.standard.string(forKey: "hotkey") ?? "V" { didSet { defaults.set(hotkey, forKey: "hotkey"); controller?.registerKeys() } }
     @Published var quickKeys = UserDefaults.standard.object(forKey: "quickKeys") as? Bool ?? true { didSet { defaults.set(quickKeys, forKey: "quickKeys"); controller?.registerKeys() } }
-    @Published var directOnDouble = UserDefaults.standard.object(forKey: "directOnDouble") as? Bool ?? true { didSet { defaults.set(directOnDouble, forKey: "directOnDouble") } }
     @Published var syncPath = UserDefaults.standard.string(forKey: "syncPath") ?? "" { didSet { defaults.set(syncPath, forKey: "syncPath") } }
     @Published var syncAll = UserDefaults.standard.bool(forKey: "syncAll") { didSet { defaults.set(syncAll, forKey: "syncAll") } }
     let defaults = UserDefaults.standard
@@ -298,10 +338,12 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var previous: NSRunningApplication?
     var eventHandler: EventHandlerRef?
     var keys: [EventHotKeyRef] = []
+    var registeredShortcutFailures = Set<String>()
+    func suspendKeys() { for key in keys { UnregisterEventHotKey(key) }; keys = [] }
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(ProcessInfo.processInfo.arguments.contains("--temporary") ? .regular : .accessory); store.controller = self
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 710), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        window.title = "Open Clipboard Pro — " + BuildInfo.label; window.minSize = NSSize(width: 540, height: 460); window.isReleasedWhenClosed = false; window.delegate = self; window.level = store.floating ? .floating : .normal; window.alphaValue = store.opacity; window.setFrameAutosaveName("OpenClipboardMain"); window.center()
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 710), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+        window.title = "Open Clipboard Pro — " + BuildInfo.label; window.minSize = NSSize(width: 420, height: 460); window.isReleasedWhenClosed = false; window.delegate = self; window.level = store.floating ? .floating : .normal; window.alphaValue = store.opacity; window.setFrameAutosaveName("OpenClipboardCompactMain"); window.center()
         window.contentView = NSHostingView(rootView: MainView(store: store))
         window.makeKeyAndOrderFront(nil)
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -327,11 +369,35 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
     func registerKeys() {
-        for key in keys { UnregisterEventHotKey(key) }; keys = []
-        let mods = UInt32(controlKey | optionKey); let codes: [String: Int] = ["V": kVK_ANSI_V, "C": kVK_ANSI_C, "B": kVK_ANSI_B, "Space": kVK_Space]
-        func add(_ code: Int, _ modifiers: UInt32, _ id: UInt32) { var ref: EventHotKeyRef?; let result = RegisterEventHotKey(UInt32(code), modifiers, EventHotKeyID(signature: 0x4F434C50, id: id), GetApplicationEventTarget(), 0, &ref); if result == noErr, let ref = ref { keys.append(ref) } else { store.status = "Some shortcuts are unavailable (\(result))" } }
-        add(codes[store.hotkey] ?? kVK_ANSI_V, mods, 1); add(kVK_ANSI_T, mods, 2); add(kVK_ANSI_N, mods, 3)
-        if store.quickKeys { let nums = [kVK_ANSI_1,kVK_ANSI_2,kVK_ANSI_3,kVK_ANSI_4,kVK_ANSI_5,kVK_ANSI_6,kVK_ANSI_7,kVK_ANSI_8,kVK_ANSI_9,kVK_ANSI_0]; for (i, k) in nums.enumerated() { add(k, mods, UInt32(10+i)); add(k, mods | UInt32(shiftKey), UInt32(20+i)) } }
+        suspendKeys(); registeredShortcutFailures = []
+        let mods = UInt32(controlKey | optionKey)
+        func add(_ code: UInt32, _ modifiers: UInt32, _ id: UInt32, _ name: String) {
+            var ref: EventHotKeyRef?
+            let result = RegisterEventHotKey(code, modifiers, EventHotKeyID(signature: 0x4F434C50, id:id), GetApplicationEventTarget(), 0, &ref)
+            if result == noErr, let ref = ref { keys.append(ref) }
+            else { registeredShortcutFailures.insert(name) }
+        }
+        for (name,id) in [("window",UInt32(1)),("plain",UInt32(2)),("next",UInt32(3))] {
+            if let shortcut = store.globalShortcuts[name] { add(shortcut.code,shortcut.modifiers,id,name) }
+        }
+        if store.quickKeys {
+            let nums = [kVK_ANSI_1,kVK_ANSI_2,kVK_ANSI_3,kVK_ANSI_4,kVK_ANSI_5,kVK_ANSI_6,kVK_ANSI_7,kVK_ANSI_8,kVK_ANSI_9,kVK_ANSI_0]
+            for (i,k) in nums.enumerated() { add(UInt32(k),mods,UInt32(10+i),"quick"); add(UInt32(k),mods | UInt32(shiftKey),UInt32(20+i),"quick") }
+        }
+        if !registeredShortcutFailures.isEmpty { store.status = store.language == "vi" ? "Một số phím tắt đang bị trùng hoặc không khả dụng" : "Some shortcuts are conflicting or unavailable" }
+    }
+    func setShortcut(_ name:String, _ value:GlobalShortcut) -> Bool {
+        let old = store.globalShortcuts
+        if old.contains(where: { $0.key != name && $0.value.conflicts(with:value) }) { registerKeys(); return false }
+        if store.quickKeys {
+            let nums = [kVK_ANSI_1,kVK_ANSI_2,kVK_ANSI_3,kVK_ANSI_4,kVK_ANSI_5,kVK_ANSI_6,kVK_ANSI_7,kVK_ANSI_8,kVK_ANSI_9,kVK_ANSI_0].map { UInt32($0) }
+            let mods = UInt32(controlKey | optionKey)
+            if nums.contains(value.code) && (value.modifiers == mods || value.modifiers == mods | UInt32(shiftKey)) { registerKeys(); return false }
+        }
+        store.globalShortcuts[name] = value
+        registerKeys()
+        if registeredShortcutFailures.contains(name) { store.globalShortcuts = old; registerKeys(); return false }
+        return true
     }
     func handleKey(_ id: UInt32) { if id == 1 { toggle() } else if id == 2 { store.plain.toggle() } else if id == 3 { store.next() } else if (10...29).contains(id) { let all = id >= 20 ? store.clips.filter(\.favorite) : store.clips; let i = Int(id % 10); if all.indices.contains(i) { store.paste(all[i]) } } }
     func applicationWillTerminate(_ notification: Notification) { store.flush(); for key in keys { UnregisterEventHotKey(key) }; if let h = eventHandler { RemoveEventHandler(h) } }
@@ -373,27 +439,15 @@ struct MainView: View {
     var panelColor: Color { if isLight { return .white }; if store.theme == "AMOLED" { return Color(white: 0.035) }; return Color(red: 0.063, green: 0.098, blue: 0.137) }
     func nav(_ key: String, _ symbol: String, _ count: Int) -> some View {
         Button { tab = key } label: {
-            HStack(spacing: 10) { Image(systemName: symbol).frame(width: 22); if !store.compactSidebar { Text(store.tr(key)); Spacer(); Text("\(count)").font(.caption).foregroundStyle(.secondary) } }
-                .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                .background(tab == key ? accent.opacity(0.20) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+            HStack(spacing: 5) { Image(systemName: symbol); Text(store.tr(key)).lineLimit(1); Text("\(count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+                .padding(.vertical, 9).frame(maxWidth: .infinity)
+                .background(tab == key ? accent.opacity(0.20) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
                 .foregroundStyle(tab == key ? accent : Color.primary)
         }.buttonStyle(.plain).help(store.tr(key))
     }
-    var sidebar: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack { Image(systemName: "clipboard.fill").font(.title2).foregroundStyle(accent); if !store.compactSidebar { Text("Clipboard Pro").font(.headline) }; Spacer(minLength: 0) }
-                .padding(.vertical, 12)
-            nav("All", "tray.full", store.clips.count)
-            nav("Favorites", "star", store.clips.filter(\.favorite).count)
-            nav("Queue", "list.number", store.queue.count)
-            Spacer()
-            Button { settings = true } label: { HStack { Image(systemName: "gearshape").frame(width: 22); if !store.compactSidebar { Text(store.tr("Settings")); Spacer() } } }.buttonStyle(.plain).padding(10)
-            Button { withAnimation(.easeInOut(duration: 0.2)) { store.compactSidebar.toggle() } } label: { Image(systemName: store.compactSidebar ? "sidebar.leading" : "sidebar.left").frame(maxWidth: .infinity) }.buttonStyle(.borderless).padding(8).help(store.tr("Compact sidebar"))
-        }.padding(10).frame(width: store.compactSidebar ? 58 : 175).frame(maxHeight: .infinity).background(panelColor)
-    }
     func action(_ icon: String, _ title: String, _ run: @escaping () -> Void) -> some View { Button(action: run) { VStack(spacing: 5) { Image(systemName: icon).font(.system(size: 17, weight: .medium)); Text(title).font(.system(size: 10)) }.frame(maxWidth: .infinity).padding(.vertical, 8) }.buttonStyle(.borderless).help(title).accessibilityLabel(title) }
     var body: some View {
-        HStack(spacing: 0) { sidebar; Divider(); VStack(spacing: 0) {
+        VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Image(systemName: "clipboard.fill").font(.system(size: 22)).foregroundStyle(accent)
                 VStack(alignment: .leading, spacing: 2) { Text("Open Clipboard").font(.system(size: 17, weight: .semibold)); Text(BuildInfo.label).font(.system(size: 9, weight: .semibold, design: .monospaced)).foregroundStyle(.secondary) }
@@ -410,7 +464,7 @@ struct MainView: View {
                 action("text.badge.plus", store.tr("Queue")) { store.addQueue(selected.reversed().map(\.id)) }.disabled(current == nil)
             }.padding(.horizontal, 12)
             Divider()
-
+            HStack(spacing: 4) { nav("All","tray.full",store.clips.count); nav("Favorites","star",store.clips.filter(\.favorite).count); nav("Queue","list.number",store.queue.count) }.padding(.horizontal, 12).padding(.top, 10)
             HStack(spacing: 8) { Image(systemName: "magnifyingglass").foregroundStyle(.secondary); TextField(store.tr("Search clipboard…"), text: $search).textFieldStyle(.plain).focused($searchFocused).onSubmit { if let c = current { store.paste(c) } }; if !search.isEmpty { Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.borderless) }; Picker("", selection: $filter) { ForEach(["All types","Text","Rich text","Image","Files","Other"], id: \.self) { Text(store.tr($0)).tag($0) } }.labelsHidden().frame(width: 125) }.padding(8).background(.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 9)).padding(14)
             HStack(spacing: 8) {
                 Picker("", selection: $sortOrder) { ForEach(["Newest","Oldest","A–Z"], id: \.self) { Text(store.tr($0)).tag($0) } }.labelsHidden()
@@ -420,13 +474,22 @@ struct MainView: View {
             if tab == "Queue" { HStack { Text("\(store.queue.count) queued • oldest selected first").font(.caption).foregroundStyle(.secondary); Spacer(); Button(store.tr("Paste next")) { store.next() }; Button(store.tr("Clear")) { store.queue.removeAll() } }.padding(.horizontal, 14).padding(.bottom, 8) }
             if results.isEmpty { VStack(spacing: 10) { Spacer(); Image(systemName: search.isEmpty ? "clipboard" : "magnifyingglass").font(.system(size: 38, weight: .light)).foregroundStyle(.secondary); Text(store.tr(search.isEmpty ? "No clippings yet" : "No matching clippings")).font(.headline); Text(store.tr(search.isEmpty ? "Copy text, an image or files to get started." : "Try another search or filter.")).font(.caption).foregroundStyle(.secondary); Spacer() }.frame(maxWidth: .infinity) }
             else { List(selection: $selection) { ForEach(results) { c in
-                ClipRow(clip: c, size: store.rowSize, fontSize: store.fontSize, kindLabel: store.tr(c.kind)).tag(c.id).contentShape(Rectangle()).onTapGesture(count: 2) { if store.directOnDouble { store.paste(c) } else { store.copy(c) } }.contextMenu {
+                ClipRow(clip: c, size: store.rowSize, fontSize: store.fontSize, kindLabel: store.tr(c.kind), language: store.language).tag(c.id).contentShape(Rectangle()).simultaneousGesture(
+                    TapGesture(count: 2).exclusively(before: TapGesture(count: 1)).onEnded { action in
+                        switch action {
+                        case .first: selection = [c.id]; store.paste(c)
+                        case .second:
+                            if NSApp.currentEvent?.modifierFlags.contains(.command) != true && NSApp.currentEvent?.modifierFlags.contains(.shift) != true { selection = [c.id] }
+                            store.copy(c)
+                        }
+                    }
+                ).contextMenu {
                     Button(store.tr("Copy")) { store.copy(c) }; Button(store.tr("Direct paste")) { store.paste(c) }; Button(store.tr("Paste as plain text")) { store.paste(c, forcePlain: true) }.disabled(c.text.isEmpty); Button(store.tr("Copy trimmed text")) { store.copyTransformed(c.text.trimmingCharacters(in: .whitespacesAndNewlines)) }.disabled(c.text.isEmpty); Button(store.tr("Copy uppercase")) { store.copyTransformed(c.text.uppercased()) }.disabled(c.text.isEmpty); Button(store.tr("Copy lowercase")) { store.copyTransformed(c.text.lowercased()) }.disabled(c.text.isEmpty); Button(store.tr("Preview")) { preview = c }; Divider(); Button(store.tr(c.favorite ? "Remove favorite" : "Add favorite")) { store.favorite([c.id]) }; Button(store.tr("Rename")) { selection = [c.id]; label = c.title; rename = true }; Button(store.tr("Add to serial queue")) { store.addQueue([c.id]) }; Divider(); Button(store.tr("Delete"), role: .destructive) { selection = [c.id]; confirm = true }
                 }
             } }.listStyle(.inset).scrollContentBackground(.hidden).onDeleteCommand { if current != nil { confirm = true } } }
             Divider()
-            HStack(spacing: 10) { Circle().fill(store.paused ? Color.orange : Color.green).frame(width: 7, height: 7); Text(store.tr(store.paused ? "Paused" : store.status)).lineLimit(1).font(.caption).foregroundStyle(.secondary); Spacer(); Menu { Button(store.tr("Focus search")) { searchFocused = true }.keyboardShortcut("f", modifiers: .command); Button(store.tr("Rename selected")) { if let c = current { label = c.title; rename = true } }; Button(store.tr("Delete selected"), role: .destructive) { confirm = true }; Button(store.tr("Clear non-favorites"), role: .destructive) { clearHistory = true }; Divider(); Button(store.tr("Quit Open Clipboard Pro")) { NSApp.terminate(nil) } } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize(); Text("⌃⌥\(store.hotkey)").font(.caption.monospaced()).foregroundStyle(.secondary) }.padding(12)
-        }.background(backgroundColor) }.frame(minWidth: 540, minHeight: 460).background(backgroundColor).tint(accent).preferredColorScheme(scheme).environment(\.locale, Locale(identifier: store.language))
+            HStack(spacing: 10) { Circle().fill(store.paused ? Color.orange : Color.green).frame(width: 7, height: 7); Text(store.tr(store.paused ? "Paused" : store.status)).lineLimit(1).font(.caption).foregroundStyle(.secondary); Spacer(); Menu { Button(store.tr("Focus search")) { searchFocused = true }.keyboardShortcut("f", modifiers: .command); Button(store.tr("Rename selected")) { if let c = current { label = c.title; rename = true } }; Button(store.tr("Delete selected"), role: .destructive) { confirm = true }; Button(store.tr("Clear non-favorites"), role: .destructive) { clearHistory = true }; Divider(); Button(store.tr("Quit Open Clipboard Pro")) { NSApp.terminate(nil) } } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize(); Text(store.windowShortcutLabel).font(.caption.monospaced()).foregroundStyle(.secondary) }.padding(12)
+        }.frame(minWidth: 420, minHeight: 460).background(backgroundColor).tint(accent).preferredColorScheme(scheme).environment(\.locale, Locale(identifier: store.language))
         .background(Button("") { if let c = current { store.paste(c) } }.keyboardShortcut(.return, modifiers: []).opacity(0).frame(width: 0,height: 0))
 
         .sheet(item: $preview) { c in PreviewView(clip: c, store: store) }
@@ -439,12 +502,20 @@ struct MainView: View {
     }
 }
 struct ClipRow: View {
-    let clip: Clip; let size: Double; let fontSize: Double; let kindLabel: String
+    let clip: Clip; let size: Double; let fontSize: Double; let kindLabel: String; let language: String
+    func age(_ now: Date) -> String {
+        let minutes = max(0, Int(now.timeIntervalSince(clip.date) / 60))
+        if minutes == 0 { return language == "vi" ? "Vừa xong" : "Just now" }
+        if minutes < 60 { return language == "vi" ? "\(minutes) phút" : "\(minutes)m" }
+        let hours = minutes / 60
+        if hours < 24 { return language == "vi" ? "\(hours) giờ" : "\(hours)h" }
+        return language == "vi" ? "\(hours / 24) ngày" : "\(hours / 24)d"
+    }
     var sourceIcon: NSImage? { guard !clip.bundle.isEmpty, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: clip.bundle) else { return nil }; return NSWorkspace.shared.icon(forFile: url.path) }
     var body: some View {
         HStack(spacing: 11) {
             Group { if let image = clip.image { Image(nsImage: image).resizable().aspectRatio(contentMode: .fit) } else if let file = clip.files.first { Image(nsImage: NSWorkspace.shared.icon(forFile: file.path)).resizable().aspectRatio(contentMode: .fit) } else if let icon = sourceIcon { Image(nsImage: icon).resizable().aspectRatio(contentMode: .fit) } else { Image(systemName: clip.kind == "Text" ? "doc.text" : "clipboard").font(.system(size: 24)).foregroundStyle(.secondary) } }.frame(width: 43, height: 43).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) { HStack { Text(kindLabel.uppercased()).font(.system(size: 9, weight: .semibold, design: .monospaced)).foregroundStyle(.secondary); if clip.favorite { Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(.yellow) }; Spacer(); Text(clip.date, style: .relative).font(.system(size: 10)).foregroundStyle(.secondary) }; Text(clip.summary).font(.system(size: fontSize)).lineLimit(2).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading); Text(clip.app + (clip.kind == "Text" ? "  •  \(clip.text.count) chars" : "")).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1) }
+            VStack(alignment: .leading, spacing: 4) { HStack { Text(kindLabel.uppercased()).font(.system(size: 9, weight: .semibold, design: .monospaced)).foregroundStyle(.secondary); if clip.favorite { Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(.yellow) }; Spacer(); TimelineView(.periodic(from: Date(), by: 60)) { context in Text(age(context.date)).font(.system(size: 10)).foregroundStyle(.secondary) } }; Text(clip.summary).font(.system(size: fontSize)).lineLimit(2).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading); Text(clip.app + (clip.kind == "Text" ? "  •  \(clip.text.count) chars" : "")).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1) }
         }.padding(.vertical, 4).frame(minHeight: size).accessibilityElement(children: .combine)
     }
 }
@@ -452,15 +523,63 @@ struct PreviewView: View {
     let clip: Clip; @ObservedObject var store: Store; @Environment(\.dismiss) var dismiss
     var body: some View { VStack(alignment: .leading, spacing: 14) { HStack { VStack(alignment: .leading) { Text(clip.title.isEmpty ? store.tr(clip.kind) : clip.title).font(.title2.bold()); Text(clip.app + "  •  " + clip.date.formatted()).font(.caption).foregroundStyle(.secondary) }; Spacer(); Button(store.tr("Done")) { dismiss() }.keyboardShortcut(.cancelAction) }; Divider(); if let image = clip.image { Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity) } else if !clip.files.isEmpty { List(clip.files, id: \.self) { file in HStack { Text(file.path).textSelection(.enabled); Spacer(); Button(store.tr("Reveal")) { NSWorkspace.shared.activateFileViewerSelecting([file]) }; Button(store.tr("Open")) { NSWorkspace.shared.open(file) } } } } else if !clip.text.isEmpty { ScrollView { Text(clip.text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) } } else { Text("Stored formats: " + clip.items.flatMap { $0.formats.keys }.joined(separator: ", ")).textSelection(.enabled) }; Spacer(); HStack { Button(store.tr("Copy")) { store.copy(clip); dismiss() }; Button(store.tr("Paste")) { dismiss(); store.paste(clip) }; Spacer() } }.padding(20).frame(width: 560, height: 420) }
 }
+struct ShortcutSettings: View {
+    @ObservedObject var store: Store
+    @State private var recording: String? = nil
+    @State private var monitor: Any? = nil
+    @State private var message = ""
+    func finish() {
+        if let monitor = monitor { NSEvent.removeMonitor(monitor); self.monitor = nil }
+        recording = nil
+        store.controller?.registerKeys()
+    }
+    func record(_ name: String) {
+        finish()
+        store.controller?.suspendKeys()
+        recording = name; message = ""
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if event.keyCode == 53 { finish(); return nil }
+            guard let value = GlobalShortcut.capture(event) else {
+                message = store.language == "vi" ? "Dùng ít nhất một phím ⌘, ⌃ hoặc ⌥." : "Include Command, Control or Option."
+                return nil
+            }
+            let accepted = store.controller?.setShortcut(name, value) ?? false
+            finish()
+            message = accepted ? (store.language == "vi" ? "Đã lưu phím tắt." : "Shortcut saved.") : (store.language == "vi" ? "Phím tắt bị trùng hoặc không khả dụng; giữ phím cũ." : "Shortcut conflicts or is unavailable; old shortcut kept.")
+            return nil
+        }
+    }
+    var body: some View {
+        Form {
+            ForEach(["window","plain","next"], id: \.self) { name in
+                HStack {
+                    Text(name == "window" ? (store.language == "vi" ? "Mở / ẩn clipboard" : "Show / hide clipboard") : name == "plain" ? (store.language == "vi" ? "Bật / tắt văn bản thuần" : "Toggle plain text") : (store.language == "vi" ? "Dán mục tiếp theo" : "Paste next item"))
+                    Spacer()
+                    Button(recording == name ? (store.language == "vi" ? "Nhấn tổ hợp phím…" : "Press shortcut…") : (store.globalShortcuts[name]?.label ?? "—")) { if recording == name { finish() } else { record(name) } }.monospaced()
+                }
+            }
+            HStack {
+                Button(store.language == "vi" ? "Khôi phục mặc định" : "Reset defaults") { finish(); store.globalShortcuts = GlobalShortcut.defaultsFor("V"); store.controller?.registerKeys(); message = "" }
+                if recording != nil { Button(store.tr("Cancel")) { finish() } }
+            }
+            if !message.isEmpty { Text(message).font(.caption).foregroundStyle(.secondary) }
+            Text(store.language == "vi" ? "Chọn ô phím tắt rồi nhấn tổ hợp mới. Esc để hủy." : "Click a shortcut and press a new combination. Esc cancels.").font(.caption)
+            Toggle(store.tr("Enable 20 quick-paste shortcuts"), isOn: $store.quickKeys).disabled(recording != nil)
+            Text(store.language == "vi" ? "⌃⌥1…0 — dán mục gần đây · ⌃⌥⇧1…0 — dán yêu thích" : "⌃⌥1…0 — recent · ⌃⌥⇧1…0 — favorites").font(.caption)
+            Button(store.tr("Open Accessibility settings")) { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") { NSWorkspace.shared.open(url) } }
+            Text(store.tr("Accessibility is only required for direct paste.")).font(.caption).foregroundStyle(.secondary)
+        }.onDisappear { finish() }
+    }
+}
 struct SettingsView: View {
     @ObservedObject var store: Store; @Environment(\.dismiss) var dismiss
     @State private var login = SMAppService.mainApp.status == .enabled
     var body: some View { VStack(alignment: .leading, spacing: 12) {
         HStack { Text(store.tr("Settings")).font(.title2.bold()); Spacer(); Button(store.tr("Done")) { dismiss() }.keyboardShortcut(.cancelAction) }
         TabView {
-            Form { Picker(store.tr("Language"), selection: $store.language) { Text("Tiếng Việt").tag("vi"); Text("English").tag("en") }; Picker(store.tr("History limit"), selection: $store.limit) { Text("100").tag(100); Text("1,000").tag(1000); Text("5,000").tag(5000); Text("10,000").tag(10000); Text(store.tr("Unlimited")).tag(0) }; Toggle(store.tr("Paste text without formatting"), isOn: $store.plain); Toggle(store.tr("Double-click to paste"), isOn: $store.directOnDouble); Toggle(store.tr("Launch at login"), isOn: $login).onChange(of: login) { v in do { if v { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { store.status = "Login item: \(error.localizedDescription)" } }; Toggle(store.tr("Keep window on top"), isOn: $store.floating); Text(store.tr("Favorites do not count against the history limit.")).font(.caption).foregroundStyle(.secondary) }.padding(16).tabItem { Label(store.tr("General"), systemImage: "gear") }
-            Form { Picker(store.tr("Theme"), selection: $store.theme) { ForEach(["System","Light","Dark","AMOLED","Ocean","Forest","Lavender","Rose","Amber","Graphite"], id: \.self) { Text(store.tr($0)).tag($0) } }; Picker(store.tr("Custom accent"), selection: $store.accentName) { ForEach(["Theme","Purple","Blue","Green","Pink","Orange"], id: \.self) { Text(store.tr($0)).tag($0) } }; Toggle(store.tr("Compact sidebar"), isOn: $store.compactSidebar); Slider(value: $store.fontSize, in: 11...20, step: 1) { Text("Text size: \(Int(store.fontSize))") }; Slider(value: $store.rowSize, in: 52...110, step: 2) { Text(store.tr("Row height")) }; Slider(value: $store.opacity, in: 0.6...1, step: 0.05) { Text(store.tr("Window opacity")) } }.padding(16).tabItem { Label(store.tr("Appearance"), systemImage: "paintpalette") }
-            Form { Picker(store.tr("Open window: ⌃⌥"), selection: $store.hotkey) { ForEach(["V","C","B","Space"], id: \.self) { Text($0).tag($0) } }; Toggle(store.tr("Enable 20 quick-paste shortcuts"), isOn: $store.quickKeys); Text("⌃⌥1…0 — paste recent items\n⌃⌥⇧1…0 — paste favorites\n⌃⌥T — toggle plain text\n⌃⌥N — paste next queued item\n⌘F — search\nReturn — paste selected").font(.system(.body, design: .monospaced)); Button(store.tr("Open Accessibility settings")) { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") { NSWorkspace.shared.open(url) } }; Text(store.tr("Accessibility is only required for direct paste.")).font(.caption).foregroundStyle(.secondary) }.padding(16).tabItem { Label(store.tr("Shortcuts"), systemImage: "keyboard") }
+            Form { Picker(store.tr("Language"), selection: $store.language) { Text("Tiếng Việt").tag("vi"); Text("English").tag("en") }; Picker(store.tr("History limit"), selection: $store.limit) { Text("100").tag(100); Text("1,000").tag(1000); Text("5,000").tag(5000); Text("10,000").tag(10000); Text(store.tr("Unlimited")).tag(0) }; Toggle(store.tr("Paste text without formatting"), isOn: $store.plain); Text(store.language == "vi" ? "Bấm một lần: sao chép. Bấm đúp: dán trực tiếp." : "Click once to copy. Double-click to paste.").font(.caption).foregroundStyle(.secondary); Toggle(store.tr("Launch at login"), isOn: $login).onChange(of: login) { v in do { if v { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { store.status = "Login item: \(error.localizedDescription)" } }; Toggle(store.tr("Keep window on top"), isOn: $store.floating); Text(store.tr("Favorites do not count against the history limit.")).font(.caption).foregroundStyle(.secondary) }.padding(16).tabItem { Label(store.tr("General"), systemImage: "gear") }
+            Form { Picker(store.tr("Theme"), selection: $store.theme) { ForEach(["System","Light","Dark","AMOLED","Ocean","Forest","Lavender","Rose","Amber","Graphite"], id: \.self) { Text(store.tr($0)).tag($0) } }; Picker(store.tr("Custom accent"), selection: $store.accentName) { ForEach(["Theme","Purple","Blue","Green","Pink","Orange"], id: \.self) { Text(store.tr($0)).tag($0) } }; Slider(value: $store.fontSize, in: 11...20, step: 1) { Text("Text size: \(Int(store.fontSize))") }; Slider(value: $store.rowSize, in: 52...110, step: 2) { Text(store.tr("Row height")) }; Slider(value: $store.opacity, in: 0.6...1, step: 0.05) { Text(store.tr("Window opacity")) } }.padding(16).tabItem { Label(store.tr("Appearance"), systemImage: "paintpalette") }
+            ShortcutSettings(store: store).padding(16).tabItem { Label(store.tr("Shortcuts"), systemImage: "keyboard") }
             VStack(alignment: .leading, spacing: 10) { Toggle(store.tr("Ignore concealed, transient and Handoff data"), isOn: $store.skipPrivate); Text(store.tr("Ignored application bundle IDs (comma separated)")).font(.caption); TextEditor(text: $store.ignored).font(.system(.caption, design: .monospaced)).frame(height: 90).border(.secondary.opacity(0.3)); Text(store.tr("Clipboard history is saved locally in your user account. Sensitive data may not be marked by its source application; pause recording before copying secrets. Backups and sync files are not encrypted by this app.")).font(.caption).foregroundStyle(.secondary); Spacer() }.padding(16).tabItem { Label(store.tr("Privacy"), systemImage: "lock.shield") }
             VStack(alignment: .leading, spacing: 12) { Text(store.tr("Backup & optional folder sync")).font(.headline); HStack { Button(store.tr("Export backup")) { store.exportArchive() }; Button(store.tr("Import backup")) { store.importArchive() } }; Divider(); Text(store.tr("Select a folder in iCloud Drive or another trusted file-sync service on each Mac. Favorites only by default. No automatic upload without choosing a folder.")).font(.caption); Text(store.syncPath.isEmpty ? store.tr("Sync disabled") : store.syncPath).font(.caption).textSelection(.enabled); Toggle(store.tr("Sync entire history (including potentially sensitive contents)"), isOn: $store.syncAll); HStack { Button(store.tr("Choose folder…")) { store.chooseSync() }; Button(store.tr("Sync now")) { store.sync() }.disabled(store.syncPath.isEmpty); Button(store.tr("Disable")) { store.syncPath = "" }.disabled(store.syncPath.isEmpty) }; Spacer() }.padding(16).tabItem { Label(store.tr("Data"), systemImage: "externaldrive") }
         }.frame(height: 310)

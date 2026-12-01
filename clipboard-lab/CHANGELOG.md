@@ -1,3 +1,10 @@
+# 0.2.2 macOS Preview
+- Remove sidebar and restore horizontal history, favorites and queue tabs; compact default window width; retain theme and version display.
+- Relative timestamps in whole minutes/hours/days, no seconds or second-by-second animation.
+- Single click copies to clipboard; double-click pastes directly (Accessibility permission required). Preserve context menus and multi-selection keyboard modifiers.
+- Record custom global shortcuts for show/hide, plain-text toggle and queue-next; check conflicts, keep old shortcut if registration fails; restore defaults. Existing 20 numeric hotkeys remain optional.
+- Pending CI compilation, launch and interactive verification. Windows unchanged in this round.
+
 # 0.2.1 Preview
 - Display version, CI build number and source commit in macOS window title, header and settings; Windows title includes version and build.
 - Publish a tested Universal DMG and SHA256 to a dedicated artifact-only branch, experiment/open-clipboard-builds, before publishing a GitHub Release. No changes to main.
