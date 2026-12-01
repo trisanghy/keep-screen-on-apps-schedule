@@ -46,6 +46,136 @@ struct Clip: Codable, Identifiable, Hashable {
 struct Archive: Codable { var clips: [Clip]; var deleted: [UUID: Date] = [:] }
 
 final class Store: ObservableObject {
+    @Published var language = UserDefaults.standard.string(forKey: "language") ?? "vi" { didSet { defaults.set(language, forKey: "language") } }
+    @Published var compactSidebar = UserDefaults.standard.bool(forKey: "compactSidebar") { didSet { defaults.set(compactSidebar, forKey: "compactSidebar") } }
+    @Published var accentName = UserDefaults.standard.string(forKey: "accentName") ?? "Theme" { didSet { defaults.set(accentName, forKey: "accentName") } }
+    static let vi: [String: String] = [
+        "All": "Tất cả",
+        "Favorites": "Yêu thích",
+        "Queue": "Hàng đợi",
+        "All types": "Mọi loại",
+        "Text": "Văn bản",
+        "Rich text": "Văn bản định dạng",
+        "Image": "Hình ảnh",
+        "Files": "Tệp",
+        "Other": "Khác",
+        "Copy": "Sao chép",
+        "Paste": "Dán",
+        "Preview": "Xem trước",
+        "Favorite": "Yêu thích",
+        "Direct paste": "Dán trực tiếp",
+        "Paste as plain text": "Dán văn bản thuần",
+        "Remove favorite": "Bỏ yêu thích",
+        "Add favorite": "Thêm yêu thích",
+        "Rename": "Đổi tên",
+        "Add to serial queue": "Thêm vào hàng đợi",
+        "Delete": "Xóa",
+        "Resume capture": "Tiếp tục ghi",
+        "Pause capture": "Tạm dừng ghi",
+        "Settings": "Cài đặt",
+        "Search clipboard…": "Tìm trong clipboard…",
+        "Paste next": "Dán tiếp",
+        "Clear": "Xóa hết",
+        "No clippings yet": "Chưa có lịch sử",
+        "No matching clippings": "Không tìm thấy kết quả",
+        "Copy text, an image or files to get started.": "Sao chép văn bản, hình ảnh hoặc tệp để bắt đầu.",
+        "Try another search or filter.": "Thử từ khóa hoặc bộ lọc khác.",
+        "Paused": "Đã tạm dừng",
+        "Focus search": "Tìm kiếm",
+        "Rename selected": "Đổi tên mục đã chọn",
+        "Delete selected": "Xóa mục đã chọn",
+        "Clear non-favorites": "Xóa mục không yêu thích",
+        "Quit Open Clipboard Pro": "Thoát Open Clipboard Pro",
+        "Rename clipping": "Đổi tên mục",
+        "Label": "Tên",
+        "Cancel": "Hủy",
+        "Save": "Lưu",
+        "Delete selected clippings?": "Xóa các mục đã chọn?",
+        "Clear non-favorite history?": "Xóa lịch sử không yêu thích?",
+        "Done": "Xong",
+        "Reveal": "Hiện trong Finder",
+        "Open": "Mở",
+        "History limit": "Giới hạn lịch sử",
+        "Unlimited": "Không giới hạn",
+        "Paste text without formatting": "Dán văn bản không định dạng",
+        "Double-click to paste": "Bấm đúp để dán",
+        "Launch at login": "Khởi động cùng macOS",
+        "Keep window on top": "Luôn nổi trên cửa sổ khác",
+        "Favorites do not count against the history limit.": "Mục yêu thích không tính vào giới hạn lịch sử.",
+        "General": "Chung",
+        "Theme": "Giao diện",
+        "Row height": "Chiều cao dòng",
+        "Window opacity": "Độ trong suốt",
+        "Appearance": "Hiển thị",
+        "Open window: ⌃⌥": "Mở cửa sổ: ⌃⌥",
+        "Enable 20 quick-paste shortcuts": "Bật 20 phím dán nhanh",
+        "Open Accessibility settings": "Mở cài đặt Trợ năng",
+        "Accessibility is only required for direct paste.": "Chỉ cần Trợ năng khi dán trực tiếp.",
+        "Shortcuts": "Phím tắt",
+        "Ignore concealed, transient and Handoff data": "Bỏ qua dữ liệu ẩn, tạm thời và Handoff",
+        "Ignored application bundle IDs (comma separated)": "ID ứng dụng loại trừ (cách nhau bằng dấu phẩy)",
+        "Clipboard history is saved locally in your user account. Sensitive data may not be marked by its source application; pause recording before copying secrets. Backups and sync files are not encrypted by this app.": "Lịch sử được lưu cục bộ. Ứng dụng nguồn có thể không đánh dấu dữ liệu nhạy cảm; hãy tạm dừng trước khi sao chép bí mật. Bản sao lưu và tệp đồng bộ không được ứng dụng mã hóa.",
+        "Privacy": "Riêng tư",
+        "Backup & optional folder sync": "Sao lưu và đồng bộ thư mục",
+        "Export backup": "Xuất bản sao lưu",
+        "Import backup": "Nhập bản sao lưu",
+        "Select a folder in iCloud Drive or another trusted file-sync service on each Mac. Favorites only by default. No automatic upload without choosing a folder.": "Chọn thư mục iCloud Drive hoặc dịch vụ đồng bộ tin cậy trên từng Mac. Mặc định chỉ đồng bộ mục yêu thích. Không tự tải lên khi chưa chọn thư mục.",
+        "Sync disabled": "Tắt đồng bộ",
+        "Sync entire history (including potentially sensitive contents)": "Đồng bộ toàn bộ lịch sử (có thể chứa dữ liệu nhạy cảm)",
+        "Choose folder…": "Chọn thư mục…",
+        "Sync now": "Đồng bộ ngay",
+        "Disable": "Tắt",
+        "Data": "Dữ liệu",
+        "System": "Hệ thống",
+        "Light": "Sáng",
+        "Dark": "Tối",
+        "AMOLED": "AMOLED",
+        "Ocean": "Đại dương",
+        "Forest": "Rừng xanh",
+        "Lavender": "Oải hương",
+        "Rose": "Hồng",
+        "Amber": "Hổ phách",
+        "Graphite": "Than chì",
+        "Resume recording": "Tiếp tục ghi",
+        "Pause recording": "Tạm dừng ghi",
+        "Quit": "Thoát",
+        "Ready": "Sẵn sàng",
+        "Copied to clipboard": "Đã sao chép",
+        "Copy failed": "Sao chép thất bại",
+        "Queue is empty": "Hàng đợi trống",
+        "Backup exported": "Đã xuất bản sao lưu",
+        "Backup imported": "Đã nhập bản sao lưu",
+        "Paste sent": "Đã gửi lệnh dán",
+        "Newest": "Mới nhất",
+        "Oldest": "Cũ nhất",
+        "A–Z": "A–Z",
+        "Any application": "Mọi ứng dụng",
+        "Today": "Hôm nay",
+        "Any time": "Mọi thời điểm",
+        "Last 7 days": "7 ngày qua",
+        "Copy trimmed text": "Sao chép văn bản đã bỏ khoảng trắng",
+        "Copy uppercase": "Sao chép chữ in hoa",
+        "Copy lowercase": "Sao chép chữ thường",
+        "Compact sidebar": "Thu gọn sidebar",
+        "Language": "Ngôn ngữ",
+        "Custom accent": "Màu nhấn tùy chọn",
+        "Open Clipboard Pro 0.2.0 • Native macOS • All features unlocked": "Open Clipboard Pro 0.2.0 • Native macOS • Mở toàn bộ tính năng"
+    ]
+    func tr(_ value: String) -> String { language == "vi" ? (Self.vi[value] ?? value) : value }
+    func copyTransformed(_ value: String) {
+        let pb = NSPasteboard.general; pb.clearContents(); _ = pb.setString(value, forType: .string); lastChange = pb.changeCount; status = "Copied to clipboard"
+    }
+    var themeAccent: Color {
+        switch accentName {
+        case "Purple": return Color(red: 0.737, green: 0.486, blue: 1)
+        case "Blue": return .blue
+        case "Green": return .green
+        case "Pink": return .pink
+        case "Orange": return .orange
+        default: break
+        }
+        switch theme { case "Ocean": return .cyan; case "Forest": return .green; case "Rose": return .pink; case "Amber": return .orange; case "Graphite": return .gray; default: return Color(red: 0.737, green: 0.486, blue: 1) }
+    }
     @Published var clips: [Clip] = []
     @Published var queue: [UUID] = []
     @Published var paused = false
@@ -56,7 +186,7 @@ final class Store: ObservableObject {
     @Published var floating = UserDefaults.standard.object(forKey: "floating") as? Bool ?? true { didSet { defaults.set(floating, forKey: "floating"); controller?.window.level = floating ? .floating : .normal } }
     @Published var skipPrivate = UserDefaults.standard.object(forKey: "skipPrivate") as? Bool ?? true { didSet { defaults.set(skipPrivate, forKey: "skipPrivate") } }
     @Published var ignored = UserDefaults.standard.string(forKey: "ignored") ?? "com.agilebits.onepassword7,com.1password.1password,com.bitwarden.desktop,com.apple.keychainaccess,com.apple.Passwords" { didSet { defaults.set(ignored, forKey: "ignored") } }
-    @Published var theme = UserDefaults.standard.string(forKey: "theme") ?? "System" { didSet { defaults.set(theme, forKey: "theme") } }
+    @Published var theme = UserDefaults.standard.string(forKey: "theme") ?? "Dark" { didSet { defaults.set(theme, forKey: "theme") } }
     @Published var rowSize = UserDefaults.standard.object(forKey: "rowSize") as? Double ?? 66 { didSet { defaults.set(rowSize, forKey: "rowSize") } }
     @Published var fontSize = UserDefaults.standard.object(forKey: "fontSize") as? Double ?? 14 { didSet { defaults.set(fontSize, forKey: "fontSize") } }
     @Published var opacity = UserDefaults.standard.object(forKey: "opacity") as? Double ?? 1 { didSet { defaults.set(opacity, forKey: "opacity"); controller?.window.alphaValue = opacity } }
@@ -164,16 +294,17 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var keys: [EventHotKeyRef] = []
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(ProcessInfo.processInfo.arguments.contains("--temporary") ? .regular : .accessory); store.controller = self
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 470, height: 710), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        window.title = "Open Clipboard Pro"; window.minSize = NSSize(width: 390, height: 460); window.isReleasedWhenClosed = false; window.delegate = self; window.level = store.floating ? .floating : .normal; window.alphaValue = store.opacity; window.setFrameAutosaveName("OpenClipboardMain"); window.center()
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 710), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+        window.title = "Open Clipboard Pro"; window.minSize = NSSize(width: 540, height: 460); window.isReleasedWhenClosed = false; window.delegate = self; window.level = store.floating ? .floating : .normal; window.alphaValue = store.opacity; window.setFrameAutosaveName("OpenClipboardMain"); window.center()
         window.contentView = NSHostingView(rootView: MainView(store: store))
+        window.makeKeyAndOrderFront(nil)
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button { button.image = NSImage(systemSymbolName: "clipboard", accessibilityDescription: "Open Clipboard Pro"); button.image?.isTemplate = true; button.target = self; button.action = #selector(statusClick); button.sendAction(on: [.leftMouseUp, .rightMouseUp]); button.toolTip = "Open Clipboard Pro" }
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)); InstallEventHandler(GetApplicationEventTarget(), handler, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), &eventHandler); registerKeys(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.show() }
     }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { show(); return true }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
-    @objc func statusClick() { if NSApp.currentEvent?.type == .rightMouseUp { let menu = NSMenu(); menu.addItem(withTitle: "Open Clipboard Pro", action: #selector(show), keyEquivalent: "").target = self; menu.addItem(withTitle: store.paused ? "Resume recording" : "Pause recording", action: #selector(togglePause), keyEquivalent: "").target = self; menu.addItem(.separator()); menu.addItem(withTitle: "Quit", action: #selector(quit), keyEquivalent: "q").target = self; statusItem.menu = menu; statusItem.button?.performClick(nil); statusItem.menu = nil } else { toggle() } }
+    @objc func statusClick() { if NSApp.currentEvent?.type == .rightMouseUp { let menu = NSMenu(); menu.addItem(withTitle: "Open Clipboard Pro", action: #selector(show), keyEquivalent: "").target = self; menu.addItem(withTitle: store.tr(store.paused ? "Resume recording" : "Pause recording"), action: #selector(togglePause), keyEquivalent: "").target = self; menu.addItem(.separator()); menu.addItem(withTitle: store.tr("Quit"), action: #selector(quit), keyEquivalent: "q").target = self; statusItem.menu = menu; statusItem.button?.performClick(nil); statusItem.menu = nil } else { toggle() } }
     @objc func togglePause() { store.paused.toggle() }
     @objc func quit() { NSApp.terminate(nil) }
     @objc func show() { let front = NSWorkspace.shared.frontmostApplication; if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier { previous = front }; if window.isMiniaturized { window.deminiaturize(nil) }; NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil); window.orderFrontRegardless() }
@@ -205,6 +336,10 @@ struct MainView: View {
     @State private var search = ""
     @State private var tab = "All"
     @State private var filter = "All types"
+    @State private var sortOrder = "Newest"
+    @State private var sourceFilter = ""
+    @State private var dateFilter = "Any time"
+    @Environment(\.colorScheme) private var systemScheme
     @State private var selection = Set<UUID>()
     @State private var preview: Clip?
     @State private var settings = false
@@ -215,83 +350,115 @@ struct MainView: View {
     @FocusState private var searchFocused: Bool
     var results: [Clip] {
         let q = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        return store.clips.filter { c in
-            (tab == "All" || (tab == "Favorites" && c.favorite) || (tab == "Queue" && store.queue.contains(c.id))) && (filter == "All types" || c.kind == filter) && (q.isEmpty || [c.title,c.text,c.app,c.summary,c.kind].contains(where: { $0.range(of: q, options: [.caseInsensitive,.diacriticInsensitive]) != nil }))
+        let matching = store.clips.filter { c in
+            (sourceFilter.isEmpty || c.app == sourceFilter) && (dateFilter == "Any time" || (dateFilter == "Today" && Calendar.current.isDateInToday(c.date)) || (dateFilter == "Last 7 days" && c.date >= Date().addingTimeInterval(-7 * 86400))) && (tab == "All" || (tab == "Favorites" && c.favorite) || (tab == "Queue" && store.queue.contains(c.id))) && (filter == "All types" || c.kind == filter) && (q.isEmpty || [c.title,c.text,c.app,c.summary,c.kind].contains(where: { $0.range(of: q, options: [.caseInsensitive,.diacriticInsensitive]) != nil }))
         }
+        if tab == "Queue" { return matching.sorted { (store.queue.firstIndex(of: $0.id) ?? Int.max) < (store.queue.firstIndex(of: $1.id) ?? Int.max) } }
+        if sortOrder == "Oldest" { return matching.sorted { $0.date < $1.date } }
+        if sortOrder == "A–Z" { return matching.sorted { $0.summary.localizedStandardCompare($1.summary) == .orderedAscending } }
+        return matching
     }
     var selected: [Clip] { let s = results.filter { selection.contains($0.id) }; return s.isEmpty ? Array(results.prefix(1)) : s }
     var current: Clip? { selected.first }
-    var accent: Color { switch store.theme { case "Ocean": return .cyan; case "Forest": return .green; case "Lavender": return .purple; case "Rose": return .pink; case "Amber": return .orange; case "Graphite": return .gray; default: return .accentColor } }
-    var scheme: ColorScheme? { if ["Dark","Graphite","Ocean","Forest","Lavender","Rose","Amber"].contains(store.theme) { return .dark }; if store.theme == "Light" { return .light }; return nil }
+    var accent: Color { store.themeAccent }
+    var scheme: ColorScheme? { if ["Dark","AMOLED","Graphite","Ocean","Forest","Lavender","Rose","Amber"].contains(store.theme) { return .dark }; if store.theme == "Light" { return .light }; return nil }
+    var isLight: Bool { (scheme ?? systemScheme) == .light }
+    var backgroundColor: Color { if isLight { return Color(red: 0.94, green: 0.96, blue: 0.99) }; if store.theme == "AMOLED" { return .black }; return Color(red: 0.031, green: 0.055, blue: 0.082) }
+    var panelColor: Color { if isLight { return .white }; if store.theme == "AMOLED" { return Color(white: 0.035) }; return Color(red: 0.063, green: 0.098, blue: 0.137) }
+    func nav(_ key: String, _ symbol: String, _ count: Int) -> some View {
+        Button { tab = key } label: {
+            HStack(spacing: 10) { Image(systemName: symbol).frame(width: 22); if !store.compactSidebar { Text(store.tr(key)); Spacer(); Text("\(count)").font(.caption).foregroundStyle(.secondary) } }
+                .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                .background(tab == key ? accent.opacity(0.20) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+                .foregroundStyle(tab == key ? accent : Color.primary)
+        }.buttonStyle(.plain).help(store.tr(key))
+    }
+    var sidebar: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack { Image(systemName: "clipboard.fill").font(.title2).foregroundStyle(accent); if !store.compactSidebar { Text("Clipboard Pro").font(.headline) }; Spacer(minLength: 0) }
+                .padding(.vertical, 12)
+            nav("All", "tray.full", store.clips.count)
+            nav("Favorites", "star", store.clips.filter(\.favorite).count)
+            nav("Queue", "list.number", store.queue.count)
+            Spacer()
+            Button { settings = true } label: { HStack { Image(systemName: "gearshape").frame(width: 22); if !store.compactSidebar { Text(store.tr("Settings")); Spacer() } } }.buttonStyle(.plain).padding(10)
+            Button { withAnimation(.easeInOut(duration: 0.2)) { store.compactSidebar.toggle() } } label: { Image(systemName: store.compactSidebar ? "sidebar.leading" : "sidebar.left").frame(maxWidth: .infinity) }.buttonStyle(.borderless).padding(8).help(store.tr("Compact sidebar"))
+        }.padding(10).frame(width: store.compactSidebar ? 58 : 175).frame(maxHeight: .infinity).background(panelColor)
+    }
     func action(_ icon: String, _ title: String, _ run: @escaping () -> Void) -> some View { Button(action: run) { VStack(spacing: 5) { Image(systemName: icon).font(.system(size: 17, weight: .medium)); Text(title).font(.system(size: 10)) }.frame(maxWidth: .infinity).padding(.vertical, 8) }.buttonStyle(.borderless).help(title).accessibilityLabel(title) }
     var body: some View {
-        VStack(spacing: 0) {
+        HStack(spacing: 0) { sidebar; Divider(); VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Image(systemName: "clipboard.fill").font(.system(size: 22)).foregroundStyle(accent)
                 VStack(alignment: .leading, spacing: 2) { Text("Open Clipboard").font(.system(size: 17, weight: .semibold)); Text("PRO  •  LOCAL FIRST").font(.system(size: 9, weight: .semibold, design: .monospaced)).foregroundStyle(.secondary) }
                 Spacer()
-                Button { store.paused.toggle() } label: { Image(systemName: store.paused ? "play.circle" : "pause.circle").font(.system(size: 20)) }.buttonStyle(.borderless).help(store.paused ? "Resume capture" : "Pause capture")
-                Button { settings = true } label: { Image(systemName: "gearshape").font(.system(size: 19)) }.buttonStyle(.borderless).help("Settings").keyboardShortcut(",", modifiers: .command)
+                Button { store.paused.toggle() } label: { Image(systemName: store.paused ? "play.circle" : "pause.circle").font(.system(size: 20)) }.buttonStyle(.borderless).help(store.tr(store.paused ? "Resume capture" : "Pause capture"))
+                Button { settings = true } label: { Image(systemName: "gearshape").font(.system(size: 19)) }.buttonStyle(.borderless).help(store.tr("Settings")).keyboardShortcut(",", modifiers: .command)
             }.padding(15)
             Divider()
             HStack(spacing: 4) {
-                action("doc.on.doc", "Copy") { if let c = current { store.copy(c) } }.disabled(current == nil)
-                action("clipboard", "Paste") { if let c = current { store.paste(c) } }.disabled(current == nil)
-                action("eye", "Preview") { preview = current }.disabled(current == nil)
-                action("star", "Favorite") { store.favorite(Set(selected.map(\.id))) }.disabled(current == nil)
-                action("text.badge.plus", "Queue") { store.addQueue(selected.reversed().map(\.id)) }.disabled(current == nil)
+                action("doc.on.doc", store.tr("Copy")) { if let c = current { store.copy(c) } }.disabled(current == nil)
+                action("clipboard", store.tr("Paste")) { if let c = current { store.paste(c) } }.disabled(current == nil)
+                action("eye", store.tr("Preview")) { preview = current }.disabled(current == nil)
+                action("star", store.tr("Favorite")) { store.favorite(Set(selected.map(\.id))) }.disabled(current == nil)
+                action("text.badge.plus", store.tr("Queue")) { store.addQueue(selected.reversed().map(\.id)) }.disabled(current == nil)
             }.padding(.horizontal, 12)
             Divider()
-            Picker("", selection: $tab) { Text("All  \(store.clips.count)").tag("All"); Text("Favorites  \(store.clips.filter(\.favorite).count)").tag("Favorites"); Text("Queue  \(store.queue.count)").tag("Queue") }.pickerStyle(.segmented).padding(.horizontal, 14).padding(.top, 12)
-            HStack(spacing: 8) { Image(systemName: "magnifyingglass").foregroundStyle(.secondary); TextField("Search clipboard…", text: $search).textFieldStyle(.plain).focused($searchFocused).onSubmit { if let c = current { store.paste(c) } }; if !search.isEmpty { Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.borderless) }; Picker("", selection: $filter) { ForEach(["All types","Text","Rich text","Image","Files","Other"], id: \.self) { Text($0).tag($0) } }.labelsHidden().frame(width: 105) }.padding(8).background(.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 9)).padding(14)
-            if tab == "Queue" { HStack { Text("\(store.queue.count) queued • oldest selected first").font(.caption).foregroundStyle(.secondary); Spacer(); Button("Paste next") { store.next() }; Button("Clear") { store.queue.removeAll() } }.padding(.horizontal, 14).padding(.bottom, 8) }
-            if results.isEmpty { VStack(spacing: 10) { Spacer(); Image(systemName: search.isEmpty ? "clipboard" : "magnifyingglass").font(.system(size: 38, weight: .light)).foregroundStyle(.secondary); Text(search.isEmpty ? "No clippings yet" : "No matching clippings").font(.headline); Text(search.isEmpty ? "Copy text, an image or files to get started." : "Try another search or filter.").font(.caption).foregroundStyle(.secondary); Spacer() }.frame(maxWidth: .infinity) }
+
+            HStack(spacing: 8) { Image(systemName: "magnifyingglass").foregroundStyle(.secondary); TextField(store.tr("Search clipboard…"), text: $search).textFieldStyle(.plain).focused($searchFocused).onSubmit { if let c = current { store.paste(c) } }; if !search.isEmpty { Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.borderless) }; Picker("", selection: $filter) { ForEach(["All types","Text","Rich text","Image","Files","Other"], id: \.self) { Text(store.tr($0)).tag($0) } }.labelsHidden().frame(width: 125) }.padding(8).background(.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 9)).padding(14)
+            HStack(spacing: 8) {
+                Picker("", selection: $sortOrder) { ForEach(["Newest","Oldest","A–Z"], id: \.self) { Text(store.tr($0)).tag($0) } }.labelsHidden()
+                Picker("", selection: $sourceFilter) { Text(store.tr("Any application")).tag(""); ForEach(Array(Set(store.clips.map(\.app))).sorted(), id: \.self) { Text($0).tag($0) } }.labelsHidden()
+                Picker("", selection: $dateFilter) { ForEach(["Any time","Today","Last 7 days"], id: \.self) { Text(store.tr($0)).tag($0) } }.labelsHidden()
+            }.padding(.horizontal, 14).padding(.bottom, 8)
+            if tab == "Queue" { HStack { Text("\(store.queue.count) queued • oldest selected first").font(.caption).foregroundStyle(.secondary); Spacer(); Button(store.tr("Paste next")) { store.next() }; Button(store.tr("Clear")) { store.queue.removeAll() } }.padding(.horizontal, 14).padding(.bottom, 8) }
+            if results.isEmpty { VStack(spacing: 10) { Spacer(); Image(systemName: search.isEmpty ? "clipboard" : "magnifyingglass").font(.system(size: 38, weight: .light)).foregroundStyle(.secondary); Text(store.tr(search.isEmpty ? "No clippings yet" : "No matching clippings")).font(.headline); Text(store.tr(search.isEmpty ? "Copy text, an image or files to get started." : "Try another search or filter.")).font(.caption).foregroundStyle(.secondary); Spacer() }.frame(maxWidth: .infinity) }
             else { List(selection: $selection) { ForEach(results) { c in
-                ClipRow(clip: c, size: store.rowSize, fontSize: store.fontSize).tag(c.id).contentShape(Rectangle()).onTapGesture(count: 2) { if store.directOnDouble { store.paste(c) } else { store.copy(c) } }.contextMenu {
-                    Button("Copy") { store.copy(c) }; Button("Direct paste") { store.paste(c) }; Button("Paste as plain text") { store.paste(c, forcePlain: true) }.disabled(c.text.isEmpty); Button("Preview") { preview = c }; Divider(); Button(c.favorite ? "Remove favorite" : "Add favorite") { store.favorite([c.id]) }; Button("Rename") { selection = [c.id]; label = c.title; rename = true }; Button("Add to serial queue") { store.addQueue([c.id]) }; Divider(); Button("Delete", role: .destructive) { selection = [c.id]; confirm = true }
+                ClipRow(clip: c, size: store.rowSize, fontSize: store.fontSize, kindLabel: store.tr(c.kind)).tag(c.id).contentShape(Rectangle()).onTapGesture(count: 2) { if store.directOnDouble { store.paste(c) } else { store.copy(c) } }.contextMenu {
+                    Button(store.tr("Copy")) { store.copy(c) }; Button(store.tr("Direct paste")) { store.paste(c) }; Button(store.tr("Paste as plain text")) { store.paste(c, forcePlain: true) }.disabled(c.text.isEmpty); Button(store.tr("Copy trimmed text")) { store.copyTransformed(c.text.trimmingCharacters(in: .whitespacesAndNewlines)) }.disabled(c.text.isEmpty); Button(store.tr("Copy uppercase")) { store.copyTransformed(c.text.uppercased()) }.disabled(c.text.isEmpty); Button(store.tr("Copy lowercase")) { store.copyTransformed(c.text.lowercased()) }.disabled(c.text.isEmpty); Button(store.tr("Preview")) { preview = c }; Divider(); Button(store.tr(c.favorite ? "Remove favorite" : "Add favorite")) { store.favorite([c.id]) }; Button(store.tr("Rename")) { selection = [c.id]; label = c.title; rename = true }; Button(store.tr("Add to serial queue")) { store.addQueue([c.id]) }; Divider(); Button(store.tr("Delete"), role: .destructive) { selection = [c.id]; confirm = true }
                 }
-            } }.listStyle(.inset).onDeleteCommand { if current != nil { confirm = true } } }
+            } }.listStyle(.inset).scrollContentBackground(.hidden).onDeleteCommand { if current != nil { confirm = true } } }
             Divider()
-            HStack(spacing: 10) { Circle().fill(store.paused ? Color.orange : Color.green).frame(width: 7, height: 7); Text(store.paused ? "Paused" : store.status).lineLimit(1).font(.caption).foregroundStyle(.secondary); Spacer(); Menu { Button("Focus search") { searchFocused = true }.keyboardShortcut("f", modifiers: .command); Button("Rename selected") { if let c = current { label = c.title; rename = true } }; Button("Delete selected", role: .destructive) { confirm = true }; Button("Clear non-favorites", role: .destructive) { clearHistory = true }; Divider(); Button("Quit Open Clipboard Pro") { NSApp.terminate(nil) } } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize(); Text("⌃⌥\(store.hotkey)").font(.caption.monospaced()).foregroundStyle(.secondary) }.padding(12)
-        }.frame(minWidth: 390, minHeight: 460).tint(accent).preferredColorScheme(scheme)
+            HStack(spacing: 10) { Circle().fill(store.paused ? Color.orange : Color.green).frame(width: 7, height: 7); Text(store.tr(store.paused ? "Paused" : store.status)).lineLimit(1).font(.caption).foregroundStyle(.secondary); Spacer(); Menu { Button(store.tr("Focus search")) { searchFocused = true }.keyboardShortcut("f", modifiers: .command); Button(store.tr("Rename selected")) { if let c = current { label = c.title; rename = true } }; Button(store.tr("Delete selected"), role: .destructive) { confirm = true }; Button(store.tr("Clear non-favorites"), role: .destructive) { clearHistory = true }; Divider(); Button(store.tr("Quit Open Clipboard Pro")) { NSApp.terminate(nil) } } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize(); Text("⌃⌥\(store.hotkey)").font(.caption.monospaced()).foregroundStyle(.secondary) }.padding(12)
+        }.background(backgroundColor) }.frame(minWidth: 540, minHeight: 460).background(backgroundColor).tint(accent).preferredColorScheme(scheme).environment(\.locale, Locale(identifier: store.language))
         .background(Button("") { if let c = current { store.paste(c) } }.keyboardShortcut(.return, modifiers: []).opacity(0).frame(width: 0,height: 0))
 
         .sheet(item: $preview) { c in PreviewView(clip: c, store: store) }
         .sheet(isPresented: $settings) { SettingsView(store: store) }
-        .sheet(isPresented: $rename) { VStack(alignment: .leading, spacing: 14) { Text("Rename clipping").font(.headline); TextField("Label", text: $label); HStack { Spacer(); Button("Cancel") { rename = false }; Button("Save") { if let c = current { store.rename(c.id, label) }; rename = false }.keyboardShortcut(.defaultAction) } }.padding(24).frame(width: 340) }
-        .alert("Delete selected clippings?", isPresented: $confirm) { Button("Cancel", role: .cancel) {}; Button("Delete", role: .destructive) { store.delete(Set(selected.map(\.id))); selection = [] } } message: { Text("This removes \(selected.count) item(s) from local history.") }
-        .alert("Clear non-favorite history?", isPresented: $clearHistory) { Button("Cancel", role: .cancel) {}; Button("Clear", role: .destructive) { store.delete(Set(store.clips.filter { !$0.favorite }.map(\.id))) } }
+        .sheet(isPresented: $rename) { VStack(alignment: .leading, spacing: 14) { Text(store.tr("Rename clipping")).font(.headline); TextField(store.tr("Label"), text: $label); HStack { Spacer(); Button(store.tr("Cancel")) { rename = false }; Button(store.tr("Save")) { if let c = current { store.rename(c.id, label) }; rename = false }.keyboardShortcut(.defaultAction) } }.padding(24).frame(width: 340) }
+        .alert(store.tr("Delete selected clippings?"), isPresented: $confirm) { Button(store.tr("Cancel"), role: .cancel) {}; Button(store.tr("Delete"), role: .destructive) { store.delete(Set(selected.map(\.id))); selection = [] } } message: { Text("This removes \(selected.count) item(s) from local history.") }
+        .alert(store.tr("Clear non-favorite history?"), isPresented: $clearHistory) { Button(store.tr("Cancel"), role: .cancel) {}; Button(store.tr("Clear"), role: .destructive) { store.delete(Set(store.clips.filter { !$0.favorite }.map(\.id))) } }
         .alert("Open Clipboard Pro", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) { Button("OK") { store.error = nil } } message: { Text(store.error ?? "") }
         .onChange(of: tab) { _ in selection = [] }.onChange(of: search) { _ in selection = [] }.onChange(of: filter) { _ in selection = [] }
     }
 }
 struct ClipRow: View {
-    let clip: Clip; let size: Double; let fontSize: Double
+    let clip: Clip; let size: Double; let fontSize: Double; let kindLabel: String
     var sourceIcon: NSImage? { guard !clip.bundle.isEmpty, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: clip.bundle) else { return nil }; return NSWorkspace.shared.icon(forFile: url.path) }
     var body: some View {
         HStack(spacing: 11) {
             Group { if let image = clip.image { Image(nsImage: image).resizable().aspectRatio(contentMode: .fit) } else if let file = clip.files.first { Image(nsImage: NSWorkspace.shared.icon(forFile: file.path)).resizable().aspectRatio(contentMode: .fit) } else if let icon = sourceIcon { Image(nsImage: icon).resizable().aspectRatio(contentMode: .fit) } else { Image(systemName: clip.kind == "Text" ? "doc.text" : "clipboard").font(.system(size: 24)).foregroundStyle(.secondary) } }.frame(width: 43, height: 43).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) { HStack { Text(clip.kind.uppercased()).font(.system(size: 9, weight: .semibold, design: .monospaced)).foregroundStyle(.secondary); if clip.favorite { Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(.yellow) }; Spacer(); Text(clip.date, style: .relative).font(.system(size: 10)).foregroundStyle(.secondary) }; Text(clip.summary).font(.system(size: fontSize)).lineLimit(2).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading); Text(clip.app + (clip.kind == "Text" ? "  •  \(clip.text.count) chars" : "")).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1) }
+            VStack(alignment: .leading, spacing: 4) { HStack { Text(kindLabel.uppercased()).font(.system(size: 9, weight: .semibold, design: .monospaced)).foregroundStyle(.secondary); if clip.favorite { Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(.yellow) }; Spacer(); Text(clip.date, style: .relative).font(.system(size: 10)).foregroundStyle(.secondary) }; Text(clip.summary).font(.system(size: fontSize)).lineLimit(2).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading); Text(clip.app + (clip.kind == "Text" ? "  •  \(clip.text.count) chars" : "")).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1) }
         }.padding(.vertical, 4).frame(minHeight: size).accessibilityElement(children: .combine)
     }
 }
 struct PreviewView: View {
     let clip: Clip; @ObservedObject var store: Store; @Environment(\.dismiss) var dismiss
-    var body: some View { VStack(alignment: .leading, spacing: 14) { HStack { VStack(alignment: .leading) { Text(clip.title.isEmpty ? clip.kind : clip.title).font(.title2.bold()); Text(clip.app + "  •  " + clip.date.formatted()).font(.caption).foregroundStyle(.secondary) }; Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.cancelAction) }; Divider(); if let image = clip.image { Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity) } else if !clip.files.isEmpty { List(clip.files, id: \.self) { file in HStack { Text(file.path).textSelection(.enabled); Spacer(); Button("Reveal") { NSWorkspace.shared.activateFileViewerSelecting([file]) }; Button("Open") { NSWorkspace.shared.open(file) } } } } else if !clip.text.isEmpty { ScrollView { Text(clip.text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) } } else { Text("Stored formats: " + clip.items.flatMap { $0.formats.keys }.joined(separator: ", ")).textSelection(.enabled) }; Spacer(); HStack { Button("Copy") { store.copy(clip); dismiss() }; Button("Paste") { dismiss(); store.paste(clip) }; Spacer() } }.padding(20).frame(width: 560, height: 420) }
+    var body: some View { VStack(alignment: .leading, spacing: 14) { HStack { VStack(alignment: .leading) { Text(clip.title.isEmpty ? store.tr(clip.kind) : clip.title).font(.title2.bold()); Text(clip.app + "  •  " + clip.date.formatted()).font(.caption).foregroundStyle(.secondary) }; Spacer(); Button(store.tr("Done")) { dismiss() }.keyboardShortcut(.cancelAction) }; Divider(); if let image = clip.image { Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity) } else if !clip.files.isEmpty { List(clip.files, id: \.self) { file in HStack { Text(file.path).textSelection(.enabled); Spacer(); Button(store.tr("Reveal")) { NSWorkspace.shared.activateFileViewerSelecting([file]) }; Button(store.tr("Open")) { NSWorkspace.shared.open(file) } } } } else if !clip.text.isEmpty { ScrollView { Text(clip.text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) } } else { Text("Stored formats: " + clip.items.flatMap { $0.formats.keys }.joined(separator: ", ")).textSelection(.enabled) }; Spacer(); HStack { Button(store.tr("Copy")) { store.copy(clip); dismiss() }; Button(store.tr("Paste")) { dismiss(); store.paste(clip) }; Spacer() } }.padding(20).frame(width: 560, height: 420) }
 }
 struct SettingsView: View {
     @ObservedObject var store: Store; @Environment(\.dismiss) var dismiss
     @State private var login = SMAppService.mainApp.status == .enabled
     var body: some View { VStack(alignment: .leading, spacing: 12) {
-        HStack { Text("Settings").font(.title2.bold()); Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.cancelAction) }
+        HStack { Text(store.tr("Settings")).font(.title2.bold()); Spacer(); Button(store.tr("Done")) { dismiss() }.keyboardShortcut(.cancelAction) }
         TabView {
-            Form { Picker("History limit", selection: $store.limit) { Text("100").tag(100); Text("1,000").tag(1000); Text("5,000").tag(5000); Text("10,000").tag(10000); Text("Unlimited").tag(0) }; Toggle("Paste text without formatting", isOn: $store.plain); Toggle("Double-click to paste", isOn: $store.directOnDouble); Toggle("Launch at login", isOn: $login).onChange(of: login) { v in do { if v { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { store.status = "Login item: \(error.localizedDescription)" } }; Toggle("Keep window on top", isOn: $store.floating); Text("Favorites do not count against the history limit.").font(.caption).foregroundStyle(.secondary) }.padding(16).tabItem { Label("General", systemImage: "gear") }
-            Form { Picker("Theme", selection: $store.theme) { ForEach(["System","Light","Dark","Ocean","Forest","Lavender","Rose","Amber","Graphite"], id: \.self) { Text($0).tag($0) } }; Slider(value: $store.fontSize, in: 11...20, step: 1) { Text("Text size: \(Int(store.fontSize))") }; Slider(value: $store.rowSize, in: 52...110, step: 2) { Text("Row height") }; Slider(value: $store.opacity, in: 0.6...1, step: 0.05) { Text("Window opacity") } }.padding(16).tabItem { Label("Appearance", systemImage: "paintpalette") }
-            Form { Picker("Open window: ⌃⌥", selection: $store.hotkey) { ForEach(["V","C","B","Space"], id: \.self) { Text($0).tag($0) } }; Toggle("Enable 20 quick-paste shortcuts", isOn: $store.quickKeys); Text("⌃⌥1…0 — paste recent items\n⌃⌥⇧1…0 — paste favorites\n⌃⌥T — toggle plain text\n⌃⌥N — paste next queued item\n⌘F — search\nReturn — paste selected").font(.system(.body, design: .monospaced)); Button("Open Accessibility settings") { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") { NSWorkspace.shared.open(url) } }; Text("Accessibility is only required for direct paste.").font(.caption).foregroundStyle(.secondary) }.padding(16).tabItem { Label("Shortcuts", systemImage: "keyboard") }
-            VStack(alignment: .leading, spacing: 10) { Toggle("Ignore concealed, transient and Handoff data", isOn: $store.skipPrivate); Text("Ignored application bundle IDs (comma separated)").font(.caption); TextEditor(text: $store.ignored).font(.system(.caption, design: .monospaced)).frame(height: 90).border(.secondary.opacity(0.3)); Text("Clipboard history is saved locally in your user account. Sensitive data may not be marked by its source application; pause recording before copying secrets. Backups and sync files are not encrypted by this app.").font(.caption).foregroundStyle(.secondary); Spacer() }.padding(16).tabItem { Label("Privacy", systemImage: "lock.shield") }
-            VStack(alignment: .leading, spacing: 12) { Text("Backup & optional folder sync").font(.headline); HStack { Button("Export backup") { store.exportArchive() }; Button("Import backup") { store.importArchive() } }; Divider(); Text("Select a folder in iCloud Drive or another trusted file-sync service on each Mac. Favorites only by default. No automatic upload without choosing a folder.").font(.caption); Text(store.syncPath.isEmpty ? "Sync disabled" : store.syncPath).font(.caption).textSelection(.enabled); Toggle("Sync entire history (including potentially sensitive contents)", isOn: $store.syncAll); HStack { Button("Choose folder…") { store.chooseSync() }; Button("Sync now") { store.sync() }.disabled(store.syncPath.isEmpty); Button("Disable") { store.syncPath = "" }.disabled(store.syncPath.isEmpty) }; Spacer() }.padding(16).tabItem { Label("Data", systemImage: "externaldrive") }
+            Form { Picker(store.tr("Language"), selection: $store.language) { Text("Tiếng Việt").tag("vi"); Text("English").tag("en") }; Picker(store.tr("History limit"), selection: $store.limit) { Text("100").tag(100); Text("1,000").tag(1000); Text("5,000").tag(5000); Text("10,000").tag(10000); Text(store.tr("Unlimited")).tag(0) }; Toggle(store.tr("Paste text without formatting"), isOn: $store.plain); Toggle(store.tr("Double-click to paste"), isOn: $store.directOnDouble); Toggle(store.tr("Launch at login"), isOn: $login).onChange(of: login) { v in do { if v { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { store.status = "Login item: \(error.localizedDescription)" } }; Toggle(store.tr("Keep window on top"), isOn: $store.floating); Text(store.tr("Favorites do not count against the history limit.")).font(.caption).foregroundStyle(.secondary) }.padding(16).tabItem { Label(store.tr("General"), systemImage: "gear") }
+            Form { Picker(store.tr("Theme"), selection: $store.theme) { ForEach(["System","Light","Dark","AMOLED","Ocean","Forest","Lavender","Rose","Amber","Graphite"], id: \.self) { Text(store.tr($0)).tag($0) } }; Picker(store.tr("Custom accent"), selection: $store.accentName) { ForEach(["Theme","Purple","Blue","Green","Pink","Orange"], id: \.self) { Text(store.tr($0)).tag($0) } }; Toggle(store.tr("Compact sidebar"), isOn: $store.compactSidebar); Slider(value: $store.fontSize, in: 11...20, step: 1) { Text("Text size: \(Int(store.fontSize))") }; Slider(value: $store.rowSize, in: 52...110, step: 2) { Text(store.tr("Row height")) }; Slider(value: $store.opacity, in: 0.6...1, step: 0.05) { Text(store.tr("Window opacity")) } }.padding(16).tabItem { Label(store.tr("Appearance"), systemImage: "paintpalette") }
+            Form { Picker(store.tr("Open window: ⌃⌥"), selection: $store.hotkey) { ForEach(["V","C","B","Space"], id: \.self) { Text($0).tag($0) } }; Toggle(store.tr("Enable 20 quick-paste shortcuts"), isOn: $store.quickKeys); Text("⌃⌥1…0 — paste recent items\n⌃⌥⇧1…0 — paste favorites\n⌃⌥T — toggle plain text\n⌃⌥N — paste next queued item\n⌘F — search\nReturn — paste selected").font(.system(.body, design: .monospaced)); Button(store.tr("Open Accessibility settings")) { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") { NSWorkspace.shared.open(url) } }; Text(store.tr("Accessibility is only required for direct paste.")).font(.caption).foregroundStyle(.secondary) }.padding(16).tabItem { Label(store.tr("Shortcuts"), systemImage: "keyboard") }
+            VStack(alignment: .leading, spacing: 10) { Toggle(store.tr("Ignore concealed, transient and Handoff data"), isOn: $store.skipPrivate); Text(store.tr("Ignored application bundle IDs (comma separated)")).font(.caption); TextEditor(text: $store.ignored).font(.system(.caption, design: .monospaced)).frame(height: 90).border(.secondary.opacity(0.3)); Text(store.tr("Clipboard history is saved locally in your user account. Sensitive data may not be marked by its source application; pause recording before copying secrets. Backups and sync files are not encrypted by this app.")).font(.caption).foregroundStyle(.secondary); Spacer() }.padding(16).tabItem { Label(store.tr("Privacy"), systemImage: "lock.shield") }
+            VStack(alignment: .leading, spacing: 12) { Text(store.tr("Backup & optional folder sync")).font(.headline); HStack { Button(store.tr("Export backup")) { store.exportArchive() }; Button(store.tr("Import backup")) { store.importArchive() } }; Divider(); Text(store.tr("Select a folder in iCloud Drive or another trusted file-sync service on each Mac. Favorites only by default. No automatic upload without choosing a folder.")).font(.caption); Text(store.syncPath.isEmpty ? store.tr("Sync disabled") : store.syncPath).font(.caption).textSelection(.enabled); Toggle(store.tr("Sync entire history (including potentially sensitive contents)"), isOn: $store.syncAll); HStack { Button(store.tr("Choose folder…")) { store.chooseSync() }; Button(store.tr("Sync now")) { store.sync() }.disabled(store.syncPath.isEmpty); Button(store.tr("Disable")) { store.syncPath = "" }.disabled(store.syncPath.isEmpty) }; Spacer() }.padding(16).tabItem { Label(store.tr("Data"), systemImage: "externaldrive") }
         }.frame(height: 310)
-        Text("Open Clipboard Pro 0.1.1 • Native macOS • All features unlocked").font(.caption).foregroundStyle(.secondary)
+        Text(store.tr("Open Clipboard Pro 0.2.0 • Native macOS • All features unlocked")).font(.caption).foregroundStyle(.secondary)
     }.padding(20).frame(width: 520, height: 400) }
 }
 let application = NSApplication.shared

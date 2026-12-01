@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           app="$PWD/dist/stage/Open Clipboard Pro.app"
-          "$app/Contents/MacOS/OpenClipboardPro" >dist/launch.log 2>&1 &
+          "$app/Contents/MacOS/OpenClipboardPro" --temporary >dist/launch.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           sleep 10
