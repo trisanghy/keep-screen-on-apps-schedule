@@ -68,28 +68,28 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     await pause(2.2);m.tick()
     let openOK=await waitFor(12){FileManager.default.fileExists(atPath:opened.path) && m.cfg.history.contains{$0.contains("Đã gửi yêu cầu")}}
     check("real scheduled launch fixture",openOK);await shot("21-open-result")
-    m.action=1;m.when=Date().addingTimeInterval(2);m.add();await shot("22-close-scheduled")
-    await pause(2.2);m.tick();check("close warning",m.pending?.action==1 && m.pendingUntil.timeIntervalSinceNow>57)
+    m.action=1;m.when=Date().addingTimeInterval(60);m.add();await shot("22-close-scheduled")
+    m.tick();check("close warning",m.pending?.action==1 && m.pendingUntil.timeIntervalSinceNow>57)
     await shot("23-close-warning")
     check("fixture stays running during warning",NSWorkspace.shared.runningApplications.contains{$0.bundleURL?.standardizedFileURL==fixture.standardizedFileURL} && !FileManager.default.fileExists(atPath:closed.path))
     // Advance only the warning deadline here; release CI already tested real 60 s.
-    m.pendingUntil=Date().addingTimeInterval(-1);m.tick()
+    m.tick(at:m.pendingUntil)
     let closeOK=await waitFor(12){FileManager.default.fileExists(atPath:closed.path) && !NSWorkspace.shared.runningApplications.contains{$0.bundleURL?.standardizedFileURL==fixture.standardizedFileURL}}
     check("real graceful close fixture (accelerated warning)",closeOK);await shot("24-close-result")
     for a in [2,3,4] {
         let name=["","","shutdown","sleep","restart"][a]
-        m.action=a;m.repeatMode=0;m.when=Date().addingTimeInterval(1.5);m.add();await shot("25-\(name)-scheduled")
-        await pause(1.6);m.tick();check("\(name) warning",m.pending?.action==a && m.pendingUntil.timeIntervalSinceNow>57);await shot("26-\(name)-warning")
+        m.action=a;m.repeatMode=0;m.when=Date().addingTimeInterval(60);m.add();await shot("25-\(name)-scheduled")
+        m.tick();check("\(name) warning",m.pending?.action==a && m.pendingUntil.timeIntervalSinceNow>57);await shot("26-\(name)-warning")
         let count=visualPowerCommands.count;m.cancel()
         check("\(name) cancel",m.pending==nil && visualPowerCommands.count==count);await shot("27-\(name)-cancelled")
-        m.when=Date().addingTimeInterval(1.2);m.add();await pause(1.3);m.tick();m.start(0);m.pendingUntil=Date().addingTimeInterval(-1);m.tick()
+        m.when=Date().addingTimeInterval(30);m.add();m.tick();m.start(0);m.tick(at:m.pendingUntil)
         let expected=a==3 ? ["/usr/bin/pmset","sleepnow"] : ["/usr/bin/osascript","-e","tell application \"System Events\" to "+(a==4 ? "restart" : "shut down")]
         check("\(name) safe routing",visualPowerCommands.count==count+1 && visualPowerCommands.last==expected && m.started==nil,"OS execution intercepted")
         await shot("28-\(name)-intercepted")
     }
     for mode in [1,2] {
-        m.action=2;m.repeatMode=mode;m.when=Date().addingTimeInterval(1.2);m.add();await pause(1.3);m.tick()
-        check("repeat \(mode)",m.cfg.tasks.count==1 && m.cfg.tasks[0].at>Date());m.cancel();await shot("29-repeat-\(mode)");m.cfg.tasks=[]
+        m.action=2;m.repeatMode=mode;m.when=Date().addingTimeInterval(30);m.add();m.tick();let due=m.cfg.tasks[0].at;m.cancel()
+        check("repeat \(mode)",m.cfg.tasks.count==1 && m.cfg.tasks[0].at>due);await shot("29-repeat-\(mode)");m.cfg.tasks=[]
     }
     m.cfg.tasks=[TaskItem(action:2,path:"",at:Date().addingTimeInterval(-120),repeatMode:0)];let count=visualPowerCommands.count;m.tick()
     check("missed schedule",m.cfg.tasks.isEmpty && m.pending==nil && visualPowerCommands.count==count);await shot("30-missed")

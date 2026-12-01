@@ -28,16 +28,17 @@ func TestNativeFeatures(t *testing.T){
  showTab(1);send(21,0x14E,2,0);send(25,0x14E,0,0);set(22,time.Now().Add(time.Hour).Format("2006-01-02 15:04"));command(27,0);check("add schedule from controls",len(cfg.Tasks)==1)
  send(29,0x186,0,0);command(68,0);check("edit selection",editingID==cfg.Tasks[0].ID);oldID:=editingID;send(25,0x14E,1,0);set(22,time.Now().Add(2*time.Hour).Format("2006-01-02 15:04"));command(27,0);check("save edited schedule",len(cfg.Tasks)==1&&cfg.Tasks[0].ID==oldID&&cfg.Tasks[0].Repeat==1&&editingID=="");send(29,0x186,0,0);command(30,0);check("delete selected schedule",len(cfg.Tasks)==0);send(25,0x14E,0,0)
  for _,a:=range []int{2,3,4}{
-  cfg.Tasks=[]Task{{ID:"cancel",Action:a,At:time.Now().Add(-time.Second)}};tick()
-  check("power warning "+actions()[a],pending!=nil&&pending.Action==a&&time.Until(pendingUntil)>58*time.Second)
+  cfg.Tasks=[]Task{{ID:"cancel",Action:a,At:time.Now().Add(time.Minute)}};tick()
+  check("power warning "+actions()[a],pending!=nil&&pending.Action==a&&time.Until(pendingUntil)>58*time.Second&&pendingUntil.Equal(cfg.Tasks[0].At))
   n:=len(commands);cancel();check("cancel "+actions()[a],pending==nil&&len(commands)==n)
-  cfg.Tasks=[]Task{{ID:"execute",Action:a,At:time.Now().Add(-time.Second)}};keep(0);tick();pendingUntil=time.Now().Add(-time.Second);tick()
+  cfg.Tasks=[]Task{{ID:"execute",Action:a,At:time.Now().Add(30*time.Second)}};keep(0);tick();due:=cfg.Tasks[0].At;tickAt(due.Add(-time.Millisecond));check("no early execution",len(commands)==n);tickAt(due)
   check("dispatch "+actions()[a],len(commands)==n+1&&pending==nil&&!active&&len(cfg.Tasks)==0)
   s:=strings.ToLower(strings.Join(commands[len(commands)-1]," "))
   switch a{case 2:check("shutdown command",strings.Contains(s,"shutdown.exe /s /t 0"));case 3:check("sleep command",strings.Contains(s,"setsuspendstate")&&strings.Contains(s,"::suspend"));case 4:check("restart command",strings.Contains(s,"shutdown.exe /r /t 0"))}
  }
+ cfg.Tasks=[]Task{{ID:"early",Action:2,At:time.Now().Add(90*time.Second)}};due:=cfg.Tasks[0].At;n0:=len(commands);tickAt(due.Add(-61*time.Second));check("no warning before 60 seconds",pending==nil&&len(commands)==n0);tickAt(due.Add(-60*time.Second));check("warning exactly 60 seconds early",pending!=nil&&pendingUntil.Equal(due)&&len(commands)==n0);tickAt(due);check("execute exactly at deadline",pending==nil&&len(commands)==n0+1)
  cfg.Tasks=[]Task{{ID:"late",Action:2,At:time.Now().Add(-2*time.Minute)}};n:=len(commands);tick();check("missed task",len(commands)==n&&pending==nil&&len(cfg.Tasks)==0)
- for _,repeat:=range []int{1,2}{at:=time.Now().Add(-time.Second);cfg.Tasks=[]Task{{ID:"repeat",Action:2,At:at,Repeat:repeat}};tick();check("recurrence",len(cfg.Tasks)==1&&cfg.Tasks[0].At.After(time.Now()));cancel();cfg.Tasks=nil}
+ for _,repeat:=range []int{1,2}{at:=time.Now().Add(30*time.Second);cfg.Tasks=[]Task{{ID:"repeat",Action:2,At:at,Repeat:repeat}};tick();cancel();check("recurrence",len(cfg.Tasks)==1&&cfg.Tasks[0].At.After(at));cfg.Tasks=nil}
  cfg.Lang=1;cfg.Theme=1;save();b,e:=os.ReadFile(filepath.Join(os.Getenv("APPDATA"),"KeepScreenOnNative","settings.json"));var restored Config
  check("persist settings and history",e==nil&&json.Unmarshal(b,&restored)==nil&&restored.Lang==1&&restored.Theme==1&&len(restored.History)>0)
  // Registry and actual login/session restart are intentionally not performed here.

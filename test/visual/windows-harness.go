@@ -62,19 +62,19 @@ func TestVisualFeatures(t *testing.T){
  selectValue(21,0);appPath=fixture;updateAppPicker();cfg.Tasks=[]Task{{ID:"open",Action:0,Path:fixture,At:time.Now().Add(time.Second)}};save();lists();shot("16-open-scheduled");time.Sleep(time.Second);tick()
  opened:=filepath.Join(filepath.Dir(fixture),"fixture-opened.txt");closed:=filepath.Join(filepath.Dir(fixture),"fixture-closed.txt")
  check("real fixture launch",wait(15,func()bool{return exists(opened)}));shot("17-open-result")
- cfg.Tasks=[]Task{{ID:"close",Action:1,Path:fixture,At:time.Now().Add(time.Second)}};save();lists();selectValue(21,1);shot("18-close-scheduled");time.Sleep(time.Second);tick();check("close warning",pending!=nil&&pending.Action==1&&time.Until(pendingUntil)>57*time.Second);shot("19-close-warning")
- check("fixture stays running during warning",!exists(closed));pendingUntil=time.Now().Add(-time.Second);tick()
+ cfg.Tasks=[]Task{{ID:"close",Action:1,Path:fixture,At:time.Now().Add(time.Minute)}};save();lists();selectValue(21,1);shot("18-close-scheduled");tick();check("close warning",pending!=nil&&pending.Action==1&&time.Until(pendingUntil)>57*time.Second);shot("19-close-warning")
+ check("fixture stays running during warning",!exists(closed));tickAt(pendingUntil)
  check("real graceful close marker",wait(20,func()bool{return exists(closed)}));shot("20-close-result")
  for _,a:=range []int{2,3,4}{
   name:=[]string{"","","shutdown","sleep","restart"}[a];selectValue(21,a);set(22,time.Now().Add(time.Hour).Format("2006-01-02 15:04"));click(27);check(name+" add from form",len(cfg.Tasks)==1);shot("21-"+name+"-scheduled")
-  cfg.Tasks[0].At=time.Now().Add(-time.Second);tick();check(name+" warning",pending!=nil&&pending.Action==a&&time.Until(pendingUntil)>57*time.Second);shot("22-"+name+"-warning")
+  cfg.Tasks[0].At=time.Now().Add(time.Minute);tick();check(name+" warning",pending!=nil&&pending.Action==a&&time.Until(pendingUntil)>57*time.Second);shot("22-"+name+"-warning")
   count:=len(visualCommands);click(51);check(name+" cancel",pending==nil&&len(visualCommands)==count);shot("23-"+name+"-cancelled")
-  cfg.Tasks=[]Task{{ID:name,Action:a,At:time.Now().Add(-time.Second)}};keep(0);tick();pendingUntil=time.Now().Add(-time.Second);tick()
+  cfg.Tasks=[]Task{{ID:name,Action:a,At:time.Now().Add(time.Minute)}};keep(0);tick();tickAt(pendingUntil)
   ok:=len(visualCommands)==count+1&&!active&&pending==nil
   if ok{s:=strings.ToLower(strings.Join(visualCommands[len(visualCommands)-1]," "));switch a{case 2:ok=strings.Contains(s,"shutdown.exe /s /t 0");case 3:ok=strings.Contains(s,"setsuspendstate")&&strings.Contains(s,"::suspend");case 4:ok=strings.Contains(s,"shutdown.exe /r /t 0")}}
   check(name+" intercepted routing",ok);shot("24-"+name+"-intercepted")
  }
- for _,mode:=range []int{1,2}{selectValue(21,2);selectValue(25,mode);set(22,time.Now().Add(time.Hour).Format("2006-01-02 15:04"));click(27);cfg.Tasks[0].At=time.Now().Add(-time.Second);tick();check(fmt.Sprintf("repeat %d",mode),len(cfg.Tasks)==1&&cfg.Tasks[0].At.After(time.Now()));cancel();shot(fmt.Sprintf("25-repeat-%d",mode));cfg.Tasks=nil;lists()}
+ for _,mode:=range []int{1,2}{selectValue(21,2);selectValue(25,mode);set(22,time.Now().Add(time.Hour).Format("2006-01-02 15:04"));click(27);cfg.Tasks[0].At=time.Now().Add(time.Minute);tick();due:=cfg.Tasks[0].At;cancel();check(fmt.Sprintf("repeat %d",mode),len(cfg.Tasks)==1&&cfg.Tasks[0].At.After(due));shot(fmt.Sprintf("25-repeat-%d",mode));cfg.Tasks=nil;lists()}
  cfg.Tasks=[]Task{{ID:"missed",Action:2,At:time.Now().Add(-2*time.Minute)}};n:=len(visualCommands);tick();check("missed",len(cfg.Tasks)==0&&pending==nil&&len(visualCommands)==n);shot("26-missed")
  click(4);for i:=0;i<3;i++{selectValue(41,i);check(fmt.Sprintf("language %d",i),cfg.Lang==i);shot(fmt.Sprintf("27-language-%d",i))}
  selectValue(41,0);for i:=0;i<3;i++{selectValue(42,i);check(fmt.Sprintf("theme %d",i),cfg.Theme==i);shot(fmt.Sprintf("28-theme-%d",i))}

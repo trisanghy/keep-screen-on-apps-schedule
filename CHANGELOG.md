@@ -1,3 +1,7 @@
+## 2.0.0-beta.13
+
+- Both platforms: warning starts 60 seconds before deadline; dispatch at original time, cancel skips occurrence, independent due tasks are not delayed. Updated real fixture timing checks.
+
 ## 2.0.0-beta.12
 
 - Windows: DPI-aware task toolbar sizing, icon and label alignment, full-width schedule search with stable task IDs and Vietnamese accent folding, richer task rows with repeat and application icons, dashboard quick awake/stop and live pending count.

@@ -12,7 +12,7 @@ cat > "$fixture/Contents/Info.plist" <<'PLIST'
 PLIST
 swiftc test/integration/mac-fixture.swift -o "$fixture/Contents/MacOS/ScheduleFixture"
 codesign --force --sign - "$fixture"
-ditto -x -k download/Keep-Screen-On-2.0.0-beta.12-mac-universal.zip "$work"
+ditto -x -k download/Keep-Screen-On-2.0.0-beta.13-mac-universal.zip "$work"
 app="$work/Keep Screen On - Apps Schedule.app"
 codesign --verify --deep --strict "$app"
 python3 - "$work" "$report" <<'PY'
@@ -41,19 +41,19 @@ try:
     o=wait_marker(opened,open_at+15)
     assert open_at-2<=o<=open_at+15,(o,open_at)
     print('PASS open',iso(o),flush=True)
-    while time.time()<close_at+10: time.sleep(.25)
+    while time.time()<close_at-2: time.sleep(.25)
     assert not closed.exists(),'Closed before cancellation window'
     assert subprocess.run(['/usr/bin/pgrep','-x','ScheduleFixture'],capture_output=True).returncode==0,'Fixture exited during countdown'
     print('PASS remains running during cancellation window',flush=True)
-    z=wait_marker(closed,close_at+80)
-    assert close_at+58<=z<=close_at+80,(z,close_at)
+    z=wait_marker(closed,close_at+10)
+    assert close_at-.5<=z<=close_at+80,(z,close_at)
     time.sleep(2)
     assert subprocess.run(['/usr/bin/pgrep','-x','ScheduleFixture'],capture_output=True).returncode!=0,'Fixture still running after graceful close'
     state=json.loads(cfg.read_text())
     assert not state['tasks'],'One-time tasks remain'
     assert any('Open app' in x and 'Requested' in x for x in state['history']),state
     assert any('Close app' in x and 'Requested' in x for x in state['history']),state
-    (report/'macos.json').write_text(json.dumps(dict(platform='macOS',version='v2.0.0-beta.12',result='PASS',openScheduled=iso(open_at),openActual=iso(o),closeScheduled=iso(close_at),closeActual=iso(z),openDelaySeconds=o-open_at,closeDelaySeconds=z-close_at,gracefulExit=True,history=state['history'],oneTimeTasksRemaining=len(state['tasks'])),indent=2))
+    (report/'macos.json').write_text(json.dumps(dict(platform='macOS',version='v2.0.0-beta.13',result='PASS',openScheduled=iso(open_at),openActual=iso(o),closeScheduled=iso(close_at),closeActual=iso(z),openDelaySeconds=o-open_at,closeDelaySeconds=z-close_at,gracefulExit=True,history=state['history'],oneTimeTasksRemaining=len(state['tasks'])),indent=2))
     print('PASS graceful close',iso(z),flush=True)
 finally:
     if cfg.exists():

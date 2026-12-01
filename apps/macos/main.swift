@@ -81,25 +81,33 @@ final class Model: ObservableObject {
         cfg.history.insert(Date().formatted(date:.abbreviated,time:.shortened)+" · "+actions[tsk.action]+" · "+result,at:0)
         cfg.history = Array(cfg.history.prefix(100)); save()
     }
-    func cancel() { if let p = pending { pending = nil; log(p,t("Đã hủy","Cancelled","已取消")) } }
-    func tick() {
-        now = Date()
+    func consume(_ task: TaskItem, at date: Date) -> Bool {
+        guard let i = cfg.tasks.firstIndex(where: {$0.id == task.id && $0.at == task.at}) else { return false }
+        if task.repeatMode == 0 { cfg.tasks.remove(at:i) } else {
+            var n = task.at; let days = task.repeatMode == 2 ? 7 : 1
+            repeat { n = Calendar.current.date(byAdding:.day,value:days,to:n) ?? date.addingTimeInterval(86400) } while n <= date
+            cfg.tasks[i].at = n
+        }
+        save(); return true
+    }
+    func updateWarning(_ date: Date, revealWindow: Bool) {
+        let previous = pending
+        pending = cfg.tasks.filter { $0.action != 0 && $0.at > date && $0.at.timeIntervalSince(date) <= 60 }.min { $0.at < $1.at }
+        if let task = pending { pendingUntil = task.at; if revealWindow && (previous?.id != task.id || previous?.at != task.at) { tab = 1; reveal?() } }
+    }
+    func cancel() {
+        if let p = pending { _ = consume(p, at:p.at); pending = nil; log(p,t("Đã hủy","Cancelled","已取消")); updateWarning(Date(), revealWindow:false) }
+    }
+    func tick(at date: Date = Date()) {
+        now = date
         if let end, now >= end { stop() }
         if capture { return }
-        if let p = pending, now >= pendingUntil { pending = nil; run(p) }
-        if pending != nil { return }
-        if let i = cfg.tasks.firstIndex(where: {$0.at <= now}) {
-            let task = cfg.tasks[i]
-            if task.repeatMode == 0 { cfg.tasks.remove(at:i) } else {
-                var n = task.at; let days = task.repeatMode == 2 ? 7 : 1
-                repeat { n = Calendar.current.date(byAdding:.day,value:days,to:n) ?? now.addingTimeInterval(86400) } while n <= now
-                cfg.tasks[i].at = n
-            }
-            save()
-            if now.timeIntervalSince(task.at)>60 { log(task,t("Quá giờ","Missed","已错过")) }
-            else if task.action == 0 { run(task) }
-            else { pending = task; pendingUntil = now.addingTimeInterval(60); tab = 1; reveal?() }
+        for task in cfg.tasks.filter({ $0.at <= date }) {
+            guard consume(task, at:date) else { continue }
+            if date.timeIntervalSince(task.at)>60 { log(task,t("Quá giờ","Missed","已错过")) }
+            else { run(task) }
         }
+        updateWarning(date, revealWindow:true)
     }
     func run(_ task: TaskItem) {
         if task.action == 0 {
@@ -196,7 +204,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text("NATIVE  /  2.0 β12").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text("NATIVE  /  2.0 β13").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -320,7 +328,7 @@ struct Content: View {
                         selector(m.repeats,$m.repeatMode)
                     }.frame(width:160)
                 }
-                HStack(alignment:.top,spacing:6){Image(systemName:"info.circle");Text(m.t("Đóng ứng dụng và tác vụ nguồn có 60 giây để hủy.","A 60-second warning precedes closing apps and power actions.","关闭应用及电源任务前有60秒取消时间。"))}.font(.system(size:12)).foregroundStyle(muted)
+                HStack(alignment:.top,spacing:6){Image(systemName:"info.circle");Text(m.t("Cảnh báo trước giờ hẹn 60 giây; thực thi đúng giờ.","Warning starts 60 seconds before the scheduled time.","提前60秒提醒，到时立即执行。"))}.font(.system(size:12)).foregroundStyle(muted)
                 HStack {
                     if editing != nil {Button(m.t("Hủy sửa","Cancel edit","取消编辑")){editing=nil}.buttonStyle(CoffeeButton(dark:dark))}
                     Button {submit()} label:{Label(editing == nil ? m.t("Thêm lịch","Add schedule","添加计划") : m.t("Lưu thay đổi","Save changes","保存修改"),systemImage:editing == nil ? "plus" : "checkmark").frame(maxWidth:.infinity)}
