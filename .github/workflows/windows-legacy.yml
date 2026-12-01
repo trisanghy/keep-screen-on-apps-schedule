@@ -1,0 +1,141 @@
+name: Windows Legacy compatibility preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows-legacy.yml','docs/legacy/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-legacy-preview
+  cancel-in-progress: false
+jobs:
+  icons:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v2.0.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow cairosvg
+      - run: python scripts/icons.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: legacy-icons
+          path: |
+            assets/icon.png
+            assets/icon.ico
+  windows:
+    needs: icons
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, '386']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: legacy-icons
+          path: assets
+      - name: Prepare isolated legacy copy from Stable
+        shell: pwsh
+        run: |
+          git diff --exit-code v2.0.0 -- apps/windows assets/icon.svg scripts/installer.nsi test/integration
+          if($LASTEXITCODE -ne 0){throw 'Stable source changed; review compatibility patch'}
+          python docs/legacy/prepare.py
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: false
+      - name: Embed original app icon
+        shell: pwsh
+        working-directory: legacy-work
+        run: |
+          go install github.com/tc-hib/go-winres@v0.3.3
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          go-winres simply --icon ../assets/icon.png --arch ${{ matrix.arch }}
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.20.14'
+          cache: false
+      - name: Test and build Go 1.20 legacy binary
+        shell: pwsh
+        working-directory: legacy-work
+        run: |
+          $env:GOARCH="${{ matrix.arch }}"
+          $env:CGO_ENABLED='0'
+          go version
+          go test -v -count=1
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          New-Item -ItemType Directory -Force ../legacy-dist | Out-Null
+          go build -trimpath -ldflags="-s -w -H windowsgui" -o ../legacy-dist/Keep-Screen-On-2.0.0-legacy.1-${{ matrix.arch }}-Portable.exe .
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          go version -m ../legacy-dist/Keep-Screen-On-2.0.0-legacy.1-${{ matrix.arch }}-Portable.exe
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+      - name: Exercise actual legacy executable scheduler on current Windows runner
+        shell: pwsh
+        timeout-minutes: 4
+        run: |
+          New-Item -ItemType Directory -Force download | Out-Null
+          Copy-Item legacy-dist/*-Portable.exe download/Keep-Screen-On-2.0.0-amd64-Portable.exe
+          ./test/integration/windows.ps1
+          $report=Get-Content integration-results/windows.json -Raw | ConvertFrom-Json
+          $report.version='v2.0.0-legacy.1'
+          $report.platform='Windows current CI runner, legacy binary ${{ matrix.arch }}'
+          $report | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 "legacy-dist/legacy-${{ matrix.arch }}-integration.json"
+      - name: Capture actual executable and package
+        shell: pwsh
+        timeout-minutes: 4
+        run: |
+          $exe=(Resolve-Path (Get-ChildItem legacy-dist/*-Portable.exe | Select-Object -First 1).FullName).Path
+          ./scripts/capture-win.ps1 -Exe $exe
+          Get-ChildItem screenshots/*.png | ForEach-Object {Copy-Item $_.FullName ("legacy-dist/legacy-${{ matrix.arch }}-"+$_.Name)}
+          $nsis="C:\Program Files (x86)\NSIS\makensis.exe"
+          if(-not (Test-Path $nsis)){choco install nsis -y --no-progress}
+          $out=Join-Path (Get-Location) "legacy-dist/Keep-Screen-On-2.0.0-legacy.1-${{ matrix.arch }}-Setup.exe"
+          & $nsis "/DEXE=$exe" "/DOUT=$out" scripts/installer.nsi
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          Compress-Archive -Path $exe,LICENSE -DestinationPath "legacy-dist/Keep-Screen-On-2.0.0-legacy.1-${{ matrix.arch }}-Portable.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: legacy-windows-${{ matrix.arch }}
+          path: legacy-dist/*
+          if-no-files-found: error
+  preview:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: legacy-windows-*
+          merge-multiple: true
+          path: publish
+      - name: Publish separate immutable compatibility preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v2.0.0-legacy.1
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Immutable release exists"; exit 0; fi
+          cd publish
+          for arch in amd64 386; do
+            test -s "Keep-Screen-On-2.0.0-legacy.1-$arch-Portable.exe"
+            test -s "Keep-Screen-On-2.0.0-legacy.1-$arch-Setup.exe"
+            test -s "Keep-Screen-On-2.0.0-legacy.1-$arch-Portable.zip"
+            test -s "legacy-$arch-integration.json"
+          done
+          sha256sum * > SHA256SUMS.txt
+          gh release create "$tag" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Keep Screen On 2.0.0 Legacy (compatibility preview)" --notes-file ../docs/legacy/RELEASE.md

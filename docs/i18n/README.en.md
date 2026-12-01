@@ -2,7 +2,7 @@
 
 [Tiếng Việt](../../README.md) · [English](README.en.md) · [简体中文](README.zh.md)
 
-**Keep your screen awake, automate app schedules, and manage power settings.** Native Go/Win32 for Windows 11 and SwiftUI/AppKit for macOS 13+. No Electron runtime or account. [Latest Stable](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest) · [Changelog](../../CHANGELOG.md) · [MIT](../../LICENSE)
+**Keep your screen awake, automate app schedules, and manage power settings.** Native Go/Win32 for Windows 10/11 and SwiftUI/AppKit for macOS 13+. No Electron runtime or account. [Latest Stable](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest) · [Changelog](../../CHANGELOG.md) · [MIT](../../LICENSE)
 
 <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png" alt="Stable 2.0.0 macOS wide dashboard" width="1000"></a>
 
@@ -26,6 +26,10 @@ The installer selects the newest published **Stable** (never Beta/CI), checks th
 
 On Windows, use Setup for installation or the Portable EXE to run without installing. Native packages are not publisher-signed/notarized (macOS ad-hoc signature); verify checksums and do not disable system security globally.
 
+## Legacy Windows preview
+
+Windows 7 SP1, 8 and 8.1 require a separate Go 1.20.14 x64/x86 build. See [Legacy CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/windows-legacy.yml) and [Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases). Runtime on old Windows is not yet verified; current CI tests the preview on a modern Windows runner. PowerShell 3+ is needed for app discovery (5.1 recommended). Unsupported operating systems and Go 1.20 no longer receive routine security fixes.
+
 ## Features
 
 - Keep awake for 15/30/60/120 minutes, 1–10,080 custom minutes or indefinitely; countdown and progress.
@@ -38,7 +42,7 @@ On Windows, use Setup for installation or the Portable EXE to run without instal
 
 Stable 2.0.0 CI captures, not mockups.
 
-| Wide window | Windows 11 | macOS |
+| Wide window | Windows 10/11 | macOS |
 |---|---|---|
 | **Screen** | <a href="../screenshots/v2.0.0/stable-2.0.0-windows-wide-screen.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-wide-screen.png" alt="Windows Screen" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png" alt="macOS Screen" width="480"></a> |
 | **Schedules** | <a href="../screenshots/v2.0.0/stable-2.0.0-windows-wide-schedule.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-wide-schedule.png" alt="Windows Schedules" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-schedule.png" alt="macOS Schedules" width="480"></a> |

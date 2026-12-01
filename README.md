@@ -4,7 +4,7 @@
 
 <p align="center"><strong>Giữ sáng đúng lúc · Tự động hóa công việc · Nhẹ và nguyên bản</strong></p>
 
-<p align="center">Windows 11 · macOS 13+ · Native Go / Swift · MIT</p>
+<p align="center">Windows 10/11 · macOS 13+ · Native Go / Swift · MIT</p>
 
 [Tiếng Việt](README.md) · [English](docs/i18n/README.en.md) · [简体中文](docs/i18n/README.zh.md)
 
@@ -30,8 +30,8 @@ Bản **2.0.0 Stable** chuyển hoàn toàn sang Go/Win32 trên Windows và Swif
 
 | Nền tảng | Bộ cài | Chạy trực tiếp |
 |---|---|---|
-| Windows 11 x64 (Intel / AMD) | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-amd64-Setup.exe) · 1,38 MB | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-amd64-Portable.exe) · 3,00 MB |
-| Windows 11 ARM64 | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-arm64-Setup.exe) · 1,27 MB | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-arm64-Portable.exe) · 2,89 MB |
+| Windows 10/11 x64 (Intel / AMD) | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-amd64-Setup.exe) · 1,38 MB | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-amd64-Portable.exe) · 3,00 MB |
+| Windows 10/11 ARM64 | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-arm64-Setup.exe) · 1,27 MB | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-arm64-Portable.exe) · 2,89 MB |
 | macOS 13+ (Apple Silicon / Intel) | [Universal DMG](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-mac-universal.dmg) · 1,78 MB | [Universal ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-mac-universal.zip) · 1,25 MB |
 
 [Toàn bộ tệp Stable 2.0.0](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0) · [SHA-256](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/SHA256SUMS.txt) · [Tất cả phiên bản](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases)
@@ -48,13 +48,17 @@ Không cần Homebrew, GitHub CLI, Xcode hay tài khoản GitHub. Nếu không c
 
 **Cài thủ công:** tải Universal DMG, mở và kéo app vào Applications. Hoặc giải nén ZIP và chuyển app đến thư mục mong muốn. Universal hỗ trợ cả M1 trở lên và Intel, yêu cầu macOS 13+.
 
-### Windows 11
+### Windows 10/11
 
 1. Kiểm tra System type trong Settings → System → About: Intel/AMD chọn x64, thiết bị Windows on ARM chọn ARM64.
 2. Chạy Setup EXE nếu muốn cài đặt và có shortcut Start Menu. Chọn Portable EXE để chạy trực tiếp.
 3. Đóng cửa sổ bằng X để chạy nền. Chọn Thoát từ khay hệ thống nếu muốn dừng hẳn.
 
 > Bộ cài Windows chưa có chữ ký nhà phát hành; macOS ký ad-hoc, chưa được Apple notarize. Hãy tải từ Release chính thức, đối chiếu SHA-256 và giữ bảo vệ hệ điều hành bật.
+
+### Windows 7 SP1 / 8 / 8.1 – Legacy thử nghiệm
+
+Bản Native Stable dùng Go 1.23, có mục tiêu tương thích Windows 10 trở lên. Windows 7 SP1, 8 và 8.1 cần gói Legacy riêng (Go 1.20.14), x64 hoặc x86 (32-bit). Xem [tiến trình build Legacy](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/windows-legacy.yml) và [Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases). Chỉ tải gói Legacy sau khi được công bố. Đây là bản thử nghiệm tương thích: CI kiểm thử trên Windows hiện hành, chưa xác nhận chạy thật trên từng hệ điều hành cũ. PowerShell 3+ cần cho tìm kiếm app tự động; khuyến nghị 5.1. Không hạ cấp bảo mật hoặc dùng Windows hết hỗ trợ cho dữ liệu quan trọng. [Chi tiết](docs/legacy/RELEASE.md).
 
 ## Tính năng
 
