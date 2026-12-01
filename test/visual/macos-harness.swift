@@ -34,7 +34,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     await shot("01-idle")
     let powerFixture=MacPowerSnapshot.parse("Battery Power:\n displaysleep 5\n sleep 10\nAC Power:\n displaysleep 15\n sleep 30")
     check("power parse AC and battery",powerFixture.values == [5,15,10,30])
-    check("debug contains version",m.debugReport().contains("2.0.0-beta.19"))
+    check("debug contains version",m.debugReport().contains("2.0.0-beta.20"))
     let previousConfig=try! JSONDecoder().decode(Config.self,from:Data("{\"lang\":0,\"theme\":0,\"tasks\":[],\"history\":[]}".utf8))
     check("legacy config migration",previousConfig.accent==nil && Model.validateBackup(previousConfig))
     m.cfg.accent=2;m.cfg.zoom=110;m.cfg.sort=1
@@ -45,9 +45,14 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     check("status menu detached by default",d.status.menu == nil && !d.statusExpanded)
     m.minutes="15";m.unlimited=false
     d.toggleStatus()
+    check("left-click starts assertion immediately",m.started != nil)
+    await pause(0.50)
+    check("blur animation settles",!d.statusIsAnimating)
     check("left-click starts configured timer",d.statusExpanded && m.started != nil && m.end != nil && abs(m.end!.timeIntervalSince(m.started!)-900)<1 && d.status.length>NSStatusItem.squareLength && d.status.menu == nil)
     check("expanded countdown indicator",d.statusCountdown.hasPrefix("14:") || d.statusCountdown.hasPrefix("15:"))
     d.toggleStatus()
+    check("second left-click releases assertion immediately",m.started==nil)
+    await pause(0.50)
     check("second left-click releases assertion and restores original icon",m.started==nil && m.end==nil && !d.statusExpanded && d.status.length==NSStatusItem.squareLength && d.status.menu == nil)
     d.toggleStatus()
     check("third left-click restarts configured duration",m.started != nil && m.end != nil && abs(m.end!.timeIntervalSince(m.started!)-900)<1)
@@ -55,8 +60,12 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     check("left-click respects configured unlimited mode",d.statusCountdown=="∞" && m.started != nil && m.end==nil && d.status.button?.image != nil)
     d.toggleStatus();m.unlimited=false
     m.start(1);m.end=Date().addingTimeInterval(-1);m.tick();d.refreshStatus()
+    await pause(0.50)
     check("expiry automatically restores compact status",!d.statusExpanded && d.status.length==NSStatusItem.squareLength)
     check("duration preferences persisted",m.cfg.durationMinutes==15 && m.cfg.keepUnlimited==false)
+    d.toggleStatus();d.toggleStatus();d.toggleStatus();d.toggleStatus()
+    await pause(0.50)
+    check("rapid toggles converge to compact state",m.started==nil && !d.statusIsAnimating && d.status.length==NSStatusItem.squareLength)
     m.minutes="60"
     d.menuWillOpen(d.statusMenu)
     check("right-click menu contains original five actions",d.statusMenu.items.count==5)

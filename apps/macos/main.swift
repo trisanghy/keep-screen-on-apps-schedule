@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage
 import SwiftUI
 import IOKit.pwr_mgt
 import ServiceManagement
@@ -279,7 +280,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text("NATIVE  /  2.0 β19").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text("NATIVE  /  2.0 β20").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -295,11 +296,12 @@ struct Content: View {
         guard next != m.tab else{return}
         let id=UUID();tabAnimationID=id
         var tx=Transaction(animation:nil);tx.disablesAnimations=true
-        withTransaction(tx){tabBlur=reduceMotion ? 0 : 7;m.tab=next}
-        guard !reduceMotion else{return}
-        DispatchQueue.main.asyncAfter(deadline:.now()+0.025){
+        if reduceMotion {withTransaction(tx){tabBlur=0;m.tab=next};return}
+        withAnimation(.easeIn(duration:0.16)){tabBlur=7}
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.16){
             guard tabAnimationID==id else{return}
-            withAnimation(.easeOut(duration:0.20)){tabBlur=0}
+            withTransaction(tx){m.tab=next}
+            withAnimation(.easeOut(duration:0.16)){tabBlur=0}
         }
     }
     func card<V:View>(@ViewBuilder _ content:()->V) -> some View {
@@ -562,7 +564,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.0-beta.19","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.0-beta.20","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
@@ -682,6 +684,12 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     var statusMenu = NSMenu()
     var statusTimer: Timer?
     private var lastStatusKey: String?
+    private var statusVisualExpanded: Bool?
+    private var statusAnimation: Timer?
+    private var statusTargetImage: NSImage?
+    private var statusTargetLength: CGFloat = NSStatusItem.squareLength
+    private lazy var statusCIContext=CIContext(options:[.cacheIntermediates:false])
+    var statusIsAnimating: Bool {statusAnimation != nil}
     func applicationDidFinishLaunching(_ notification:Notification){
         hosting=NSHostingView(rootView:Content(m:model))
         window=NSWindow(contentRect:NSRect(x:0,y:0,width:790,height:755),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
@@ -733,29 +741,88 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     }
     func refreshStatus(){
         guard let button=status?.button else{return}
-        let value=statusExpanded ? statusCountdown : ""
-        let key="\(statusExpanded)|\(value)"
+        let expanded=statusExpanded
+        let value=expanded ? statusCountdown : ""
+        let key="\(expanded)|\(value)"
         guard key != lastStatusKey else{return};lastStatusKey=key
+        let changed=statusVisualExpanded != nil && statusVisualExpanded != expanded
+        statusVisualExpanded=expanded
         let symbol=NSImage(systemSymbolName:"display",accessibilityDescription:"Keep Screen On")
-        if !statusExpanded {
-            status.length=NSStatusItem.squareLength
+        let image:NSImage
+        let length:CGFloat
+        if !expanded {
+            length=NSStatusItem.squareLength
+            image=NSImage(size:NSSize(width:18,height:20),flipped:false){_ in
+                symbol?.draw(in:NSRect(x:1,y:2,width:16,height:16),from:.zero,operation:.sourceOver,fraction:1)
+                return true
+            }
             button.toolTip=model.t("Bấm để bắt đầu giữ sáng","Click to keep screen on","点击保持亮屏")
-            symbol?.isTemplate=true;button.image=symbol;button.imagePosition = .imageOnly
-            return
+        }else{
+            let font=NSFont.monospacedDigitSystemFont(ofSize:11,weight:.medium)
+            let attrs:[NSAttributedString.Key:Any]=[.font:font,.foregroundColor:NSColor.black]
+            let size=(value as NSString).size(withAttributes:attrs)
+            let width:CGFloat=value.isEmpty ? 32 : ceil(size.width)+35
+            image=NSImage(size:NSSize(width:width,height:20),flipped:false){rect in
+                NSColor.black.setStroke()
+                let outline=NSBezierPath(roundedRect:rect.insetBy(dx:0.75,dy:1.0),xRadius:9,yRadius:9);outline.lineWidth=1.0;outline.stroke()
+                symbol?.draw(in:NSRect(x:value.isEmpty ? (width-16)/2 : 7,y:2,width:16,height:16),from:.zero,operation:.sourceOver,fraction:1)
+                if !value.isEmpty{(value as NSString).draw(at:NSPoint(x:27,y:(20-size.height)/2),withAttributes:attrs)}
+                return true
+            }
+            length=width+5
+            button.toolTip=model.t("Bấm để dừng giữ sáng","Click to stop keeping screen on","点击停止保持亮屏")
         }
-        let font=NSFont.monospacedDigitSystemFont(ofSize:11,weight:.medium)
-        let attrs:[NSAttributedString.Key:Any]=[.font:font,.foregroundColor:NSColor.black]
-        let size=(value as NSString).size(withAttributes:attrs)
-        let width:CGFloat=value.isEmpty ? 32 : ceil(size.width)+35
-        let image=NSImage(size:NSSize(width:width,height:20),flipped:false){rect in
-            NSColor.black.setStroke()
-            let outline=NSBezierPath(roundedRect:rect.insetBy(dx:0.75,dy:1.0),xRadius:9,yRadius:9);outline.lineWidth=1.0;outline.stroke()
-            symbol?.draw(in:NSRect(x:value.isEmpty ? (width-16)/2 : 7,y:2,width:16,height:16),from:.zero,operation:.sourceOver,fraction:1)
-            if !value.isEmpty{(value as NSString).draw(at:NSPoint(x:27,y:(20-size.height)/2),withAttributes:attrs)}
+        image.isTemplate=true
+        statusTargetImage=image;statusTargetLength=length
+        if changed && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !model.capture {
+            animateStatus()
+        }else if !statusIsAnimating{
+            applyStatusTarget()
+        }
+    }
+    private func applyStatusTarget(){
+        guard let button=status?.button else{return}
+        status.length=statusTargetLength
+        button.image=statusTargetImage;button.imagePosition = .imageOnly
+    }
+    private func pixelLength(_ length:CGFloat)->CGFloat{
+        length<0 ? NSStatusBar.system.thickness : length
+    }
+    private func blurredStatus(_ source:NSImage,width:CGFloat,radius:CGFloat)->NSImage{
+        let canvas=NSSize(width:max(18,width-5),height:20)
+        let composed=NSImage(size:canvas,flipped:false){rect in
+            let w=min(source.size.width,rect.width)
+            source.draw(in:NSRect(x:(rect.width-w)/2,y:(rect.height-source.size.height)/2,width:w,height:source.size.height),from:.zero,operation:.sourceOver,fraction:1)
             return true
         }
-        image.isTemplate=true;status.length=width+5;button.image=image;button.imagePosition = .imageOnly
-        button.toolTip=model.t("Bấm để dừng giữ sáng","Click to stop keeping screen on","点击停止保持亮屏")
+        guard radius>0.03,let data=composed.tiffRepresentation,let input=CIImage(data:data) else{composed.isTemplate=true;return composed}
+        let scaledRadius=radius*input.extent.width/max(1,canvas.width)
+        let output=input.applyingFilter("CIGaussianBlur",parameters:[kCIInputRadiusKey:scaledRadius]).cropped(to:input.extent)
+        guard let cg=statusCIContext.createCGImage(output,from:input.extent) else{composed.isTemplate=true;return composed}
+        let image=NSImage(cgImage:cg,size:canvas);image.isTemplate=true;return image
+    }
+    private func animateStatus(){
+        statusAnimation?.invalidate()
+        guard let button=status?.button,let old=button.image else{statusAnimation=nil;applyStatusTarget();return}
+        let oldLength=pixelLength(status.length)
+        let start=ProcessInfo.processInfo.systemUptime
+        let duration=0.32
+        // Two blur phases, no alpha fade; the actual assertion changes immediately.
+        let timer=Timer(timeInterval:1.0/60.0,repeats:true){[weak self] timer in
+            guard let self,let button=self.status?.button else{timer.invalidate();return}
+            let p=min(1,max(0,(ProcessInfo.processInfo.systemUptime-start)/duration))
+            if p>=1 {timer.invalidate();self.statusAnimation=nil;self.applyStatusTarget();return}
+            let t=CGFloat(p)
+            let eased=t*t*(3-2*t)
+            let width=oldLength+(self.pixelLength(self.statusTargetLength)-oldLength)*eased
+            let radius:CGFloat=3.2*(t<0.5 ? 2*t : 2*(1-t))
+            let source=t<0.5 ? old : (self.statusTargetImage ?? old)
+            self.status.length=width
+            button.image=self.blurredStatus(source,width:width,radius:radius)
+            button.imagePosition = .imageOnly
+        }
+        statusAnimation=timer
+        RunLoop.main.add(timer,forMode:.common)
     }
     @objc func show(){window.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)}
     @objc func start(){model.start(0);refreshStatus()}
@@ -764,7 +831,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     @objc func quit(){NSApp.terminate(nil)}
     func windowShouldClose(_ sender:NSWindow)->Bool{sender.orderOut(nil);return false}
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows:Bool)->Bool{show();return true}
-    func applicationWillTerminate(_ notification:Notification){statusTimer?.invalidate();model.stop();model.save()}
+    func applicationWillTerminate(_ notification:Notification){statusTimer?.invalidate();statusAnimation?.invalidate();model.stop();model.save()}
     func capture(_ tab:Int){
         guard tab<3 else {NSApp.terminate(nil);return}
         model.tab=tab

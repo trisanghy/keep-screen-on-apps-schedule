@@ -1,3 +1,7 @@
+## 2.0.0-beta.20
+
+- macOS: two-phase Gaussian blur menu-bar expansion/collapse (320ms), smooth status width interpolation, no opacity crossfade. Keep-awake starts/stops immediately; countdown refresh does not restart animation. Tab transition now blurs out then in. Respect Reduce Motion. Regression tests cover transition settling and rapid clicks.
+
 ## 2.0.0-beta.19
 
 - macOS: left click on menu bar now toggles the actual keep-awake assertion, starts the selected duration or unlimited mode, releases assertion on next click, and automatically returns to compact icon on expiration. Remembers the last valid duration and unlimited preference. Right-click menu unchanged. Tab transitions use a short blur-only effect without crossfade, respecting Reduce Motion. Added regression tests for timer, unlimited, stop, restart and expiration.
