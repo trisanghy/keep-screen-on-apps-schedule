@@ -46,7 +46,7 @@ try:
     assert subprocess.run(['/usr/bin/pgrep','-x','ScheduleFixture'],capture_output=True).returncode==0,'Fixture exited during countdown'
     print('PASS remains running during cancellation window',flush=True)
     z=wait_marker(closed,close_at+10)
-    assert close_at-.5<=z<=close_at+80,(z,close_at)
+    assert close_at-.1<=z<=close_at+10,(z,close_at)
     time.sleep(2)
     assert subprocess.run(['/usr/bin/pgrep','-x','ScheduleFixture'],capture_output=True).returncode!=0,'Fixture still running after graceful close'
     state=json.loads(cfg.read_text())

@@ -3,7 +3,8 @@ final class Fixture: NSObject, NSApplicationDelegate {
  var window: NSWindow!
  func mark(_ name: String) {
   let u=Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent(name)
-  do { try ISO8601DateFormatter().string(from:Date()).write(to:u,atomically:true,encoding:.utf8) } catch { exit(2) }
+  let formatter=ISO8601DateFormatter();formatter.formatOptions=[.withInternetDateTime,.withFractionalSeconds]
+  do { try formatter.string(from:Date()).write(to:u,atomically:true,encoding:.utf8) } catch { exit(2) }
  }
  func applicationDidFinishLaunching(_ notification: Notification) {
   window=NSWindow(contentRect:NSRect(x:100,y:100,width:380,height:180),styleMask:[.titled,.closable],backing:.buffered,defer:false)
