@@ -84,12 +84,12 @@ func layoutFrame(){
    }
   }
   if id>=330&&id<=332{continue}
-  actualRects[id]=dst;d:=scaledRect(dst);if d.Right>d.Left&&d.Bottom>d.Top{call(u,"MoveWindow",controls[id],H(d.Left),H(d.Top),H(d.Right-d.Left),H(d.Bottom-d.Top),1)}
+  actualRects[id]=dst;placeControl(id,scaledRect(dst))
  }
- for _,id:=range []int{342,343,344}{vis:=H(0);if wideLayout&&activeTab==1{vis=5};call(u,"ShowWindow",controls[id],vis)}
+ for _,id:=range []int{342,343,344}{setVisible(id,wideLayout&&activeTab==1)}
  syncPickerLoading();refreshScrolls()
 }
-func moveControl(id int,x,y,width,height int32){controlRects[id]=box(x,y,width,height);layoutFrame()}
+func moveControl(id int,x,y,width,height int32){q:=box(x,y,width,height);if controlRects[id]==q{return};controlRects[id]=q;if uiDepth==0{beginUI();layoutFrame();redraw();endUI()}}
 func heroSurface()H{if themeDark{return rgb(65,37,112)};return rgb(237,223,255)}
 func paintBackground(dc,h H){
  var r Rect;call(u,"GetClientRect",h,ptr(&r));fill(dc,r,bg())
@@ -119,5 +119,5 @@ func setupDashboard(){
 }
 func refreshDashboard(clock string){if controls[343]==0{return};s:=tx("Chưa bật giữ sáng","Screen awake is off","亮屏已关闭");if active{s=tx("Đang giữ màn hình sáng","Keeping screen on","正在保持亮屏")};set(343,s+"  ·  "+clock);set(344,fmt.Sprintf("%d %s",len(cfg.Tasks),tx("lịch sắp tới","upcoming schedules","个待执行计划")))}
 func runSelectedNow(){i:=selectedList();if i<0{return};t:=cfg.Tasks[i];if pending!=nil{message(tx("Đang có tác vụ chờ. Hãy hủy hoặc đợi hoàn tất.","Another action is pending. Cancel it or wait.","已有待执行任务。"));return};if t.Action==0{run(t)}else{pending=&t;pendingUntil=time.Now().Add(time.Minute);show();showTab(1)};refresh()}
-func syncPickerLoading(){if controls[311]==0{return};for _,id:=range []int{311,312,313}{v:=H(0);if activeTab==3&&pickerLoading{v=5};call(u,"ShowWindow",controls[id],v)};v:=H(0);if activeTab==3&&!pickerLoading{v=5};call(u,"ShowWindow",controls[302],v);pickerSelection()}
+func syncPickerLoading(){if controls[311]==0{return};for _,id:=range []int{311,312,313}{setVisible(id,activeTab==3&&pickerLoading)};setVisible(302,activeTab==3&&!pickerLoading);pickerSelection()}
 func drawLoading(d *DrawItem){r:=d.R;fill(d.DC,r,panel());rounded(d.DC,r,soft(),soft(),10);width:=r.Right-r.Left;segment:=width/4;phase:=int32(time.Now().UnixMilli()%1800);x:=r.Left+(width-segment)*phase/1800;rounded(d.DC,Rect{x,r.Top,x+segment,r.Bottom},purple(),purple(),10)}

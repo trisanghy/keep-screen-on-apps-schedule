@@ -8,7 +8,7 @@ func setupScrolls(){
  for bar,list:=range scrollToList{button(bar,tabs[list],"","","",0,0,10,10);call(cc,"SetWindowSubclass",controls[list],scrollCallback,H(list),0);call(cc,"SetWindowSubclass",controls[bar],scrollCallback,H(bar),0)}
 }
 func scrollInfo(id int)(top,count,visible int){top=int(send(id,0x18E,0,0));count=int(send(id,0x18B,0,0));var r Rect;call(u,"GetClientRect",controls[id],ptr(&r));height:=int(send(id,0x1A1,0,0));if height<1{height=int(scale(29))};if height<1{height=1};visible=int(r.Bottom-r.Top)/height;if visible<1{visible=1};if count<0{count=0};if top<0{top=0};return}
-func refreshScrolls(){for bar,list:=range scrollToList{if controls[bar]==0{continue};q,ok:=actualRects[list];v:=H(0);_,count,visible:=scrollInfo(list);if ok&&tabs[list]==activeTab&&count>visible&&!(list==302&&pickerLoading){v=5;d:=scaledRect(box(q.Right+5,q.Top,10,q.Bottom-q.Top));call(u,"MoveWindow",controls[bar],H(d.Left),H(d.Top),H(d.Right-d.Left),H(d.Bottom-d.Top),1)};call(u,"ShowWindow",controls[bar],v);call(u,"InvalidateRect",controls[bar],0,0)}}
+func refreshScrolls(){for bar,list:=range scrollToList{if controls[bar]==0{continue};q,ok:=actualRects[list];_,count,visible:=scrollInfo(list);v:=ok&&tabs[list]==activeTab&&count>visible&&!(list==302&&pickerLoading);if v{placeControl(bar,scaledRect(box(q.Right+5,q.Top,10,q.Bottom-q.Top)))};setVisible(bar,v);if v{call(u,"InvalidateRect",controls[bar],0,0)}}}
 func scrollList(id,top int){_,count,visible:=scrollInfo(id);max:=count-visible;if max<0{max=0};if top<0{top=0};if top>max{top=max};send(id,0x197,H(top),0);call(u,"InvalidateRect",controls[id],0,0);refreshScrolls()}
 func scrollSubclass(h H,msg uint32,a,b,id,ref H)H{
  n:=int(id)

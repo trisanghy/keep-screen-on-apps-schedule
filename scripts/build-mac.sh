@@ -13,8 +13,8 @@ done
 lipo -create build/KeepScreenOn-arm64 build/KeepScreenOn-x86_64 -output "$app/Contents/MacOS/KeepScreenOn"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
-ditto -c -k --sequesterRsrc --keepParent "$app" dist/Keep-Screen-On-2.0.0-beta.10-mac-universal.zip
+ditto -c -k --sequesterRsrc --keepParent "$app" dist/Keep-Screen-On-2.0.0-beta.11-mac-universal.zip
 mkdir -p build/dmg
 ditto "$app" "build/dmg/$name"
 ln -s /Applications build/dmg/Applications
-hdiutil create -volname "Keep Screen On" -srcfolder build/dmg -ov -format UDZO dist/Keep-Screen-On-2.0.0-beta.10-mac-universal.dmg
+hdiutil create -volname "Keep Screen On" -srcfolder build/dmg -ov -format UDZO dist/Keep-Screen-On-2.0.0-beta.11-mac-universal.dmg

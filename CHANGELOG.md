@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.0-beta.11
+
+- Windows: atomic tab visibility and geometry updates, buffered background painting, no redundant moves, and 360 ms eased content crossfade respecting system animation preferences.
+
 ## 2.0.0-beta.10
 
 - Windows: responsive sidebar dashboard on wide windows, split schedule and history, larger scrollable lists, native custom scrollbars, GDI+ antialiasing for embedded SVG and rounded cards, integrated logo, nonblocking indeterminate app loading, and run-now with existing warning safeguards.
