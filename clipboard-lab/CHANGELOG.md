@@ -1,3 +1,9 @@
+# 0.2.5 macOS Preview
+- Pin a clipboard item as an editable independent desktop note (toolbar or context menu); create blank notes from note manager or tray menu.
+- Floating native panels, resize, move, six paper colors, toggle always-on-top, copy note text or image, hide/reopen, confirmed delete. File paths are stored as text; images up to 10 MiB per note, larger images fall back to summary.
+- Notes stored separately in local notes.json, atomic writes, owner-only file permissions, restore visible notes on app start. No automatic cloud sync; notes are not included in history backup and not encrypted. Existing history and hotkeys retained.
+- Pending CI and interactive verification. macOS only.
+
 # 0.2.4 macOS Preview
 - All 23 global shortcuts support both direct keyboard recording and manual key selection with independent Cmd/Ctrl/Option/Shift toggles, preview and Save/Cancel.
 - Manual key list includes A–Z, 0–9, F1–F20, navigation, punctuation and keypad. Both paths use same validation and conflict handling. Ordinary typing keys require Cmd/Ctrl/Option; OS-reserved shortcuts may remain unavailable. Bare F keys allowed.

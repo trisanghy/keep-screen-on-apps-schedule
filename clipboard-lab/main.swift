@@ -7,7 +7,7 @@ import CryptoKit
 import UniformTypeIdentifiers
 
 enum BuildInfo {
-    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.4"
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.5"
     static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "local"
     static let commit = Bundle.main.object(forInfoDictionaryKey: "OpenClipboardCommit") as? String ?? "local"
     static var label: String { "v\(version) · build \(build) · \(commit)" }
@@ -113,13 +113,101 @@ struct Clip: Codable, Identifiable, Hashable {
 }
 struct Archive: Codable { var clips: [Clip]; var deleted: [UUID: Date] = [:] }
 
+struct PinnedNote: Codable, Identifiable {
+    var id = UUID()
+    var title = ""
+    var text = ""
+    var imageData: Data? = nil
+    var color = "Yellow"
+    var floating = true
+    var visible = true
+    var created = Date()
+}
 final class Store: ObservableObject {
+    @Published var notes: [PinnedNote] = []
+    var notesURL: URL { dir.appendingPathComponent("notes.json") }
+    private var notesReadable = true
+    private var pendingNotes: DispatchWorkItem?
+    func loadNotes() {
+        guard FileManager.default.fileExists(atPath: notesURL.path) else { return }
+        do { notes = try JSONDecoder().decode([PinnedNote].self, from: Data(contentsOf: notesURL)) }
+        catch { notesReadable = false; self.error = "Notes could not be read; original file retained: " + error.localizedDescription }
+    }
+    func saveNotes() {
+        guard notesReadable else { return }
+        pendingNotes?.cancel()
+        let snapshot = notes, url = notesURL
+        let work = DispatchWorkItem { [weak self] in
+            do {
+                let data = try JSONEncoder().encode(snapshot)
+                try data.write(to: url, options: .atomic)
+                try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            } catch {
+                DispatchQueue.main.async { [weak self] in self?.error = "Notes: " + error.localizedDescription }
+            }
+        }
+        pendingNotes = work; disk.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+    func flushNotes() {
+        guard notesReadable else { return }
+        pendingNotes?.cancel()
+        let snapshot = notes, url = notesURL
+        disk.sync {
+            if let data = try? JSONEncoder().encode(snapshot) {
+                try? data.write(to: url, options: .atomic)
+                try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            }
+        }
+    }
+    func newNote(_ clip: Clip? = nil) {
+        guard notesReadable else { error = tr("Notes storage unavailable"); return }
+        var n = PinnedNote()
+        if let clip = clip {
+            n.title = clip.title
+            n.text = !clip.files.isEmpty ? clip.files.map(\.path).joined(separator: "\n") : clip.text
+            if let data = clip.first(.png) ?? clip.first(.tiff) ?? clip.first(NSPasteboard.PasteboardType("public.jpeg")) {
+                if data.count <= 10 * 1024 * 1024 { n.imageData = data }
+                else { n.text += (n.text.isEmpty ? "" : "\n") + clip.summary; status = tr("Image too large for note") }
+            }
+            if n.text.isEmpty && n.imageData == nil { n.text = clip.summary }
+        }
+        notes.insert(n, at: 0); saveNotes(); controller?.showNote(n.id)
+    }
+    func editNote(_ id: UUID, _ edit: (inout PinnedNote) -> Void) {
+        guard let i = notes.firstIndex(where: { $0.id == id }) else { return }
+        edit(&notes[i]); saveNotes()
+    }
+    func copyNote(_ id: UUID) {
+        guard let n = notes.first(where: { $0.id == id }) else { return }
+        if n.text.isEmpty, let data = n.imageData, let image = NSImage(data: data) {
+            let pb = NSPasteboard.general; pb.clearContents(); _ = pb.writeObjects([image]); lastChange = pb.changeCount; status = "Copied to clipboard"
+        } else { copyTransformed(n.text) }
+    }
     @Published var language = UserDefaults.standard.string(forKey: "language") ?? "vi" { didSet { defaults.set(language, forKey: "language") } }
     @Published var globalShortcuts = GlobalShortcut.load() { didSet { if let data = try? JSONEncoder().encode(globalShortcuts) { defaults.set(data, forKey: "globalShortcuts") } } }
     @Published var disabledShortcuts = Set(UserDefaults.standard.stringArray(forKey: "disabledShortcuts") ?? []) { didSet { defaults.set(Array(disabledShortcuts), forKey: "disabledShortcuts") } }
     var windowShortcutLabel: String { disabledShortcuts.contains("window") ? "—" : (globalShortcuts["window"]?.label ?? "⌃⌥V") }
     @Published var accentName = UserDefaults.standard.string(forKey: "accentName") ?? "Theme" { didSet { defaults.set(accentName, forKey: "accentName") } }
     static let vi: [String: String] = [
+        "Notes": "Ghi chú",
+        "Pin note": "Ghim ghi chú",
+        "New note": "Ghi chú mới",
+        "Note title": "Tiêu đề ghi chú",
+        "Note color": "Màu ghi chú",
+        "Keep on top": "Luôn nổi",
+        "Hide note": "Ẩn ghi chú",
+        "Delete note": "Xóa ghi chú",
+        "Delete this note?": "Xóa ghi chú này?",
+        "No notes yet": "Chưa có ghi chú",
+        "Show note": "Mở ghi chú",
+        "Notes storage unavailable": "Không thể truy cập dữ liệu ghi chú",
+        "Image too large for note": "Ảnh quá lớn để ghim vào ghi chú (tối đa 10 MB)",
+        "Yellow": "Vàng",
+        "Mint": "Xanh bạc hà",
+        "Blue note": "Xanh dương",
+        "Pink note": "Hồng",
+        "Purple note": "Tím",
+        "White": "Trắng",
         "All": "Tất cả",
         "Favorites": "Yêu thích",
         "Queue": "Hàng đợi",
@@ -276,7 +364,7 @@ final class Store: ObservableObject {
     weak var controller: Controller?
     init() {
         do { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]); if FileManager.default.fileExists(atPath: archiveURL.path) { let a = try JSONDecoder().decode(Archive.self, from: Data(contentsOf: archiveURL)); clips = a.clips; tombstones = a.deleted } } catch { self.error = "Could not read local history: \(error.localizedDescription)" }
-        rebuildIndex(); prune()
+        loadNotes(); rebuildIndex(); prune()
         timer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: true) { [weak self] _ in self?.poll() }
         syncTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.sync() }
     }
@@ -361,6 +449,27 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var eventHandler: EventHandlerRef?
     var keys: [EventHotKeyRef] = []
     var registeredShortcutFailures = Set<String>()
+    var noteWindows: [UUID: NSPanel] = [:]
+    func showNote(_ id: UUID, activate: Bool = true) {
+        guard let note = store.notes.first(where: { $0.id == id }) else { return }
+        let panel: NSPanel
+        if let existing = noteWindows[id] { panel = existing } else {
+            panel = NSPanel(contentRect: NSRect(x:0,y:0,width:320,height:270), styleMask:[.titled,.closable,.resizable,.utilityWindow], backing:.buffered, defer:false)
+            panel.title = store.tr("Notes"); panel.isReleasedWhenClosed = false; panel.hidesOnDeactivate = false; panel.delegate = self
+            panel.minSize = NSSize(width:240,height:190); panel.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary]
+            panel.setFrameAutosaveName("OpenClipboardNote-" + id.uuidString)
+            if !panel.setFrameUsingName("OpenClipboardNote-" + id.uuidString) { panel.center(); panel.cascadeTopLeft(from: NSPoint(x: panel.frame.minX + CGFloat(noteWindows.count % 8)*22, y: panel.frame.maxY - CGFloat(noteWindows.count % 8)*22)) }
+            panel.contentView = NSHostingView(rootView: PinnedNoteView(store:store,id:id))
+            noteWindows[id] = panel
+        }
+        panel.level = note.floating ? .floating : .normal
+        if !note.visible { store.editNote(id) { $0.visible = true } }
+        if activate { NSApp.activate(ignoringOtherApps:true); panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
+    }
+    func hideNote(_ id: UUID) { noteWindows[id]?.orderOut(nil); store.editNote(id) { $0.visible = false } }
+    func deleteNote(_ id: UUID) { if let panel = noteWindows.removeValue(forKey:id) { panel.delegate = nil; panel.close() }; store.notes.removeAll { $0.id == id }; store.saveNotes() }
+    func setNoteFloating(_ id: UUID, _ value: Bool) { store.editNote(id) { $0.floating = value }; noteWindows[id]?.level = value ? .floating : .normal }
+    @objc func newBlankNote() { store.newNote() }
     func suspendKeys() { for key in keys { UnregisterEventHotKey(key) }; keys = [] }
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(ProcessInfo.processInfo.arguments.contains("--temporary") ? .regular : .accessory); store.controller = self
@@ -370,16 +479,16 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button { button.image = NSImage(systemSymbolName: "clipboard", accessibilityDescription: "Open Clipboard Pro"); button.image?.isTemplate = true; button.target = self; button.action = #selector(statusClick); button.sendAction(on: [.leftMouseUp, .rightMouseUp]); button.toolTip = "Open Clipboard Pro" }
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)); InstallEventHandler(GetApplicationEventTarget(), handler, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), &eventHandler); registerKeys(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.show() }
+        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)); InstallEventHandler(GetApplicationEventTarget(), handler, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), &eventHandler); registerKeys(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in guard let self = self else { return }; self.show(); for note in self.store.notes where note.visible { self.showNote(note.id, activate:false) } }
     }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { show(); return true }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
-    @objc func statusClick() { if NSApp.currentEvent?.type == .rightMouseUp { let menu = NSMenu(); menu.addItem(withTitle: "Open Clipboard Pro", action: #selector(show), keyEquivalent: "").target = self; menu.addItem(withTitle: store.tr(store.paused ? "Resume recording" : "Pause recording"), action: #selector(togglePause), keyEquivalent: "").target = self; menu.addItem(.separator()); menu.addItem(withTitle: store.tr("Quit"), action: #selector(quit), keyEquivalent: "q").target = self; statusItem.menu = menu; statusItem.button?.performClick(nil); statusItem.menu = nil } else { toggle() } }
+    @objc func statusClick() { if NSApp.currentEvent?.type == .rightMouseUp { let menu = NSMenu(); menu.addItem(withTitle: "Open Clipboard Pro", action: #selector(show), keyEquivalent: "").target = self; menu.addItem(withTitle: store.tr(store.paused ? "Resume recording" : "Pause recording"), action: #selector(togglePause), keyEquivalent: "").target = self; menu.addItem(withTitle: store.tr("New note"), action: #selector(newBlankNote), keyEquivalent: "").target = self; menu.addItem(.separator()); menu.addItem(withTitle: store.tr("Quit"), action: #selector(quit), keyEquivalent: "q").target = self; statusItem.menu = menu; statusItem.button?.performClick(nil); statusItem.menu = nil } else { toggle() } }
     @objc func togglePause() { store.paused.toggle() }
     @objc func quit() { NSApp.terminate(nil) }
     @objc func show() { let front = NSWorkspace.shared.frontmostApplication; if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier { previous = front }; if window.isMiniaturized { window.deminiaturize(nil) }; NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil); window.orderFrontRegardless() }
     func toggle() { if window.isVisible && window.isKeyWindow { window.orderOut(nil) } else { show() } }
-    func windowShouldClose(_ sender: NSWindow) -> Bool { if ProcessInfo.processInfo.arguments.contains("--temporary") { NSApp.terminate(nil); return false }; sender.orderOut(nil); return false }
+    func windowShouldClose(_ sender: NSWindow) -> Bool { if let id = noteWindows.first(where: { $0.value === sender })?.key { hideNote(id); return false }; if ProcessInfo.processInfo.arguments.contains("--temporary") { NSApp.terminate(nil); return false }; sender.orderOut(nil); return false }
     func directPaste() {
         guard AXIsProcessTrusted() else { let opts = ["AXTrustedCheckOptionPrompt": true] as CFDictionary; _ = AXIsProcessTrustedWithOptions(opts); store.status = "Copied. Enable Accessibility for direct paste, or press ⌘V manually."; return }
         let front = NSWorkspace.shared.frontmostApplication; let own = ProcessInfo.processInfo.processIdentifier; let target = front?.processIdentifier == own ? previous : front
@@ -427,7 +536,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return true
     }
     func handleKey(_ id: UInt32) { if id == 1 { toggle() } else if id == 2 { store.plain.toggle() } else if id == 3 { store.next() } else if (10...29).contains(id) { let all = id >= 20 ? store.clips.filter(\.favorite) : store.clips; let i = Int(id % 10); if all.indices.contains(i) { store.paste(all[i]) } } }
-    func applicationWillTerminate(_ notification: Notification) { store.flush(); for key in keys { UnregisterEventHotKey(key) }; if let h = eventHandler { RemoveEventHandler(h) } }
+    func applicationWillTerminate(_ notification: Notification) { store.flush(); store.flushNotes(); for key in keys { UnregisterEventHotKey(key) }; if let h = eventHandler { RemoveEventHandler(h) } }
 }
 
 struct MainView: View {
@@ -442,6 +551,7 @@ struct MainView: View {
     @State private var selection = Set<UUID>()
     @State private var preview: Clip?
     @State private var settings = false
+    @State private var showNotes = false
     @State private var rename = false
     @State private var label = ""
     @State private var confirm = false
@@ -480,6 +590,7 @@ struct MainView: View {
                 VStack(alignment: .leading, spacing: 2) { Text("Open Clipboard").font(.system(size: 17, weight: .semibold)); Text(BuildInfo.label).font(.system(size: 9, weight: .semibold, design: .monospaced)).foregroundStyle(.secondary) }
                 Spacer()
                 Button { store.paused.toggle() } label: { Image(systemName: store.paused ? "play.circle" : "pause.circle").font(.system(size: 20)) }.buttonStyle(.borderless).help(store.tr(store.paused ? "Resume capture" : "Pause capture"))
+                Button { showNotes = true } label: { Image(systemName: "note.text").font(.system(size: 19)) }.buttonStyle(.borderless).help(store.tr("Notes"))
                 Button { settings = true } label: { Image(systemName: "gearshape").font(.system(size: 19)) }.buttonStyle(.borderless).help(store.tr("Settings")).keyboardShortcut(",", modifiers: .command)
             }.padding(15)
             Divider()
@@ -489,6 +600,7 @@ struct MainView: View {
                 action("eye", store.tr("Preview")) { preview = current }.disabled(current == nil)
                 action("star", store.tr("Favorite")) { store.favorite(Set(selected.map(\.id))) }.disabled(current == nil)
                 action("text.badge.plus", store.tr("Queue")) { store.addQueue(selected.reversed().map(\.id)) }.disabled(current == nil)
+                action("pin", store.tr("Pin note")) { if let c = current { store.newNote(c) } }.disabled(current == nil)
             }.padding(.horizontal, 12)
             Divider()
             HStack(spacing: 4) { nav("All","tray.full",store.clips.count); nav("Favorites","star",store.clips.filter(\.favorite).count); nav("Queue","list.number",store.queue.count) }.padding(.horizontal, 12).padding(.top, 10)
@@ -511,7 +623,7 @@ struct MainView: View {
                         }
                     }
                 ).contextMenu {
-                    Button(store.tr("Copy")) { store.copy(c) }; Button(store.tr("Direct paste")) { store.paste(c) }; Button(store.tr("Paste as plain text")) { store.paste(c, forcePlain: true) }.disabled(c.text.isEmpty); Button(store.tr("Copy trimmed text")) { store.copyTransformed(c.text.trimmingCharacters(in: .whitespacesAndNewlines)) }.disabled(c.text.isEmpty); Button(store.tr("Copy uppercase")) { store.copyTransformed(c.text.uppercased()) }.disabled(c.text.isEmpty); Button(store.tr("Copy lowercase")) { store.copyTransformed(c.text.lowercased()) }.disabled(c.text.isEmpty); Button(store.tr("Preview")) { preview = c }; Divider(); Button(store.tr(c.favorite ? "Remove favorite" : "Add favorite")) { store.favorite([c.id]) }; Button(store.tr("Rename")) { selection = [c.id]; label = c.title; rename = true }; Button(store.tr("Add to serial queue")) { store.addQueue([c.id]) }; Divider(); Button(store.tr("Delete"), role: .destructive) { selection = [c.id]; confirm = true }
+                    Button(store.tr("Copy")) { store.copy(c) }; Button(store.tr("Direct paste")) { store.paste(c) }; Button(store.tr("Paste as plain text")) { store.paste(c, forcePlain: true) }.disabled(c.text.isEmpty); Button(store.tr("Copy trimmed text")) { store.copyTransformed(c.text.trimmingCharacters(in: .whitespacesAndNewlines)) }.disabled(c.text.isEmpty); Button(store.tr("Copy uppercase")) { store.copyTransformed(c.text.uppercased()) }.disabled(c.text.isEmpty); Button(store.tr("Copy lowercase")) { store.copyTransformed(c.text.lowercased()) }.disabled(c.text.isEmpty); Button(store.tr("Preview")) { preview = c }; Button(store.tr("Pin note")) { store.newNote(c) }; Divider(); Button(store.tr(c.favorite ? "Remove favorite" : "Add favorite")) { store.favorite([c.id]) }; Button(store.tr("Rename")) { selection = [c.id]; label = c.title; rename = true }; Button(store.tr("Add to serial queue")) { store.addQueue([c.id]) }; Divider(); Button(store.tr("Delete"), role: .destructive) { selection = [c.id]; confirm = true }
                 }
             } }.listStyle(.inset).scrollContentBackground(.hidden).onDeleteCommand { if current != nil { confirm = true } } }
             Divider()
@@ -521,11 +633,83 @@ struct MainView: View {
 
         .sheet(item: $preview) { c in PreviewView(clip: c, store: store) }
         .sheet(isPresented: $settings) { SettingsView(store: store) }
+        .sheet(isPresented: $showNotes) { NoteListView(store: store) }
         .sheet(isPresented: $rename) { VStack(alignment: .leading, spacing: 14) { Text(store.tr("Rename clipping")).font(.headline); TextField(store.tr("Label"), text: $label); HStack { Spacer(); Button(store.tr("Cancel")) { rename = false }; Button(store.tr("Save")) { if let c = current { store.rename(c.id, label) }; rename = false }.keyboardShortcut(.defaultAction) } }.padding(24).frame(width: 340) }
         .alert(store.tr("Delete selected clippings?"), isPresented: $confirm) { Button(store.tr("Cancel"), role: .cancel) {}; Button(store.tr("Delete"), role: .destructive) { store.delete(Set(selected.map(\.id))); selection = [] } } message: { Text("This removes \(selected.count) item(s) from local history.") }
         .alert(store.tr("Clear non-favorite history?"), isPresented: $clearHistory) { Button(store.tr("Cancel"), role: .cancel) {}; Button(store.tr("Clear"), role: .destructive) { store.delete(Set(store.clips.filter { !$0.favorite }.map(\.id))) } }
         .alert("Open Clipboard Pro", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) { Button("OK") { store.error = nil } } message: { Text(store.error ?? "") }
         .onChange(of: tab) { _ in selection = [] }.onChange(of: search) { _ in selection = [] }.onChange(of: filter) { _ in selection = [] }
+    }
+}
+struct NoteListView: View {
+    @ObservedObject var store: Store
+    @Environment(\.dismiss) var dismiss
+    @State private var deleteID: UUID? = nil
+    var body: some View {
+        VStack(alignment:.leading,spacing:12) {
+            HStack { Text(store.tr("Notes")).font(.title2.bold()); Spacer(); Button(store.tr("New note")) { store.newNote() }; Button(store.tr("Done")) { dismiss() } }
+            if store.notes.isEmpty { Spacer(); Text(store.tr("No notes yet")).foregroundStyle(.secondary).frame(maxWidth:.infinity); Spacer() }
+            else {
+                List(store.notes) { note in
+                    HStack {
+                        Image(systemName: note.floating ? "pin.fill" : "note.text").foregroundStyle(store.themeAccent)
+                        VStack(alignment:.leading) {
+                            Text(note.title.isEmpty ? (note.text.isEmpty ? store.tr("Notes") : String(note.text.prefix(80))) : note.title).lineLimit(1)
+                            Text(note.text).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                        Spacer()
+                        Button(store.tr("Show note")) { store.controller?.showNote(note.id) }
+                        Button { deleteID = note.id } label: { Image(systemName:"trash") }.buttonStyle(.borderless).help(store.tr("Delete note"))
+                    }
+                }
+            }
+        }.padding(16).frame(width:470,height:360).tint(store.themeAccent)
+        .alert(store.tr("Delete this note?"),isPresented:Binding(get:{deleteID != nil},set:{if !$0 { deleteID = nil }})) {
+            Button(store.tr("Cancel"),role:.cancel) { deleteID = nil }
+            Button(store.tr("Delete"),role:.destructive) { if let id = deleteID { store.controller?.deleteNote(id) }; deleteID = nil }
+        }
+    }
+}
+struct PinnedNoteView: View {
+    @ObservedObject var store: Store
+    let id: UUID
+    @State private var confirmDelete = false
+    var note: PinnedNote? { store.notes.first(where: { $0.id == id }) }
+    var paper: Color {
+        switch note?.color {
+        case "Mint": return Color(red:0.77,green:0.94,blue:0.84)
+        case "Blue note": return Color(red:0.78,green:0.88,blue:1)
+        case "Pink note": return Color(red:1,green:0.81,blue:0.87)
+        case "Purple note": return Color(red:0.88,green:0.81,blue:0.99)
+        case "White": return Color(white:0.97)
+        default: return Color(red:1,green:0.94,blue:0.70)
+        }
+    }
+    var titleBinding: Binding<String> { Binding(get:{note?.title ?? ""},set:{ value in store.editNote(id) { $0.title = value } }) }
+    var textBinding: Binding<String> { Binding(get:{note?.text ?? ""},set:{ value in store.editNote(id) { $0.text = value } }) }
+    var body: some View {
+        VStack(alignment:.leading,spacing:8) {
+            HStack {
+                TextField(store.tr("Note title"),text:titleBinding).textFieldStyle(.plain).font(.headline)
+                Button { store.controller?.setNoteFloating(id, !(note?.floating ?? true)) } label: { Image(systemName: (note?.floating ?? true) ? "pin.fill" : "pin") }.buttonStyle(.borderless).help(store.tr("Keep on top"))
+                Menu { ForEach(["Yellow","Mint","Blue note","Pink note","Purple note","White"],id:\.self) { color in Button(store.tr(color)) { store.editNote(id) { $0.color = color } } } } label: { Image(systemName:"paintpalette") }.menuStyle(.borderlessButton).fixedSize().help(store.tr("Note color"))
+            }
+            Divider()
+            if let data = note?.imageData, let image = NSImage(data:data) {
+                Image(nsImage:image).resizable().scaledToFit().frame(maxHeight:150).frame(maxWidth:.infinity)
+            }
+            TextEditor(text:textBinding).font(.system(size:14)).scrollContentBackground(.hidden).frame(minHeight:65)
+            HStack {
+                Button { store.copyNote(id) } label: { Image(systemName:"doc.on.doc") }.help(store.tr("Copy"))
+                Spacer()
+                Button { store.controller?.hideNote(id) } label: { Image(systemName:"eye.slash") }.help(store.tr("Hide note"))
+                Button { confirmDelete = true } label: { Image(systemName:"trash") }.help(store.tr("Delete note"))
+            }.buttonStyle(.borderless)
+        }.padding(12).frame(maxWidth:.infinity,maxHeight:.infinity).background(paper).foregroundStyle(Color.black.opacity(0.88)).environment(\.colorScheme,.light)
+        .alert(store.tr("Delete this note?"),isPresented:$confirmDelete) {
+            Button(store.tr("Cancel"),role:.cancel) {}
+            Button(store.tr("Delete"),role:.destructive) { store.controller?.deleteNote(id) }
+        }
     }
 }
 struct ClipRow: View {
