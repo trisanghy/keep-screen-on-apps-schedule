@@ -280,7 +280,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text("NATIVE  /  2.0 β21").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text("NATIVE  /  2.0 β22").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -564,7 +564,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.0-beta.21","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.0-beta.22","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
@@ -687,8 +687,9 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     private var statusVisualExpanded: Bool?
     private var statusAnimation: Timer?
     private var statusTargetImage: NSImage?
-    private var statusTargetLength: CGFloat = NSStatusItem.squareLength
-    private(set) var statusLengthChanges = 0
+    // Reserve countdown space at startup; never resize the native status item on a click.
+    let statusSlotWidth: CGFloat = 84
+    let statusCanvasSize=NSSize(width:76,height:20)
     private lazy var statusCIContext=CIContext(options:[.cacheIntermediates:false])
     var statusIsAnimating: Bool {statusAnimation != nil}
     func applicationDidFinishLaunching(_ notification:Notification){
@@ -703,7 +704,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
             let bounds=self.window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(x:0,y:0,width:1600,height:1000)
             self.window.setContentSize(NSSize(width:min(bounds.width,max(680,790*factor)),height:min(max(680,bounds.height-36),max(680,755*factor))))
         }
-        status=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
+        status=NSStatusBar.system.statusItem(withLength:statusSlotWidth)
         statusMenu.delegate=self
         // A status item with a permanently assigned menu opens it on either click.
         // Keep the menu detached until a right-click explicitly requests it.
@@ -711,7 +712,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
         status.button?.target=self
         status.button?.action=#selector(statusClicked(_:))
         status.button?.sendAction(on:[.leftMouseUp,.rightMouseUp])
-        status.button?.imageScaling = .scaleProportionallyDown
+        status.button?.imageScaling = .scaleNone
         refreshStatus()
         let timer=Timer(timeInterval:0.5,repeats:true){[weak self] _ in self?.refreshStatus()}
         RunLoop.main.add(timer,forMode:.common)
@@ -751,110 +752,61 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
         statusVisualExpanded=expanded
         let symbol=NSImage(systemSymbolName:"display",accessibilityDescription:"Keep Screen On") ?? NSImage(size:NSSize(width:18,height:14))
         symbol.isTemplate=true
-        let image:NSImage
-        let length:CGFloat
-        if !expanded {
-            length=NSStatusItem.squareLength
-            // Restore the exact native compact glyph from Beta 19.
-            image=symbol
-            button.toolTip=model.t("Bấm để bắt đầu giữ sáng","Click to keep screen on","点击保持亮屏")
-        }else{
-            let font=NSFont.monospacedDigitSystemFont(ofSize:11,weight:.medium)
-            let attrs:[NSAttributedString.Key:Any]=[.font:font,.foregroundColor:NSColor.black]
-            let size=(value as NSString).size(withAttributes:attrs)
-            let width:CGFloat=value.isEmpty ? 32 : ceil(size.width)+35
-            image=NSImage(size:NSSize(width:width,height:20),flipped:false){rect in
+        let font=NSFont.monospacedDigitSystemFont(ofSize:11,weight:.medium)
+        let attrs:[NSAttributedString.Key:Any]=[.font:font,.foregroundColor:NSColor.black]
+        let textSize=(value as NSString).size(withAttributes:attrs)
+        // Same canvas, same monitor position, same aspect ratio in both states.
+        // Only the visible border and countdown change, never the status slot.
+        let image=NSImage(size:statusCanvasSize,flipped:false){rect in
+            if expanded {
+                let pillWidth=min(rect.width-1.5,ceil(textSize.width)+35)
                 NSColor.black.setStroke()
-                let outline=NSBezierPath(roundedRect:rect.insetBy(dx:0.75,dy:1.0),xRadius:9,yRadius:9);outline.lineWidth=1.0;outline.stroke()
-                // Aspect-fit the native SF Symbol; never stretch it into a square.
-                let scale=min(16/max(1,symbol.size.width),16/max(1,symbol.size.height))
-                let w=symbol.size.width*scale,h=symbol.size.height*scale
-                let x=value.isEmpty ? (width-w)/2 : 7+(16-w)/2
-                symbol.draw(in:NSRect(x:x,y:(20-h)/2,width:w,height:h),from:.zero,operation:.sourceOver,fraction:1)
-                if !value.isEmpty{(value as NSString).draw(at:NSPoint(x:27,y:(20-size.height)/2),withAttributes:attrs)}
-                return true
+                let outline=NSBezierPath(roundedRect:NSRect(x:0.75,y:1,width:pillWidth,height:18),xRadius:9,yRadius:9)
+                outline.lineWidth=1;outline.stroke()
+                (value as NSString).draw(at:NSPoint(x:27,y:(20-textSize.height)/2),withAttributes:attrs)
             }
-            length=width+5
-            button.toolTip=model.t("Bấm để dừng giữ sáng","Click to stop keeping screen on","点击停止保持亮屏")
+            let scale=min(18/max(1,symbol.size.width),16/max(1,symbol.size.height))
+            let w=symbol.size.width*scale,h=symbol.size.height*scale
+            symbol.draw(in:NSRect(x:7+(18-w)/2,y:(20-h)/2,width:w,height:h),from:.zero,operation:.sourceOver,fraction:1)
+            return true
         }
         image.isTemplate=true
-        statusTargetImage=image;statusTargetLength=length
+        statusTargetImage=image
+        button.toolTip=expanded ? model.t("Bấm để dừng giữ sáng","Click to stop keeping screen on","点击停止保持亮屏") : model.t("Bấm để bắt đầu giữ sáng","Click to keep screen on","点击保持亮屏")
         if changed && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !model.capture {
             animateStatus()
         }else if !statusIsAnimating{
             applyStatusTarget()
         }
     }
-    private func setStatusLength(_ length:CGFloat){
-        guard status.length != length else{return}
-        status.length=length
-        statusLengthChanges+=1
-    }
     private func applyStatusTarget(){
         guard let button=status?.button,let image=statusTargetImage else{return}
-        // Shrink only after the smaller image is installed; grow before installing the wider image.
-        if pixelLength(statusTargetLength)<pixelLength(status.length){
-            button.image=image;setStatusLength(statusTargetLength)
-        }else{
-            setStatusLength(statusTargetLength);button.image=image
-        }
+        button.image=image
         button.imagePosition = .imageOnly
     }
-    private func pixelLength(_ length:CGFloat)->CGFloat{
-        length<0 ? NSStatusBar.system.thickness : length
-    }
-    private func blurredStatus(_ source:NSImage,width:CGFloat,radius:CGFloat)->NSImage{
-        let canvas=NSSize(width:max(1,min(source.size.width,width-5)),height:source.size.height)
-        let composed=NSImage(size:canvas,flipped:false){rect in
-            let scale=min(1,rect.width/max(1,source.size.width))
-            let w=source.size.width*scale,h=source.size.height*scale
-            source.draw(in:NSRect(x:(rect.width-w)/2,y:(rect.height-h)/2,width:w,height:h),from:.zero,operation:.sourceOver,fraction:1)
-            return true
-        }
-        guard radius>0.03,let data=composed.tiffRepresentation,let input=CIImage(data:data) else{composed.isTemplate=true;return composed}
-        let scaledRadius=radius*input.extent.width/max(1,canvas.width)
+    private func blurredStatus(_ source:NSImage,input:CIImage?,radius:CGFloat)->NSImage{
+        guard radius>0.03,let input else{return source}
+        let scaledRadius=radius*input.extent.width/max(1,statusCanvasSize.width)
         let output=input.applyingFilter("CIGaussianBlur",parameters:[kCIInputRadiusKey:scaledRadius]).cropped(to:input.extent)
-        guard let cg=statusCIContext.createCGImage(output,from:input.extent) else{composed.isTemplate=true;return composed}
-        let image=NSImage(cgImage:cg,size:canvas);image.isTemplate=true;return image
+        guard let cg=statusCIContext.createCGImage(output,from:input.extent) else{return source}
+        let image=NSImage(cgImage:cg,size:statusCanvasSize);image.isTemplate=true;return image
     }
     private func animateStatus(){
         statusAnimation?.invalidate()
-        guard let button=status?.button,let old=button.image else{statusAnimation=nil;applyStatusTarget();return}
-        let oldLength=pixelLength(status.length)
+        guard let button=status?.button,let old=button.image,let target=statusTargetImage else{statusAnimation=nil;applyStatusTarget();return}
+        let oldInput=old.tiffRepresentation.flatMap{CIImage(data:$0)}
+        let targetInput=target.tiffRepresentation.flatMap{CIImage(data:$0)}
         let start=ProcessInfo.processInfo.systemUptime
-        let duration=0.28
-        var resized=false
-        var swappedAt:Double?
-        // AppKit lays out the menu bar asynchronously. Do not animate the status
-        // item length per frame: that allows the image to overdraw adjacent items.
-        // Blur old glyph, change native length once, then unblur the new glyph.
+        let duration=0.32
+        // Fixed native geometry and identical raster dimensions for every frame.
+        // Blur one image at a time. No resize, translate, crossfade or scaling.
         let timer=Timer(timeInterval:1.0/60.0,repeats:true){[weak self] timer in
             guard let self,let button=self.status?.button else{timer.invalidate();return}
-            let elapsed=ProcessInfo.processInfo.systemUptime-start
-            if elapsed<0.12 && !resized{
-                let t=CGFloat(max(0,min(1,elapsed/0.12)))
-                button.image=self.blurredStatus(old,width:oldLength,radius:1.45*t)
-                return
-            }
-            let target=self.statusTargetImage ?? old
-            let targetWidth=self.pixelLength(self.statusTargetLength)
-            if !resized {
-                // Compact image fits the old bounds before shrinking. On expand,
-                // keep the old narrow image until the new native layout has settled.
-                if targetWidth<oldLength{
-                    button.image=self.blurredStatus(target,width:targetWidth,radius:1.45)
-                }
-                self.setStatusLength(self.statusTargetLength)
-                resized=true;swappedAt=elapsed
-                return
-            }
-            let after=elapsed-(swappedAt ?? 0.12)
-            guard after>=0.033 else{return}
-            let p=max(0,min(1,(after-0.033)/0.12))
-            if p>=1 || elapsed>=duration+0.09 {
-                timer.invalidate();self.statusAnimation=nil;self.applyStatusTarget();return
-            }
-            button.image=self.blurredStatus(target,width:targetWidth,radius:1.45*CGFloat(1-p))
+            let p=max(0,min(1,(ProcessInfo.processInfo.systemUptime-start)/duration))
+            if p>=1{timer.invalidate();self.statusAnimation=nil;self.applyStatusTarget();return}
+            let phase=CGFloat(p<0.5 ? p*2 : (1-p)*2)
+            let eased=phase*phase*(3-2*phase)
+            button.image=self.blurredStatus(p<0.5 ? old : target,input:p<0.5 ? oldInput : targetInput,radius:2.0*eased)
         }
         statusAnimation=timer
         RunLoop.main.add(timer,forMode:.common)

@@ -1,7 +1,7 @@
 //go:build windows
 package main
 import("fmt";"os";"path/filepath";"regexp";"runtime";"strings";"syscall";"time";"unsafe")
-const appVersion="2.0.0-beta.21"
+const appVersion="2.0.0-beta.22"
 var powr=syscall.NewLazyDLL("powrprof.dll")
 type powerGUID struct{A uint32;B,C uint16;D [8]byte}
 var videoGroup=powerGUID{0x7516b95f,0xf776,0x4464,[8]byte{0x8c,0x53,0x06,0x16,0x7f,0x40,0xcc,0x99}}

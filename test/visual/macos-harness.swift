@@ -34,7 +34,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     await shot("01-idle")
     let powerFixture=MacPowerSnapshot.parse("Battery Power:\n displaysleep 5\n sleep 10\nAC Power:\n displaysleep 15\n sleep 30")
     check("power parse AC and battery",powerFixture.values == [5,15,10,30])
-    check("debug contains version",m.debugReport().contains("2.0.0-beta.21"))
+    check("debug contains version",m.debugReport().contains("2.0.0-beta.22"))
     let previousConfig=try! JSONDecoder().decode(Config.self,from:Data("{\"lang\":0,\"theme\":0,\"tasks\":[],\"history\":[]}".utf8))
     check("legacy config migration",previousConfig.accent==nil && Model.validateBackup(previousConfig))
     m.cfg.accent=2;m.cfg.zoom=110;m.cfg.sort=1
@@ -44,21 +44,24 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     await shot("01-power-and-dashboard")
     check("status menu detached by default",d.status.menu == nil && !d.statusExpanded)
     m.minutes="15";m.unlimited=false
-    let initialLengthChanges=d.statusLengthChanges
+    let initialLength=d.status.length
     let nativeGlyphSize=d.status.button?.image?.size
+    check("fixed menu slot allocated at launch",initialLength==d.statusSlotWidth && nativeGlyphSize==d.statusCanvasSize)
     d.toggleStatus()
     check("left-click starts assertion immediately",m.started != nil)
-    await pause(0.50)
+    var stableGeometry=true
+    for _ in 0..<20{await pause(0.025);stableGeometry = stableGeometry && d.status.length==initialLength && d.status.button?.image?.size==nativeGlyphSize}
     check("blur animation settles",!d.statusIsAnimating)
-    check("native menu length changes once when expanding",d.statusLengthChanges-initialLengthChanges==1)
-    check("left-click starts configured timer",d.statusExpanded && m.started != nil && m.end != nil && abs(m.end!.timeIntervalSince(m.started!)-900)<1 && d.status.length>NSStatusItem.squareLength && d.status.menu == nil)
+    check("all expansion frames keep identical slot and image size",stableGeometry)
+    check("left-click starts configured timer",d.statusExpanded && m.started != nil && m.end != nil && abs(m.end!.timeIntervalSince(m.started!)-900)<1 && d.status.length==initialLength && d.status.menu == nil)
     check("expanded countdown indicator",d.statusCountdown.hasPrefix("14:") || d.statusCountdown.hasPrefix("15:"))
     d.toggleStatus()
     check("second left-click releases assertion immediately",m.started==nil)
-    await pause(0.50)
-    check("native menu length changes once when collapsing",d.statusLengthChanges-initialLengthChanges==2)
-    check("compact native glyph size restored",d.status.button?.image?.size==nativeGlyphSize)
-    check("second left-click releases assertion and restores original icon",m.started==nil && m.end==nil && !d.statusExpanded && d.status.length==NSStatusItem.squareLength && d.status.menu == nil)
+    stableGeometry=true
+    for _ in 0..<20{await pause(0.025);stableGeometry = stableGeometry && d.status.length==initialLength && d.status.button?.image?.size==nativeGlyphSize}
+    check("all collapse frames keep identical slot and image size",stableGeometry)
+    check("original monitor canvas size restored",d.status.button?.image?.size==nativeGlyphSize)
+    check("second left-click releases assertion and restores original icon",m.started==nil && m.end==nil && !d.statusExpanded && d.status.length==initialLength && d.status.menu == nil)
     d.toggleStatus()
     check("third left-click restarts configured duration",m.started != nil && m.end != nil && abs(m.end!.timeIntervalSince(m.started!)-900)<1)
     d.toggleStatus();m.unlimited=true;d.toggleStatus()
@@ -66,11 +69,11 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     d.toggleStatus();m.unlimited=false
     m.start(1);m.end=Date().addingTimeInterval(-1);m.tick();d.refreshStatus()
     await pause(0.50)
-    check("expiry automatically restores compact status",!d.statusExpanded && d.status.length==NSStatusItem.squareLength)
+    check("expiry automatically restores compact status",!d.statusExpanded && d.status.length==initialLength)
     check("duration preferences persisted",m.cfg.durationMinutes==15 && m.cfg.keepUnlimited==false)
     d.toggleStatus();d.toggleStatus();d.toggleStatus();d.toggleStatus()
     await pause(0.50)
-    check("rapid toggles converge to compact state",m.started==nil && !d.statusIsAnimating && d.status.length==NSStatusItem.squareLength)
+    check("rapid toggles converge to compact state",m.started==nil && !d.statusIsAnimating && d.status.length==initialLength)
     m.minutes="60"
     d.menuWillOpen(d.statusMenu)
     check("right-click menu contains original five actions",d.statusMenu.items.count==5)
