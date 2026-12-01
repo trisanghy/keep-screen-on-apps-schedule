@@ -34,7 +34,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     await shot("01-idle")
     let powerFixture=MacPowerSnapshot.parse("Battery Power:\n displaysleep 5\n sleep 10\nAC Power:\n displaysleep 15\n sleep 30")
     check("power parse AC and battery",powerFixture.values == [5,15,10,30])
-    check("debug contains version",m.debugReport().contains("2.0.0-beta.23"))
+    check("debug contains version",m.debugReport().contains("2.0.0-beta.24"))
     let previousConfig=try! JSONDecoder().decode(Config.self,from:Data("{\"lang\":0,\"theme\":0,\"tasks\":[],\"history\":[]}".utf8))
     check("legacy config migration",previousConfig.accent==nil && Model.validateBackup(previousConfig))
     m.cfg.accent=2;m.cfg.zoom=110;m.cfg.sort=1
@@ -46,26 +46,28 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     m.minutes="15";m.unlimited=false
     let initialLength=d.status.length
     let nativeGlyphSize=d.status.button?.image?.size
-    check("fixed menu slot allocated at launch",initialLength==d.statusSlotWidth && nativeGlyphSize==d.statusCanvasSize)
+    check("compact menu slot allocated at launch",initialLength==d.statusSlotWidth && nativeGlyphSize==d.statusIdleCanvasSize && initialLength<40)
     d.toggleStatus()
     check("left-click starts assertion immediately",m.started != nil)
     var stableGeometry=true
-    for _ in 0..<20{await pause(0.025);stableGeometry = stableGeometry && d.status.length==initialLength && d.status.button?.image?.size==nativeGlyphSize}
+    for _ in 0..<20{await pause(0.025);stableGeometry = stableGeometry && abs(d.status.length-((d.status.button?.image?.size.width ?? 0)+d.statusPadding))<0.1}
     check("blur animation settles",!d.statusIsAnimating)
-    check("all expansion frames keep identical slot and image size",stableGeometry)
-    check("left-click starts configured timer",d.statusExpanded && m.started != nil && m.end != nil && abs(m.end!.timeIntervalSince(m.started!)-900)<1 && d.status.length==initialLength && d.status.menu == nil)
+    check("all expansion frames fit slot to image",stableGeometry)
+    check("left-click starts configured timer",d.statusExpanded && m.started != nil && m.end != nil && abs(m.end!.timeIntervalSince(m.started!)-900)<1 && d.status.length>initialLength && d.status.menu == nil)
     check("expanded countdown indicator",d.statusCountdown.hasPrefix("14:") || d.statusCountdown.hasPrefix("15:"))
     d.toggleStatus()
     check("second left-click releases assertion immediately",m.started==nil)
     stableGeometry=true
-    for _ in 0..<20{await pause(0.025);stableGeometry = stableGeometry && d.status.length==initialLength && d.status.button?.image?.size==nativeGlyphSize}
-    check("all collapse frames keep identical slot and image size",stableGeometry)
+    for _ in 0..<20{await pause(0.025);stableGeometry = stableGeometry && abs(d.status.length-((d.status.button?.image?.size.width ?? 0)+d.statusPadding))<0.1}
+    check("all collapse frames fit slot to image",stableGeometry)
     check("original monitor canvas size restored",d.status.button?.image?.size==nativeGlyphSize)
     check("second left-click releases assertion and restores original icon",m.started==nil && m.end==nil && !d.statusExpanded && d.status.length==initialLength && d.status.menu == nil)
     d.toggleStatus()
     check("third left-click restarts configured duration",m.started != nil && m.end != nil && abs(m.end!.timeIntervalSince(m.started!)-900)<1)
     d.toggleStatus();m.unlimited=true;d.toggleStatus()
     check("left-click respects configured unlimited mode",d.statusCountdown=="∞" && m.started != nil && m.end==nil && d.status.button?.image != nil)
+    await pause(0.50)
+    check("unlimited status fits compact pill",d.status.length>initialLength && d.status.length<60 && abs(d.status.length-((d.status.button?.image?.size.width ?? 0)+d.statusPadding))<0.1)
     d.toggleStatus();m.unlimited=false
     m.start(1);m.end=Date().addingTimeInterval(-1);m.tick();d.refreshStatus()
     await pause(0.50)
@@ -76,7 +78,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     check("rapid toggles converge to compact state",m.started==nil && !d.statusIsAnimating && d.status.length==initialLength)
     m.minutes="60"
     d.menuWillOpen(d.statusMenu)
-    check("right-click menu contains original five actions",d.statusMenu.items.count==5)
+    check("right-click menu contains original six actions",d.statusMenu.items.count==6)
     d.status.menu=d.statusMenu;d.menuDidClose(d.statusMenu)
     check("menu detaches after closing",d.status.menu == nil)
     for n in [15,30,60,120] {
@@ -149,7 +151,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     if let bytes=try? Data(contentsOf:m.url),let config=try? JSONDecoder().decode(Config.self,from:bytes){check("persistent settings and history",config.theme==0 && config.lang==0 && !config.history.isEmpty)}else{check("persistent settings",false)}
     // Test real AppKit menu construction and callbacks, not mouse automation.
     let menu=d.statusMenu;d.menuWillOpen(menu)
-    check("native menu bar item",d.status.button?.image != nil && menu.items.count==5)
+    check("native menu bar item",d.status.button?.image != nil && menu.items.count==6)
     d.start();check("menu start",m.started != nil && m.end==nil);m.tab=0;await shot("35-menu-start")
     d.stop();check("menu stop",m.started==nil)
     _=d.windowShouldClose(d.window);check("hide window without quitting",!d.window.isVisible)

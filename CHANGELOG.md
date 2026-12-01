@@ -1,3 +1,7 @@
+## 2.0.0-beta.24
+
+- macOS: fit menu bar status width to visible content in idle, unlimited and timed modes. Resize at the peak of blur; keep in-window tab transition unchanged. Update status geometry tests.
+
 ## 2.0.0-beta.23
 
 - macOS: restore the original Beta 18 in-window tab transition (360 ms ease-in-out opacity, respecting Reduce Motion). Remove tab-specific blur state and delayed tab switching. Keep the fixed-width menu-bar icon and its independent blur-only effect from Beta 22 unchanged.
