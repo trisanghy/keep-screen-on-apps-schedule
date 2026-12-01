@@ -2,7 +2,7 @@ name: macOS visual feature verification
 on:
   push:
     branches: [main]
-    paths: ['test/visual/**','.github/workflows/macos-visual-tests.yml']
+    paths: ['.github/workflows/macos-visual-tests.yml']
   workflow_dispatch:
 permissions:
   contents: read

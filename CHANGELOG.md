@@ -1,3 +1,10 @@
+# Changelog
+
+## 2.0.0 (Stable)
+
+- Native Go/Win32 and SwiftUI/AppKit, responsive dashboard, power settings, task scheduling with warning 60 seconds before deadline, bulk management, backup/restore, debug, localization and menu-bar countdown.
+- Stable release is gated on native builds, integration and visual feature checks on Windows x64 and macOS. ARM64 Windows and Intel Mac binaries are built; physical power actions, login and menu-bar compositor remain device-validation items.
+
 ## 2.0.0-beta.25
 
 - macOS: responsive Windows-style wide dashboard at 1180×710 content points. Vertical navigation; 59/41 screen timer and controls columns; task form/upcoming schedules beside status/history; two-column settings. Compact layout retained. Native title bar no longer overlaps header, native fullscreen supported. Added actual wide-window screenshots and breakpoint/titlebar checks. Menu bar behavior and scheduler logic unchanged.
@@ -55,7 +62,6 @@
 
 - Windows: DPI-aware task toolbar sizing, icon and label alignment, full-width schedule search with stable task IDs and Vietnamese accent folding, richer task rows with repeat and application icons, dashboard quick awake/stop and live pending count.
 
-# Changelog
 
 ## 2.0.0-beta.11
 

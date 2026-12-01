@@ -22,5 +22,6 @@ once('.environment(\.colorScheme,dark ? .dark : .light)', '''.environment(\\.col
             default: break
             }
         }''')
+once('window=NSWindow(contentRect:', 'window=VisualWindow(contentRect:')
 once('let app=NSApplication.shared\nlet delegate=Delegate()\napp.delegate=delegate\napp.setActivationPolicy(.regular)\napp.run()\n','')
 (out/'main.swift').write_text(s+'\n'+(root/'test/visual/macos-harness.swift').read_text())

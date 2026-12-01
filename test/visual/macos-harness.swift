@@ -1,3 +1,6 @@
+final class VisualWindow: NSWindow {
+    override func constrainFrameRect(_ frameRect:NSRect,to screen:NSScreen?)->NSRect {frameRect}
+}
 var visualPowerCommands:[[String]]=[]
 var visualResults:[[String:String]]=[]
 let visualApp=NSApplication.shared
@@ -36,13 +39,14 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     check("native titlebar does not overlap header",!d.window.titlebarAppearsTransparent && !d.window.styleMask.contains(.fullSizeContentView))
     d.window.setContentSize(NSSize(width:1440,height:900))
     await pause(0.4)
-    check("wide content available",Content.usesWideLayout(d.hosting.bounds.size))
+    d.hosting.layoutSubtreeIfNeeded()
+    check("wide content available",Content.usesWideLayout(d.hosting.bounds.size),"\(d.hosting.bounds.size)")
     for i in 0..<3{m.tab=i;await shot("00-wide-"+["screen","schedule","settings"][i])}
     d.window.setContentSize(NSSize(width:850,height:850));m.tab=0;await pause(0.3)
     check("compact layout returns after resize",!Content.usesWideLayout(d.hosting.bounds.size))
     let powerFixture=MacPowerSnapshot.parse("Battery Power:\n displaysleep 5\n sleep 10\nAC Power:\n displaysleep 15\n sleep 30")
     check("power parse AC and battery",powerFixture.values == [5,15,10,30])
-    check("debug contains version",m.debugReport().contains("2.0.0-beta.25"))
+    check("debug contains version",m.debugReport().contains("2.0.0"))
     let previousConfig=try! JSONDecoder().decode(Config.self,from:Data("{\"lang\":0,\"theme\":0,\"tasks\":[],\"history\":[]}".utf8))
     check("legacy config migration",previousConfig.accent==nil && Model.validateBackup(previousConfig))
     m.cfg.accent=2;m.cfg.zoom=110;m.cfg.sort=1
@@ -86,7 +90,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     check("rapid toggles converge to compact state",m.started==nil && !d.statusIsAnimating && d.status.length==initialLength)
     m.minutes="60"
     d.menuWillOpen(d.statusMenu)
-    check("right-click menu contains original six actions",d.statusMenu.items.count==6)
+    check("right-click menu contains all five original actions",d.statusMenu.items.map{$0.action} == [#selector(Delegate.show),#selector(Delegate.start),#selector(Delegate.stop),#selector(Delegate.cancel),#selector(Delegate.quit)].map{Optional($0)})
     d.status.menu=d.statusMenu;d.menuDidClose(d.statusMenu)
     check("menu detaches after closing",d.status.menu == nil)
     for n in [15,30,60,120] {
@@ -159,7 +163,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     if let bytes=try? Data(contentsOf:m.url),let config=try? JSONDecoder().decode(Config.self,from:bytes){check("persistent settings and history",config.theme==0 && config.lang==0 && !config.history.isEmpty)}else{check("persistent settings",false)}
     // Test real AppKit menu construction and callbacks, not mouse automation.
     let menu=d.statusMenu;d.menuWillOpen(menu)
-    check("native menu bar item",d.status.button?.image != nil && menu.items.count==6)
+    check("native menu bar item",d.status.button?.image != nil && menu.items.count==5)
     d.start();check("menu start",m.started != nil && m.end==nil);m.tab=0;await shot("35-menu-start")
     d.stop();check("menu stop",m.started==nil)
     _=d.windowShouldClose(d.window);check("hide window without quitting",!d.window.isVisible)

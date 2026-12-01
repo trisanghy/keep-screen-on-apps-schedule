@@ -41,7 +41,7 @@ func setup(){
  call(cc,"InitCommonControls");font=makeFont(16,500);titleFont=makeFont(25,700);smallFont=makeFont(13,400);timerFont=makeFont(62,700);sectionFont=makeFont(18,650)
  label(1,-1,"Keep Screen On","Keep Screen On","Keep Screen On",86,18,460,34);send(1,0x30,titleFont,1)
  label(5,-1,"A P P S   S C H E D U L E","A P P S   S C H E D U L E","A P P S   S C H E D U L E",88,52,380,20);send(5,0x30,smallFont,1)
- label(6,-1,"NATIVE  /  2.0 β25","NATIVE  /  2.0 β25","NATIVE  /  2.0 β25",445,32,145,22);send(6,0x30,smallFont,1)
+ label(6,-1,"NATIVE  /  2.0.0","NATIVE  /  2.0.0","NATIVE  /  2.0.0",445,32,145,22);send(6,0x30,smallFont,1)
  button(80,-1,"","","",610,18,44,38);button(81,-1,"","","",656,18,44,38);button(82,-1,"","","",702,18,44,38);call(u,"SetWindowTextW",controls[80],w("Minimize"));call(u,"SetWindowTextW",controls[81],w("Maximize / Restore"));call(u,"SetWindowTextW",controls[82],w("Close"))
  button(2,-1,"Màn hình","Screen","屏幕",28,84,234,44);button(3,-1,"Lịch tác vụ","Schedules","计划任务",269,84,234,44);button(4,-1,"Cài đặt","Settings","设置",510,84,234,44)
  control(10,0,"STATIC",[3]string{"Chưa bật giữ sáng","Screen awake is off","亮屏已关闭"},42,169,688,32,0xD)
