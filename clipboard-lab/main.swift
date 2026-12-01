@@ -7,7 +7,7 @@ import CryptoKit
 import UniformTypeIdentifiers
 
 enum BuildInfo {
-    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.5"
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.6"
     static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "local"
     static let commit = Bundle.main.object(forInfoDictionaryKey: "OpenClipboardCommit") as? String ?? "local"
     static var label: String { "v\(version) · build \(build) · \(commit)" }
@@ -85,6 +85,9 @@ struct Clip: Codable, Identifiable, Hashable {
     var bundle: String
     var title = ""
     var favorite = false
+    var pinnedAt: Date? = nil
+    var isPinned: Bool { pinnedAt != nil }
+    var canEditText: Bool { files.isEmpty && kind != "Image" && (first(.string) != nil || first(.rtf) != nil || first(.html) != nil || first(.URL) != nil) }
     var updated = Date()
     var fingerprint: String {
         var hash = SHA256()
@@ -190,7 +193,16 @@ final class Store: ObservableObject {
     @Published var accentName = UserDefaults.standard.string(forKey: "accentName") ?? "Theme" { didSet { defaults.set(accentName, forKey: "accentName") } }
     static let vi: [String: String] = [
         "Notes": "Ghi chú",
-        "Pin note": "Ghim ghi chú",
+        "Pin note": "Ghim lên đầu",
+        "Unpin": "Bỏ ghim",
+        "Open floating window": "Mở trong cửa sổ nổi",
+        "Edit content": "Sửa nội dung",
+        "Edit clipping": "Sửa nội dung clipboard",
+        "Editing saves plain text; original formatting will be removed.": "Khi lưu thay đổi, nội dung sẽ thành văn bản thuần và mất định dạng cũ.",
+        "Unable to save edited content; it may duplicate another item.": "Không lưu được nội dung sửa; có thể bị trùng với mục khác.",
+        "Content saved": "Đã lưu nội dung",
+        "Pinned to top": "Đã ghim lên đầu",
+        "Unpinned": "Đã bỏ ghim",
         "New note": "Ghi chú mới",
         "Note title": "Tiêu đề ghi chú",
         "Note color": "Màu ghi chú",
@@ -242,14 +254,14 @@ final class Store: ObservableObject {
         "Focus search": "Tìm kiếm",
         "Rename selected": "Đổi tên mục đã chọn",
         "Delete selected": "Xóa mục đã chọn",
-        "Clear non-favorites": "Xóa mục không yêu thích",
+        "Clear non-favorites": "Xóa mục thường (giữ ghim và yêu thích)",
         "Quit Open Clipboard Pro": "Thoát Open Clipboard Pro",
         "Rename clipping": "Đổi tên mục",
         "Label": "Tên",
         "Cancel": "Hủy",
         "Save": "Lưu",
         "Delete selected clippings?": "Xóa các mục đã chọn?",
-        "Clear non-favorite history?": "Xóa lịch sử không yêu thích?",
+        "Clear non-favorite history?": "Xóa lịch sử thường? Mục ghim và yêu thích được giữ lại.",
         "Done": "Xong",
         "Reveal": "Hiện trong Finder",
         "Open": "Mở",
@@ -396,7 +408,7 @@ final class Store: ObservableObject {
         if let id = fingerprints[fp], let i = clips.firstIndex(where: { $0.id == id }) { c = clips.remove(at: i); c.date = Date(); c.updated = Date(); c.app = front?.localizedName ?? c.app; c.bundle = bundle }
         clips.insert(c, at: 0); fingerprints[fp] = c.id; prune(); status = "Captured \(c.kind)"; save()
     }
-    func prune() { if limit > 0 { var n = 0; clips = clips.filter { c in if c.favorite { return true }; n += 1; if n > limit { fingerprints.removeValue(forKey: c.fingerprint); return false }; return true } } }
+    func prune() { if limit > 0 { var n = 0; clips = clips.filter { c in if c.favorite || c.isPinned { return true }; n += 1; if n > limit { fingerprints.removeValue(forKey: c.fingerprint); return false }; return true } } }
     func save() {
         pendingSave?.cancel(); let a = Archive(clips: clips, deleted: tombstones); let url = archiveURL
         let work = DispatchWorkItem { do { let data = try JSONEncoder().encode(a); try data.write(to: url, options: .atomic); try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path) } catch { DispatchQueue.main.async { [weak self] in self?.error = "Save failed: \(error.localizedDescription)" } } }
@@ -404,6 +416,24 @@ final class Store: ObservableObject {
     }
     func flush() { pendingSave?.cancel(); let a = Archive(clips: clips, deleted: tombstones); let url = archiveURL; disk.sync { if let data = try? JSONEncoder().encode(a) { try? data.write(to: url, options: .atomic); try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path) } } }
     func favorite(_ ids: Set<UUID>) { let target = !clips.filter { ids.contains($0.id) }.allSatisfy(\.favorite); for i in clips.indices where ids.contains(clips[i].id) { clips[i].favorite = target; clips[i].updated = Date() }; prune(); save() }
+    func togglePin(_ id: UUID) {
+        guard let i = clips.firstIndex(where: { $0.id == id }) else { return }
+        let now = Date()
+        clips[i].pinnedAt = clips[i].isPinned ? nil : now
+        clips[i].updated = now
+        status = clips[i].isPinned ? "Pinned to top" : "Unpinned"
+        prune(); save()
+    }
+    func editText(_ id: UUID, _ value: String) -> Bool {
+        guard let i = clips.firstIndex(where: { $0.id == id }), clips[i].canEditText, !value.isEmpty else { return false }
+        if clips[i].text == value { return true }
+        var replacement = clips[i]
+        replacement.items = [Payload(formats: [NSPasteboard.PasteboardType.string.rawValue: Data(value.utf8)])]
+        if clips.contains(where: { $0.id != id && $0.fingerprint == replacement.fingerprint }) { return false }
+        replacement.updated = Date()
+        clips[i] = replacement
+        rebuildIndex(); save(); status = "Content saved"; return true
+    }
     func rename(_ id: UUID, _ title: String) { if let i = clips.firstIndex(where: { $0.id == id }) { clips[i].title = title; clips[i].updated = Date(); save() } }
     func delete(_ ids: Set<UUID>) { for c in clips where ids.contains(c.id) { tombstones[c.id] = Date(); fingerprints.removeValue(forKey: c.fingerprint) }; clips.removeAll { ids.contains($0.id) }; queue.removeAll { ids.contains($0) }; save() }
     func addQueue(_ ids: [UUID]) { queue.append(contentsOf: ids); status = "Queue: \(queue.count)" }
@@ -552,6 +582,7 @@ struct MainView: View {
     @State private var preview: Clip?
     @State private var settings = false
     @State private var showNotes = false
+    @State private var editingClip: Clip?
     @State private var rename = false
     @State private var label = ""
     @State private var confirm = false
@@ -563,9 +594,11 @@ struct MainView: View {
             (sourceFilter.isEmpty || c.app == sourceFilter) && (dateFilter == "Any time" || (dateFilter == "Today" && Calendar.current.isDateInToday(c.date)) || (dateFilter == "Last 7 days" && c.date >= Date().addingTimeInterval(-7 * 86400))) && (tab == "All" || (tab == "Favorites" && c.favorite) || (tab == "Queue" && store.queue.contains(c.id))) && (filter == "All types" || c.kind == filter) && (q.isEmpty || [c.title,c.text,c.app,c.summary,c.kind].contains(where: { $0.range(of: q, options: [.caseInsensitive,.diacriticInsensitive]) != nil }))
         }
         if tab == "Queue" { return matching.sorted { (store.queue.firstIndex(of: $0.id) ?? Int.max) < (store.queue.firstIndex(of: $1.id) ?? Int.max) } }
-        if sortOrder == "Oldest" { return matching.sorted { $0.date < $1.date } }
-        if sortOrder == "A–Z" { return matching.sorted { $0.summary.localizedStandardCompare($1.summary) == .orderedAscending } }
-        return matching
+        let pinned = matching.filter(\.isPinned).sorted { ($0.pinnedAt ?? .distantPast) > ($1.pinnedAt ?? .distantPast) }
+        let normal = matching.filter { !$0.isPinned }
+        if sortOrder == "Oldest" { return pinned + normal.sorted { $0.date < $1.date } }
+        if sortOrder == "A–Z" { return pinned + normal.sorted { $0.summary.localizedStandardCompare($1.summary) == .orderedAscending } }
+        return pinned + normal
     }
     var selected: [Clip] { let s = results.filter { selection.contains($0.id) }; return s.isEmpty ? Array(results.prefix(1)) : s }
     var current: Clip? { selected.first }
@@ -600,7 +633,8 @@ struct MainView: View {
                 action("eye", store.tr("Preview")) { preview = current }.disabled(current == nil)
                 action("star", store.tr("Favorite")) { store.favorite(Set(selected.map(\.id))) }.disabled(current == nil)
                 action("text.badge.plus", store.tr("Queue")) { store.addQueue(selected.reversed().map(\.id)) }.disabled(current == nil)
-                action("pin", store.tr("Pin note")) { if let c = current { store.newNote(c) } }.disabled(current == nil)
+                action(current?.isPinned == true ? "pin.slash" : "pin", store.tr(current?.isPinned == true ? "Unpin" : "Pin note")) { if let c = current { store.togglePin(c.id) } }.disabled(current == nil)
+                action("macwindow", store.tr("Open floating window")) { if let c = current { store.newNote(c) } }.disabled(current == nil)
             }.padding(.horizontal, 12)
             Divider()
             HStack(spacing: 4) { nav("All","tray.full",store.clips.count); nav("Favorites","star",store.clips.filter(\.favorite).count); nav("Queue","list.number",store.queue.count) }.padding(.horizontal, 12).padding(.top, 10)
@@ -613,17 +647,11 @@ struct MainView: View {
             if tab == "Queue" { HStack { Text("\(store.queue.count) queued • oldest selected first").font(.caption).foregroundStyle(.secondary); Spacer(); Button(store.tr("Paste next")) { store.next() }; Button(store.tr("Clear")) { store.queue.removeAll() } }.padding(.horizontal, 14).padding(.bottom, 8) }
             if results.isEmpty { VStack(spacing: 10) { Spacer(); Image(systemName: search.isEmpty ? "clipboard" : "magnifyingglass").font(.system(size: 38, weight: .light)).foregroundStyle(.secondary); Text(store.tr(search.isEmpty ? "No clippings yet" : "No matching clippings")).font(.headline); Text(store.tr(search.isEmpty ? "Copy text, an image or files to get started." : "Try another search or filter.")).font(.caption).foregroundStyle(.secondary); Spacer() }.frame(maxWidth: .infinity) }
             else { List(selection: $selection) { ForEach(results) { c in
-                ClipRow(clip: c, size: store.rowSize, fontSize: store.fontSize, kindLabel: store.tr(c.kind), language: store.language).tag(c.id).contentShape(Rectangle()).simultaneousGesture(
-                    TapGesture(count: 2).exclusively(before: TapGesture(count: 1)).onEnded { action in
-                        switch action {
-                        case .first: selection = [c.id]; store.paste(c)
-                        case .second:
-                            if NSApp.currentEvent?.modifierFlags.contains(.command) != true && NSApp.currentEvent?.modifierFlags.contains(.shift) != true { selection = [c.id] }
-                            store.copy(c)
-                        }
-                    }
-                ).contextMenu {
-                    Button(store.tr("Copy")) { store.copy(c) }; Button(store.tr("Direct paste")) { store.paste(c) }; Button(store.tr("Paste as plain text")) { store.paste(c, forcePlain: true) }.disabled(c.text.isEmpty); Button(store.tr("Copy trimmed text")) { store.copyTransformed(c.text.trimmingCharacters(in: .whitespacesAndNewlines)) }.disabled(c.text.isEmpty); Button(store.tr("Copy uppercase")) { store.copyTransformed(c.text.uppercased()) }.disabled(c.text.isEmpty); Button(store.tr("Copy lowercase")) { store.copyTransformed(c.text.lowercased()) }.disabled(c.text.isEmpty); Button(store.tr("Preview")) { preview = c }; Button(store.tr("Pin note")) { store.newNote(c) }; Divider(); Button(store.tr(c.favorite ? "Remove favorite" : "Add favorite")) { store.favorite([c.id]) }; Button(store.tr("Rename")) { selection = [c.id]; label = c.title; rename = true }; Button(store.tr("Add to serial queue")) { store.addQueue([c.id]) }; Divider(); Button(store.tr("Delete"), role: .destructive) { selection = [c.id]; confirm = true }
+                ClipInteractiveRow(clip: c, store: store, onSingle: {
+                    if NSApp.currentEvent?.modifierFlags.contains(.command) != true && NSApp.currentEvent?.modifierFlags.contains(.shift) != true { selection = [c.id] }
+                    store.copy(c)
+                }, onDouble: { selection = [c.id]; store.paste(c) }).tag(c.id).contextMenu {
+                    Button(store.tr("Copy")) { store.copy(c) }; Button(store.tr("Direct paste")) { store.paste(c) }; Button(store.tr("Paste as plain text")) { store.paste(c, forcePlain: true) }.disabled(c.text.isEmpty); Button(store.tr("Copy trimmed text")) { store.copyTransformed(c.text.trimmingCharacters(in: .whitespacesAndNewlines)) }.disabled(c.text.isEmpty); Button(store.tr("Copy uppercase")) { store.copyTransformed(c.text.uppercased()) }.disabled(c.text.isEmpty); Button(store.tr("Copy lowercase")) { store.copyTransformed(c.text.lowercased()) }.disabled(c.text.isEmpty); Button(store.tr("Preview")) { preview = c }; Button(store.tr("Edit content")) { editingClip = c }.disabled(!c.canEditText); Button(store.tr(c.isPinned ? "Unpin" : "Pin note")) { store.togglePin(c.id) }; Button(store.tr("Open floating window")) { store.newNote(c) }; Divider(); Button(store.tr(c.favorite ? "Remove favorite" : "Add favorite")) { store.favorite([c.id]) }; Button(store.tr("Rename")) { selection = [c.id]; label = c.title; rename = true }; Button(store.tr("Add to serial queue")) { store.addQueue([c.id]) }; Divider(); Button(store.tr("Delete"), role: .destructive) { selection = [c.id]; confirm = true }
                 }
             } }.listStyle(.inset).scrollContentBackground(.hidden).onDeleteCommand { if current != nil { confirm = true } } }
             Divider()
@@ -632,11 +660,12 @@ struct MainView: View {
         .background(Button("") { if let c = current { store.paste(c) } }.keyboardShortcut(.return, modifiers: []).opacity(0).frame(width: 0,height: 0))
 
         .sheet(item: $preview) { c in PreviewView(clip: c, store: store) }
+        .sheet(item: $editingClip) { c in ClipEditView(clip: c, store: store) }
         .sheet(isPresented: $settings) { SettingsView(store: store) }
         .sheet(isPresented: $showNotes) { NoteListView(store: store) }
         .sheet(isPresented: $rename) { VStack(alignment: .leading, spacing: 14) { Text(store.tr("Rename clipping")).font(.headline); TextField(store.tr("Label"), text: $label); HStack { Spacer(); Button(store.tr("Cancel")) { rename = false }; Button(store.tr("Save")) { if let c = current { store.rename(c.id, label) }; rename = false }.keyboardShortcut(.defaultAction) } }.padding(24).frame(width: 340) }
         .alert(store.tr("Delete selected clippings?"), isPresented: $confirm) { Button(store.tr("Cancel"), role: .cancel) {}; Button(store.tr("Delete"), role: .destructive) { store.delete(Set(selected.map(\.id))); selection = [] } } message: { Text("This removes \(selected.count) item(s) from local history.") }
-        .alert(store.tr("Clear non-favorite history?"), isPresented: $clearHistory) { Button(store.tr("Cancel"), role: .cancel) {}; Button(store.tr("Clear"), role: .destructive) { store.delete(Set(store.clips.filter { !$0.favorite }.map(\.id))) } }
+        .alert(store.tr("Clear non-favorite history?"), isPresented: $clearHistory) { Button(store.tr("Cancel"), role: .cancel) {}; Button(store.tr("Clear"), role: .destructive) { store.delete(Set(store.clips.filter { !$0.favorite && !$0.isPinned }.map(\.id))) } }
         .alert("Open Clipboard Pro", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) { Button("OK") { store.error = nil } } message: { Text(store.error ?? "") }
         .onChange(of: tab) { _ in selection = [] }.onChange(of: search) { _ in selection = [] }.onChange(of: filter) { _ in selection = [] }
     }
@@ -710,6 +739,58 @@ struct PinnedNoteView: View {
             Button(store.tr("Cancel"),role:.cancel) {}
             Button(store.tr("Delete"),role:.destructive) { store.controller?.deleteNote(id) }
         }
+    }
+}
+struct ClipInteractiveRow: View {
+    let clip: Clip
+    @ObservedObject var store: Store
+    let onSingle: () -> Void
+    let onDouble: () -> Void
+    @State private var hovering = false
+    var body: some View {
+        HStack(spacing: 5) {
+            ClipRow(clip: clip, size: store.rowSize, fontSize: store.fontSize, kindLabel: store.tr(clip.kind), language: store.language)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .simultaneousGesture(TapGesture(count: 2).exclusively(before: TapGesture(count: 1)).onEnded { action in
+                    switch action { case .first: onDouble(); case .second: onSingle() }
+                })
+            Button { store.togglePin(clip.id) } label: {
+                Image(systemName: clip.isPinned ? "pin.fill" : "pin")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(clip.isPinned ? store.themeAccent : Color.secondary)
+                    .frame(width: 28, height: 32)
+                    .contentShape(Rectangle())
+            }.buttonStyle(.borderless)
+                .opacity(hovering || clip.isPinned ? 1 : 0)
+                .allowsHitTesting(hovering || clip.isPinned)
+                .help(store.tr(clip.isPinned ? "Unpin" : "Pin note"))
+                .accessibilityLabel(store.tr(clip.isPinned ? "Unpin" : "Pin note"))
+        }.contentShape(Rectangle()).onHover { hovering = $0 }
+    }
+}
+struct ClipEditView: View {
+    let clip: Clip
+    @ObservedObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var content: String
+    @State private var failed = false
+    init(clip: Clip, store: Store) {
+        self.clip = clip; self.store = store
+        _content = State(initialValue: clip.text)
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(store.tr("Edit clipping")).font(.headline)
+            TextEditor(text: $content).font(.system(size: store.fontSize)).frame(minHeight: 180).border(Color.secondary.opacity(0.3))
+            if clip.kind == "Rich text" { Text(store.tr("Editing saves plain text; original formatting will be removed.")).font(.caption).foregroundStyle(.secondary) }
+            if failed { Text(store.tr("Unable to save edited content; it may duplicate another item.")).font(.caption).foregroundStyle(.red) }
+            HStack {
+                Spacer()
+                Button(store.tr("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(store.tr("Save")) { if store.editText(clip.id, content) { dismiss() } else { failed = true } }.disabled(content.isEmpty)
+            }
+        }.padding(20).frame(minWidth: 400, minHeight: 300).tint(store.themeAccent)
     }
 }
 struct ClipRow: View {

@@ -1,3 +1,9 @@
+# 0.2.6 macOS Preview
+- Separate pin-to-top from floating notes. Hover over any clipboard row to show its pin button; pinned items retain purple pin indicator and are ordered most recently pinned first in history/favorites, independent of sort. Queue retains serial order. Pins persist in history and are protected from automatic pruning and bulk clear. Optional pinnedAt preserves backward decoding.
+- Context menu Edit content opens a text editor for text/RTF/HTML/URL items, saves changed contents as plain text, preserves ID, favorite, pin and creation date, rejects duplicate payloads. No image/file editing.
+- Toolbar and context menu Open floating window retain prior editable desktop note feature and manager; notes remain independent copies.
+- CI and interactive verification pending; macOS only.
+
 # 0.2.5 macOS Preview
 - Pin a clipboard item as an editable independent desktop note (toolbar or context menu); create blank notes from note manager or tray menu.
 - Floating native panels, resize, move, six paper colors, toggle always-on-top, copy note text or image, hide/reopen, confirmed delete. File paths are stored as text; images up to 10 MiB per note, larger images fall back to summary.
