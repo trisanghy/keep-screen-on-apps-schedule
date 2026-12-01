@@ -27,7 +27,7 @@ jobs:
             assets/icon.ico
             assets/icon.icns
   windows:
-    needs: icons
+    needs: [icons, macos]
     runs-on: windows-latest
     strategy:
       fail-fast: false
