@@ -1,3 +1,7 @@
+## 2.0.0-beta.19
+
+- macOS: left click on menu bar now toggles the actual keep-awake assertion, starts the selected duration or unlimited mode, releases assertion on next click, and automatically returns to compact icon on expiration. Remembers the last valid duration and unlimited preference. Right-click menu unchanged. Tab transitions use a short blur-only effect without crossfade, respecting Reduce Motion. Added regression tests for timer, unlimited, stop, restart and expiration.
+
 ## 2.0.0-beta.18
 
 - macOS: schedule search/sort/multi-select, inline run/edit/delete, expanded scrollable history, copy debug, quick status card, backup and restore, accent options, window sizing, opt-in notifications, native application discovery, 360ms transitions and macOS power timeout editor with administrator confirmation. Menu bar behavior retained.

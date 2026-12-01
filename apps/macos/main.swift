@@ -25,12 +25,20 @@ struct Config: Codable {
     var sort: Int? = nil
     var notify: Bool? = nil
     var stats: ResultStats? = nil
+    var durationMinutes: Int? = nil
+    var keepUnlimited: Bool? = nil
 }
 final class Model: ObservableObject {
     @Published var cfg = Config()
     @Published var tab = 0
-    @Published var minutes = "60"
-    @Published var unlimited = false
+    @Published var minutes = "60" {
+        didSet {
+            if let n=Int(minutes),(1...10080).contains(n),cfg.durationMinutes != n {cfg.durationMinutes=n;save()}
+        }
+    }
+    @Published var unlimited = false {
+        didSet {if cfg.keepUnlimited != unlimited {cfg.keepUnlimited=unlimited;save()}}
+    }
     @Published var action = 0
     @Published var appPath = ""
     @Published var when = Date().addingTimeInterval(3600)
@@ -62,6 +70,8 @@ final class Model: ObservableObject {
         if !capture, let d = try? Data(contentsOf: url), let v = try? JSONDecoder().decode(Config.self, from: d) { cfg = v }
         if !(0...2).contains(cfg.lang) { cfg.lang = 0 }
         if !(0...2).contains(cfg.theme) { cfg.theme = 0 }; cfg.tasks = cfg.tasks.filter { (0...4).contains($0.action) && (0...2).contains($0.repeatMode) }
+        if let n=cfg.durationMinutes,(1...10080).contains(n){minutes=String(n)}
+        unlimited=cfg.keepUnlimited ?? false
         if !capture { login = SMAppService.mainApp.status == .enabled }
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
     }
@@ -214,6 +224,8 @@ struct Content: View {
     @State private var copied=false
     @State private var confirmImport=false
     @State private var importedConfig: Config?
+    @State private var tabBlur: CGFloat = 0
+    @State private var tabAnimationID = UUID()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var dark: Bool { m.cfg.theme == 2 ? systemScheme == .dark : m.cfg.theme == 0 }
     var accent: Color { macAccent(m.cfg.accent ?? 0) }
@@ -231,13 +243,13 @@ struct Content: View {
             if let p=m.pending { warning(p) }
             ScrollView {
                 VStack(alignment:.leading,spacing:15) {
-                    Group { if m.tab == 0 { screen } else if m.tab == 1 { schedule } else { settings } }.transition(.opacity)
+                    Group { if m.tab == 0 { screen } else if m.tab == 1 { schedule } else { settings } }.transition(.identity)
                     if !m.error.isEmpty {
                         HStack { Image(systemName:"exclamationmark.circle");Text(m.error).font(.callout);Spacer();Button { m.error="" } label:{Image(systemName:"xmark")}.buttonStyle(.plain) }
                             .foregroundStyle(dark ? Color.orange : Color(red:0.65,green:0.21,blue:0.1)).padding(12).background(field,in:RoundedRectangle(cornerRadius:10))
                     }
                 }.padding(2)
-            }
+            }.blur(radius:tabBlur)
             HStack(spacing:7) {
                 Image(systemName:"info.circle")
                 Text(m.t("Đóng cửa sổ để chạy nền. Điều khiển nhanh từ thanh menu.","Runs in the background. Use the menu bar for quick control.","关闭窗口后继续运行，可通过菜单栏快速控制。"))
@@ -267,17 +279,28 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text("NATIVE  /  2.0 β18").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text("NATIVE  /  2.0 β19").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
         HStack(spacing:5) {
             ForEach(0..<3) { i in
-                Button { withAnimation(reduceMotion ? nil : .easeInOut(duration:0.36)){m.tab=i} } label: {
+                Button {switchTab(i)} label: {
                     Label(tabs[i],systemImage:["display","calendar","gearshape"][i]).frame(maxWidth:.infinity)
                 }.buttonStyle(CoffeeButton(selected:m.tab==i,prominent:m.tab==i,dark:dark))
             }
         }.padding(4).background(field,in:RoundedRectangle(cornerRadius:15)).overlay(RoundedRectangle(cornerRadius:15).strokeBorder(edge,lineWidth:1))
+    }
+    func switchTab(_ next:Int){
+        guard next != m.tab else{return}
+        let id=UUID();tabAnimationID=id
+        var tx=Transaction(animation:nil);tx.disablesAnimations=true
+        withTransaction(tx){tabBlur=reduceMotion ? 0 : 7;m.tab=next}
+        guard !reduceMotion else{return}
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.025){
+            guard tabAnimationID==id else{return}
+            withAnimation(.easeOut(duration:0.20)){tabBlur=0}
+        }
     }
     func card<V:View>(@ViewBuilder _ content:()->V) -> some View {
         VStack(alignment:.leading,spacing:12,content:content)
@@ -539,7 +562,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.0-beta.18","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.0-beta.19","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
@@ -552,7 +575,7 @@ extension Model{
     func exportConfig(){let p=NSSavePanel();p.nameFieldStringValue="keep-screen-on-backup.json";guard p.runModal() == .OK,let u=p.url else{return};do{try JSONEncoder().encode(cfg).write(to:u,options:.atomic)}catch{self.error=error.localizedDescription}}
     static func validateBackup(_ x:Config)->Bool{(0...2).contains(x.lang) && (0...2).contains(x.theme) && x.tasks.count<=200 && Set(x.tasks.map{$0.id}).count==x.tasks.count && x.tasks.allSatisfy{(0...4).contains($0.action) && (0...2).contains($0.repeatMode) && ($0.action>=2 || ($0.path.hasPrefix("/") && $0.path.hasSuffix(".app")))}}
     func readBackup()->Config?{let p=NSOpenPanel();p.canChooseDirectories=false;p.allowsMultipleSelection=false;guard p.runModal() == .OK,let u=p.url else{return nil};do{let d=try Data(contentsOf:u);guard d.count<=4*1024*1024 else{throw CocoaError(.fileReadTooLarge)};let x=try JSONDecoder().decode(Config.self,from:d);guard Self.validateBackup(x) else{throw CocoaError(.fileReadCorruptFile)};return x}catch{self.error=error.localizedDescription;return nil}}
-    func restore(_ x:Config){do{try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true);try JSONEncoder().encode(cfg).write(to:url.appendingPathExtension("before-import.json"),options:.atomic);cfg=x;cfg.tasks.removeAll{$0.at<=Date()};cfg.history=Array(cfg.history.prefix(100));manualTask=nil;pending=nil;save();updateWarning(Date(),revealWindow:false)}catch{self.error=error.localizedDescription}}
+    func restore(_ x:Config){do{try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true);try JSONEncoder().encode(cfg).write(to:url.appendingPathExtension("before-import.json"),options:.atomic);cfg=x;minutes=String(min(10080,max(1,x.durationMinutes ?? 60)));unlimited=x.keepUnlimited ?? false;cfg.tasks.removeAll{$0.at<=Date()};cfg.history=Array(cfg.history.prefix(100));manualTask=nil;pending=nil;save();updateWarning(Date(),revealWindow:false)}catch{self.error=error.localizedDescription}}
     func scanApps(){
         guard !appsLoading else{return};appsLoading=true
         let running=NSWorkspace.shared.runningApplications.compactMap{$0.bundleURL?.standardizedFileURL.path}
@@ -655,7 +678,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     var hosting:NSHostingView<Content>!
     var themeObservation: AnyCancellable?
     var zoomObservation: AnyCancellable?
-    var statusExpanded = false
+    var statusExpanded: Bool {model.started != nil}
     var statusMenu = NSMenu()
     var statusTimer: Timer?
     private var lastStatusKey: String?
@@ -692,7 +715,15 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
             statusMenu.popUp(positioning:nil,at:NSPoint(x:0,y:sender.bounds.minY),in:sender)
         } else { toggleStatus() }
     }
-    func toggleStatus(){statusExpanded.toggle();refreshStatus()}
+    func toggleStatus(){
+        if model.started != nil {model.stop()}
+        else {
+            model.error=""
+            model.start()
+            if model.started == nil {model.tab=0;show()}
+        }
+        refreshStatus()
+    }
     var statusCountdown: String {
         guard model.started != nil else {return ""}
         guard let end=model.end else {return "∞"}
@@ -708,6 +739,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
         let symbol=NSImage(systemSymbolName:"display",accessibilityDescription:"Keep Screen On")
         if !statusExpanded {
             status.length=NSStatusItem.squareLength
+            button.toolTip=model.t("Bấm để bắt đầu giữ sáng","Click to keep screen on","点击保持亮屏")
             symbol?.isTemplate=true;button.image=symbol;button.imagePosition = .imageOnly
             return
         }
@@ -723,6 +755,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
             return true
         }
         image.isTemplate=true;status.length=width+5;button.image=image;button.imagePosition = .imageOnly
+        button.toolTip=model.t("Bấm để dừng giữ sáng","Click to stop keeping screen on","点击停止保持亮屏")
     }
     @objc func show(){window.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)}
     @objc func start(){model.start(0);refreshStatus()}

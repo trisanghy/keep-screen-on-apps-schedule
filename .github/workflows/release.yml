@@ -54,17 +54,17 @@ jobs:
           $env:GOARCH = "${{ matrix.arch }}"
           $env:CGO_ENABLED = "0"
           New-Item -ItemType Directory -Force ../../dist | Out-Null
-          go build -trimpath -ldflags="-s -w -H windowsgui" -o ../../dist/Keep-Screen-On-2.0.0-beta.18-${{ matrix.arch }}-Portable.exe .
+          go build -trimpath -ldflags="-s -w -H windowsgui" -o ../../dist/Keep-Screen-On-2.0.0-beta.19-${{ matrix.arch }}-Portable.exe .
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
       - shell: pwsh
         run: |
           $nsis = "C:\Program Files (x86)\NSIS\makensis.exe"
           if(-not (Test-Path $nsis)){choco install nsis -y --no-progress}
-          $exe = (Resolve-Path "dist/Keep-Screen-On-2.0.0-beta.18-${{ matrix.arch }}-Portable.exe").Path
-          $out = Join-Path (Get-Location) "dist/Keep-Screen-On-2.0.0-beta.18-${{ matrix.arch }}-Setup.exe"
+          $exe = (Resolve-Path "dist/Keep-Screen-On-2.0.0-beta.19-${{ matrix.arch }}-Portable.exe").Path
+          $out = Join-Path (Get-Location) "dist/Keep-Screen-On-2.0.0-beta.19-${{ matrix.arch }}-Setup.exe"
           & $nsis "/DEXE=$exe" "/DOUT=$out" scripts/installer.nsi
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          Compress-Archive -Path $exe,LICENSE -DestinationPath "dist/Keep-Screen-On-2.0.0-beta.18-${{ matrix.arch }}-Portable.zip"
+          Compress-Archive -Path $exe,LICENSE -DestinationPath "dist/Keep-Screen-On-2.0.0-beta.19-${{ matrix.arch }}-Portable.zip"
       - if: matrix.arch == 'amd64'
         shell: pwsh
         name: Test scheduled open and close on new binary
@@ -149,7 +149,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=v2.0.0-beta.18
+          tag=v2.0.0-beta.19
           if gh release view "$tag" >/dev/null 2>&1; then echo "Immutable release exists"; exit 0; fi
           mkdir -p release-files
           find publish -type f -exec cp {} release-files/ \;
