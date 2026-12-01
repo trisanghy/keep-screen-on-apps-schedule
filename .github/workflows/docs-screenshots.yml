@@ -1,0 +1,91 @@
+name: Refresh Stable Windows README screenshots
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/docs-screenshots.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: docs-screenshots
+  cancel-in-progress: false
+jobs:
+  capture:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow
+      - name: Download immutable Stable executable and verify checksum
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --exit-code v2.0.0 -- apps/windows assets
+          if($LASTEXITCODE -ne 0){throw 'Source differs from Stable; refusing misleading screenshots'}
+          New-Item -ItemType Directory -Force stable-download | Out-Null
+          gh release download v2.0.0 --repo "$env:GITHUB_REPOSITORY" --pattern 'Keep-Screen-On-2.0.0-amd64-Portable.exe' --pattern SHA256SUMS.txt --dir stable-download
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          $name='Keep-Screen-On-2.0.0-amd64-Portable.exe'
+          $line=Get-Content stable-download/SHA256SUMS.txt | Where-Object {$_ -match ('^[0-9a-fA-F]{64}\s+\*?'+[regex]::Escape($name)+'$')}
+          if(@($line).Count -ne 1){throw 'Missing unique executable checksum'}
+          $expected=($line -split '\s+')[0]
+          $exe=(Resolve-Path "stable-download/$name").Path
+          if((Get-FileHash -Algorithm SHA256 $exe).Hash -ne $expected){throw 'Checksum mismatch'}
+          "KSO_VISUAL_ICON_EXE=$exe" >> $env:GITHUB_ENV
+      - name: Capture all three tabs from actual published EXE
+        shell: pwsh
+        run: ./docs/capture-stable-windows.ps1 -Exe "$env:KSO_VISUAL_ICON_EXE" -Output stable-captures
+      - name: Prepare and capture detailed feature screens with real executable icon
+        shell: pwsh
+        run: |
+          python test/visual/prepare-windows.py
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          New-Item -ItemType Directory -Force visual-win-fixture,visual-win-results | Out-Null
+          go build -ldflags="-H windowsgui" -o visual-win-fixture/ScheduleFixture.exe test/integration/windows-fixture/main.go
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          $env:KSO_VISUAL_DIR=(Resolve-Path visual-win-results).Path
+          $env:KSO_VISUAL_FIXTURE=(Resolve-Path visual-win-fixture/ScheduleFixture.exe).Path
+          Push-Location visual-win-work
+          go test -v -count=1 -run TestVisualFeatures
+          $code=$LASTEXITCODE
+          Pop-Location
+          if($code -ne 0){exit $code}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stable-windows-doc-captures
+          path: |
+            stable-captures/*.png
+            visual-win-results/*.png
+            visual-win-results/results.json
+          if-no-files-found: warn
+      - name: Publish verified screenshots to README (not Release)
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --ff-only origin main
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          git diff --exit-code v2.0.0 -- apps/windows assets
+          if($LASTEXITCODE -ne 0){throw 'Stable source changed while capturing'}
+          python docs/refresh-stable-screenshots.py stable-captures visual-win-results
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          git add README.md docs/i18n/README.en.md docs/i18n/README.zh.md docs/screenshots/v2.0.0
+          git diff --cached --quiet
+          if($LASTEXITCODE -eq 0){Write-Host 'Already up to date';exit 0}
+          git commit -m "docs: refresh Stable Windows screenshots with real application icon [skip ci]"
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          git push origin HEAD:main
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}

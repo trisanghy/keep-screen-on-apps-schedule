@@ -10,7 +10,17 @@ func TestVisualFeatures(t *testing.T){
  out:=os.Getenv("KSO_VISUAL_DIR");fixture:=os.Getenv("KSO_VISUAL_FIXTURE")
  if out==""||fixture==""{t.Fatal("test paths missing")}
  if err:=os.MkdirAll(out,0700);err!=nil{t.Fatal(err)}
- cfg=Config{Lang:0};instance=call(k,"GetModuleHandleW",0);icon=call(u,"LoadIconW",0,32512)
+ cfg=Config{Lang:0};instance=call(k,"GetModuleHandleW",0)
+ // Never substitute the generic Windows icon in documentation captures.
+ icon=call(u,"LoadIconW",instance,1)
+ if source:=os.Getenv("KSO_VISUAL_ICON_EXE");source!=""{
+  var large H
+  count,_,_:=syscall.NewLazyDLL("shell32.dll").NewProc("ExtractIconExW").Call(uintptr(w(source)),0,uintptr(ptr(&large)),0,1)
+  if count==0||large==0{t.Fatal("Cannot extract the real release executable icon")}
+  icon=large
+  defer call(u,"DestroyIcon",large)
+ }
+ if icon==0{t.Fatal("Missing application icon resource; build resources or supply KSO_VISUAL_ICON_EXE")}
  cls:=syscall.StringToUTF16("KSOVisualHarness");wc:=WC{Proc:syscall.NewCallback(wnd),Instance:instance,Icon:icon,Cursor:call(u,"LoadCursorW",0,32512),Class:ptr(&cls[0])};wc.Size=uint32(unsafe.Sizeof(wc))
  if call(u,"RegisterClassExW",ptr(&wc))==0{t.Fatal("register window")}
  hwnd=call(u,"CreateWindowExW",0,ptr(&cls[0]),w("Keep Screen On – Apps Schedule | CI test"),0x02CF0000,10,10,790,900,0,0,instance,0)

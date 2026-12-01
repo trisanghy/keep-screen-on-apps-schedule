@@ -16,6 +16,16 @@ jobs:
         with:
           go-version: '1.23'
           cache: false
+      - name: Generate the real icon resource for the harness
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dir=Join-Path $env:RUNNER_TEMP 'visual-brand'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          gh release download v2.0.0 --repo "$env:GITHUB_REPOSITORY" --pattern 'Keep-Screen-On-2.0.0-amd64-Portable.exe' --dir "$dir"
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          "KSO_VISUAL_ICON_EXE=$dir\Keep-Screen-On-2.0.0-amd64-Portable.exe" >> $env:GITHUB_ENV
       - name: Prepare isolated native harness
         run: python test/visual/prepare-windows.py
       - name: Build real fixture
