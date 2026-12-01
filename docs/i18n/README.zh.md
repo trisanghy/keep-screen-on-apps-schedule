@@ -67,6 +67,15 @@ Windows 使用 Setup 安装或直接运行便携 EXE。Windows 未经发布者�
 
 </details>
 
+
+### Windows Stable 功能测试截图
+
+| 应用选择 | 电源设置 | 浅色主题 |
+|---|---|---|
+| <a href="../screenshots/v2.0.0/stable-2.0.0-windows-app-picker.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-app-picker.png" alt="应用选择" width="320"></a> | <a href="../screenshots/v2.0.0/stable-2.0.0-windows-power-editor.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-power-editor.png" alt="电源设置" width="320"></a> | <a href="../screenshots/v2.0.0/stable-2.0.0-windows-light-screen.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-light-screen.png" alt="浅色主题" width="320"></a> |
+
+真实原生测试窗口，使用已发布 Stable EXE 的应用图标。
+
 ### Legacy 真实截图
 
 | | 屏幕 | 任务计划 | 设置 |

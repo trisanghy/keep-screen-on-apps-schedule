@@ -67,6 +67,15 @@ Stable 2.0.0 CI captures, not mockups.
 
 </details>
 
+
+### Windows Stable feature verification screenshots
+
+| App picker | Power settings | Light theme |
+|---|---|---|
+| <a href="../screenshots/v2.0.0/stable-2.0.0-windows-app-picker.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-app-picker.png" alt="App picker" width="320"></a> | <a href="../screenshots/v2.0.0/stable-2.0.0-windows-power-editor.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-power-editor.png" alt="Power settings" width="320"></a> | <a href="../screenshots/v2.0.0/stable-2.0.0-windows-light-screen.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-light-screen.png" alt="Light theme" width="320"></a> |
+
+Native feature harness windows using the verified published Stable executable icon.
+
 ### Legacy screenshots
 
 | | Screen | Schedules | Settings |
