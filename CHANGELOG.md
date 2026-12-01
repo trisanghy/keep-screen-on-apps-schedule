@@ -1,3 +1,7 @@
+## 2.0.0-beta.18
+
+- macOS: schedule search/sort/multi-select, inline run/edit/delete, expanded scrollable history, copy debug, quick status card, backup and restore, accent options, window sizing, opt-in notifications, native application discovery, 360ms transitions and macOS power timeout editor with administrator confirmation. Menu bar behavior retained.
+
 ## 2.0.0-beta.17
 
 - macOS: left click toggles bordered menu-bar status with live countdown or infinity, right click alone opens quick menu; restores compact icon on second click. Added menu-bar state regression tests.

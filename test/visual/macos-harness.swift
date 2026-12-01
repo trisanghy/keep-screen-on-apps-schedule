@@ -32,6 +32,16 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     m.cfg=Config();m.cfg.lang=0;m.cfg.theme=0;m.tab=0
     d.window.setContentSize(NSSize(width:850,height:850));d.window.center()
     await shot("01-idle")
+    let powerFixture=MacPowerSnapshot.parse("Battery Power:\n displaysleep 5\n sleep 10\nAC Power:\n displaysleep 15\n sleep 30")
+    check("power parse AC and battery",powerFixture.values == [5,15,10,30])
+    check("debug contains version",m.debugReport().contains("2.0.0-beta.18"))
+    let previousConfig=try! JSONDecoder().decode(Config.self,from:Data("{\"lang\":0,\"theme\":0,\"tasks\":[],\"history\":[]}".utf8))
+    check("legacy config migration",previousConfig.accent==nil && Model.validateBackup(previousConfig))
+    m.cfg.accent=2;m.cfg.zoom=110;m.cfg.sort=1
+    let backup=try! JSONDecoder().decode(Config.self,from:JSONEncoder().encode(m.cfg))
+    check("advanced settings backup roundtrip",backup.accent==2 && backup.zoom==110 && backup.sort==1)
+    m.cfg=Config()
+    await shot("01-power-and-dashboard")
     check("status menu detached by default",d.status.menu == nil && !d.statusExpanded)
     d.toggleStatus()
     check("left-click expands bordered idle status",d.statusExpanded && d.status.length>NSStatusItem.squareLength && d.status.menu == nil)

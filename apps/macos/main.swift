@@ -3,6 +3,7 @@ import SwiftUI
 import IOKit.pwr_mgt
 import ServiceManagement
 import Combine
+import UserNotifications
 
 struct TaskItem: Codable, Identifiable {
     var id = UUID()
@@ -11,11 +12,19 @@ struct TaskItem: Codable, Identifiable {
     var at: Date
     var repeatMode: Int
 }
+struct ResultStats: Codable {
+    var requested=0, failed=0, missed=0, cancelled=0
+}
 struct Config: Codable {
     var lang = 0
     var theme = 0
     var tasks: [TaskItem] = []
     var history: [String] = []
+    var accent: Int? = nil
+    var zoom: Int? = nil
+    var sort: Int? = nil
+    var notify: Bool? = nil
+    var stats: ResultStats? = nil
 }
 final class Model: ObservableObject {
     @Published var cfg = Config()
@@ -33,6 +42,15 @@ final class Model: ObservableObject {
     @Published var end: Date?
     @Published var error = ""
     @Published var login = false
+    @Published var power = MacPowerSnapshot()
+    @Published var powerBusy = false
+    @Published var powerMessage = ""
+    @Published var apps: [AppEntry] = []
+    @Published var appsLoading = false
+    var lastPowerRead = Date.distantPast
+    var manualTask: TaskItem?
+    var manualDeadline = Date.distantPast
+    var trace: [String] = []
     private var assertion: IOPMAssertionID = 0
     var reveal: (() -> Void)?
     var capture = CommandLine.arguments.contains("--capture")
@@ -78,7 +96,19 @@ final class Model: ObservableObject {
         cfg.tasks.append(TaskItem(action:action,path:action<2 ? appPath : "",at:when,repeatMode:repeatMode)); save()
     }
     func log(_ tsk: TaskItem,_ result: String) {
-        cfg.history.insert(Date().formatted(date:.abbreviated,time:.shortened)+" · "+actions[tsk.action]+" · "+result,at:0)
+        let detail = tsk.path.isEmpty ? "" : " · "+URL(fileURLWithPath:tsk.path).lastPathComponent
+        var stats=cfg.stats ?? ResultStats()
+        if result==t("Quá giờ","Missed","已错过"){stats.missed+=1}
+        else if result==t("Đã hủy","Cancelled","已取消"){stats.cancelled+=1}
+        else if result==t("Đã gửi yêu cầu","Requested","已发送请求") || result.hasPrefix("Requested ("){stats.requested+=1}
+        else if result != t("Không chạy","Not running","未运行"){stats.failed+=1}
+        cfg.stats=stats
+        let entry=Date().formatted(date:.abbreviated,time:.shortened)+" · "+actions[tsk.action]+detail+" · "+result
+        cfg.history.insert(entry,at:0); debugTrace(entry)
+        if cfg.notify == true && !capture {
+            let n=UNMutableNotificationContent();n.title="Keep Screen On";n.body=actions[tsk.action]+detail+" · "+result
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier:UUID().uuidString,content:n,trigger:nil))
+        }
         cfg.history = Array(cfg.history.prefix(100)); save()
     }
     func consume(_ task: TaskItem, at date: Date) -> Bool {
@@ -93,17 +123,26 @@ final class Model: ObservableObject {
     func updateWarning(_ date: Date, revealWindow: Bool) {
         let previous = pending
         pending = cfg.tasks.filter { $0.action != 0 && $0.at > date && $0.at.timeIntervalSince(date) <= 60 }.min { $0.at < $1.at }
-        if let task = pending { pendingUntil = task.at; if revealWindow && (previous?.id != task.id || previous?.at != task.at) { tab = 1; reveal?() } }
+        if let task=manualTask, manualDeadline>date, pending == nil || manualDeadline < pending!.at {
+            pending=task;pendingUntil=manualDeadline
+        } else if let task=pending {pendingUntil=task.at}
+        if let task=pending, revealWindow && (previous?.id != task.id || previous?.at != task.at) {tab=1;reveal?()}
     }
     func cancel() {
-        if let p = pending { _ = consume(p, at:p.at); pending = nil; log(p,t("Đã hủy","Cancelled","已取消")); updateWarning(Date(), revealWindow:false) }
+        if let p = pending {
+            if manualTask?.id==p.id && pendingUntil==manualDeadline {manualTask=nil}
+            else {_ = consume(p, at:p.at)}
+            pending=nil;log(p,t("Đã hủy","Cancelled","已取消"));updateWarning(Date(),revealWindow:false)
+        }
     }
     func tick(at date: Date = Date()) {
         now = date
         if let end, now >= end { stop() }
         if capture { return }
+        if let task=manualTask,date>=manualDeadline {manualTask=nil;run(task)}
         for task in cfg.tasks.filter({ $0.at <= date }) {
             guard consume(task, at:date) else { continue }
+            debugTrace("Scheduled lag: \(Int(date.timeIntervalSince(task.at)*1000)) ms")
             if date.timeIntervalSince(task.at)>60 { log(task,t("Quá giờ","Missed","已错过")) }
             else { run(task) }
         }
@@ -138,12 +177,12 @@ struct CoffeeButton: ButtonStyle {
     var selected: Bool = false
     var prominent: Bool = false
     var dark: Bool = true
+    @Environment(\.macAccent) private var accent
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        let accent = Color(red:0.55,green:0.25,blue:0.92)
         let normal = dark ? Color(red:0.16,green:0.12,blue:0.25) : Color.white
-        let chosen = dark ? Color(red:0.29,green:0.17,blue:0.46) : Color(red:0.91,green:0.85,blue:1)
-        let colors = prominent ? [Color(red:0.68,green:0.34,blue:0.98),Color(red:0.39,green:0.16,blue:0.84)] : [selected ? chosen : normal,selected ? chosen : normal]
+        let chosen = accent.opacity(dark ? 0.48 : 0.18)
+        let colors = prominent ? [accent,accent.opacity(0.78)] : [selected ? chosen : normal,selected ? chosen : normal]
         return configuration.label
             .font(.system(size:14,weight:.semibold))
             .foregroundStyle(prominent ? Color.white : dark ? Color(red:0.97,green:0.94,blue:1) : Color(red:0.19,green:0.12,blue:0.29))
@@ -159,8 +198,22 @@ struct Content: View {
     @Environment(\.colorScheme) private var systemScheme
     @State private var editing: UUID?
     @FocusState private var minuteFocus: Bool
+    @State private var collapsed=false
+    @State private var search=""
+    @State private var marked=Set<UUID>()
+    @State private var showDelete=false
+    @State private var showClear=false
+    @State private var showPicker=false
+    @State private var appSearch=""
+    @State private var runningOnly=false
+    @State private var showPower=false
+    @State private var powerInputs=["","","",""]
+    @State private var copied=false
+    @State private var confirmImport=false
+    @State private var importedConfig: Config?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var dark: Bool { m.cfg.theme == 2 ? systemScheme == .dark : m.cfg.theme == 0 }
-    var accent: Color { Color(red:0.56,green:0.29,blue:0.94) }
+    var accent: Color { macAccent(m.cfg.accent ?? 0) }
     var ink: Color { dark ? Color(red:0.97,green:0.95,blue:1) : Color(red:0.18,green:0.12,blue:0.28) }
     var muted: Color { dark ? Color(red:0.76,green:0.70,blue:0.86) : Color(red:0.39,green:0.33,blue:0.48) }
     var field: Color { dark ? Color(red:0.16,green:0.12,blue:0.25) : .white }
@@ -175,9 +228,7 @@ struct Content: View {
             if let p=m.pending { warning(p) }
             ScrollView {
                 VStack(alignment:.leading,spacing:15) {
-                    if m.tab == 0 { screen }
-                    else if m.tab == 1 { schedule }
-                    else { settings }
+                    Group { if m.tab == 0 { screen } else if m.tab == 1 { schedule } else { settings } }.transition(.opacity)
                     if !m.error.isEmpty {
                         HStack { Image(systemName:"exclamationmark.circle");Text(m.error).font(.callout);Spacer();Button { m.error="" } label:{Image(systemName:"xmark")}.buttonStyle(.plain) }
                             .foregroundStyle(dark ? Color.orange : Color(red:0.65,green:0.21,blue:0.1)).padding(12).background(field,in:RoundedRectangle(cornerRadius:10))
@@ -192,6 +243,15 @@ struct Content: View {
         .padding(22).frame(minWidth:660,minHeight:650)
         .foregroundStyle(ink).background(background).tint(accent)
         .environment(\.colorScheme,dark ? .dark : .light)
+        .environment(\.macAccent,accent)
+        .onAppear{m.refreshPower()}
+        .onChange(of:m.tab){tab in if tab==0{m.refreshPower()}}
+        .onReceive(Timer.publish(every:15,on:.main,in:.common).autoconnect()){_ in if m.tab==0{m.refreshPower()}}
+        .sheet(isPresented:$showPicker){appPicker}
+        .sheet(isPresented:$showPower){powerEditor}
+        .confirmationDialog(m.t("Xóa các lịch đã chọn?","Delete selected schedules?","删除所选计划？"),isPresented:$showDelete){Button(m.t("Xóa","Delete","删除"),role:.destructive){m.removeTasks(marked);marked.removeAll()}}
+        .confirmationDialog(m.t("Xóa nhật ký?","Clear history?","清空记录？"),isPresented:$showClear){Button(m.t("Xóa","Delete","删除"),role:.destructive){m.cfg.history=[];m.save()}}
+        .confirmationDialog(m.t("Thay thế cấu hình hiện tại?","Replace current configuration?","替换当前配置？"),isPresented:$confirmImport){Button(m.t("Khôi phục","Restore","恢复"),role:.destructive){if let importedConfig{m.restore(importedConfig);marked.removeAll();editing=nil}}}
     }
     var header: some View {
         HStack(spacing:13) {
@@ -204,13 +264,13 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text("NATIVE  /  2.0 β17").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text("NATIVE  /  2.0 β18").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
         HStack(spacing:5) {
             ForEach(0..<3) { i in
-                Button { withAnimation(.easeInOut(duration:0.16)){m.tab=i} } label: {
+                Button { withAnimation(reduceMotion ? nil : .easeInOut(duration:0.36)){m.tab=i} } label: {
                     Label(tabs[i],systemImage:["display","calendar","gearshape"][i]).frame(maxWidth:.infinity)
                 }.buttonStyle(CoffeeButton(selected:m.tab==i,prominent:m.tab==i,dark:dark))
             }
@@ -299,6 +359,7 @@ struct Content: View {
                 Button {m.stop()} label:{Label(m.t("Dừng","Stop","停止"),systemImage:"stop.fill").frame(maxWidth:.infinity).padding(.vertical,5)}
                     .buttonStyle(CoffeeButton(dark:dark)).disabled(m.started==nil)
             }
+            powerCard
         }
     }
     func adjust(_ n:Int){m.unlimited=false;m.minutes=String(max(1,min(10080,(Int(m.minutes) ?? 1)+n)))}
@@ -306,7 +367,11 @@ struct Content: View {
     var schedule: some View {
         VStack(alignment:.leading,spacing:13) {
             card {
-                section(editing == nil ? m.t("Tạo lịch mới","New schedule","新建计划") : m.t("Chỉnh sửa lịch","Edit schedule","编辑计划"),"calendar.badge.plus",m.t("Hẹn giờ ứng dụng hoặc tác vụ nguồn.","Schedule an app or power action.","安排应用或电源任务。"))
+                HStack {
+                    section(editing == nil ? m.t("Tạo lịch mới","New schedule","新建计划") : m.t("Chỉnh sửa lịch","Edit schedule","编辑计划"),"calendar.badge.plus")
+                    Spacer();Button(collapsed ? m.t("Mở tạo lịch","Expand","展开") : m.t("Thu gọn","Collapse","收起")){collapsed.toggle()}.buttonStyle(CoffeeButton(dark:dark))
+                }
+                if !collapsed {
                 fieldTitle(m.t("Tác vụ","Action","任务"))
                 LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible()),GridItem(.flexible()),GridItem(.flexible()),GridItem(.flexible())],spacing:6) {
                     ForEach(0..<5){i in
@@ -334,16 +399,16 @@ struct Content: View {
                     Button {submit()} label:{Label(editing == nil ? m.t("Thêm lịch","Add schedule","添加计划") : m.t("Lưu thay đổi","Save changes","保存修改"),systemImage:editing == nil ? "plus" : "checkmark").frame(maxWidth:.infinity)}
                         .buttonStyle(CoffeeButton(prominent:true,dark:dark))
                 }
+                }
             }
-            upcoming
-            history
+            ViewThatFits(in:.horizontal){HStack(alignment:.top,spacing:13){upcoming.frame(minWidth:480);VStack{statusCard;history}.frame(minWidth:400)};VStack(spacing:13){upcoming;statusCard;history}}
         }
     }
     var appRow: some View {
         VStack(alignment:.leading,spacing:5) {
             fieldTitle(m.t("Ứng dụng","Application","应用"))
             HStack(spacing:8) {
-                Button {m.selectApp()} label:{Label(m.t("Chọn app","Select app","选择应用"),systemImage:"folder")}
+                Button {appSearch="";runningOnly=false;showPicker=true;m.scanApps()} label:{Label(m.t("Chọn app","Select app","选择应用"),systemImage:"folder")}
                     .buttonStyle(CoffeeButton(dark:dark))
                 control {
                     if !m.appPath.isEmpty {Image(nsImage:NSWorkspace.shared.icon(forFile:m.appPath)).resizable().frame(width:22,height:22)}
@@ -361,7 +426,7 @@ struct Content: View {
         m.cfg.tasks[i]=TaskItem(id:id,action:m.action,path:m.action<2 ? m.appPath : "",at:m.when,repeatMode:m.repeatMode)
         m.save();editing=nil
     }
-    func edit(_ a:TaskItem){editing=a.id;m.action=a.action;m.appPath=a.path;m.when=a.at;m.repeatMode=a.repeatMode}
+    func edit(_ a:TaskItem){collapsed=false;editing=a.id;m.action=a.action;m.appPath=a.path;m.when=a.at;m.repeatMode=a.repeatMode}
     func empty(_ text:String,_ icon:String)->some View {
         HStack(spacing:8){Image(systemName:icon);Text(text)}.font(.system(size:13)).foregroundStyle(muted).frame(maxWidth:.infinity).padding(.vertical,12)
             .background(field,in:RoundedRectangle(cornerRadius:11))
@@ -369,9 +434,16 @@ struct Content: View {
     var upcoming: some View {
         card {
             HStack {section(m.t("Lịch sắp tới","Upcoming","即将执行"),"calendar");Spacer();Text("\(m.cfg.tasks.count)").font(.caption.monospacedDigit()).padding(.horizontal,10).padding(.vertical,5).background(accent.opacity(0.18),in:Capsule())}
-            if m.cfg.tasks.isEmpty {empty(m.t("Chưa có lịch tác vụ","No upcoming schedules","暂无计划"),"calendar")}
-            ForEach(m.cfg.tasks.sorted(by:{$0.at<$1.at})){a in
+            TextField(m.t("Tìm lịch tác vụ…","Search schedules…","搜索计划…"),text:$search).textFieldStyle(.roundedBorder)
+            HStack {
+                selector([m.t("Thời gian","Time","时间"),m.t("Ứng dụng","App","应用"),m.t("Tác vụ","Action","操作")],Binding(get:{min(2,max(0,m.cfg.sort ?? 0))},set:{m.cfg.sort=$0;m.save()}))
+                Button(m.t("Chọn tất cả","Select all","全选")){marked.formUnion(filteredTasks.map{$0.id})}.buttonStyle(CoffeeButton(dark:dark))
+                Button(m.t("Xóa","Delete","删除")+" (\(marked.count))"){showDelete=true}.buttonStyle(CoffeeButton(dark:dark)).disabled(marked.isEmpty)
+            }
+            if filteredTasks.isEmpty {empty(m.t("Không có lịch phù hợp","No matching schedules","没有匹配计划"),"calendar")}
+            ScrollView { LazyVStack(spacing:5) { ForEach(filteredTasks){a in
                 HStack(spacing:10) {
+                    Button {if marked.contains(a.id){marked.remove(a.id)}else{marked.insert(a.id)}} label:{Image(systemName:marked.contains(a.id) ? "checkmark.square.fill" : "square")}.buttonStyle(.plain)
                     if !a.path.isEmpty {Image(nsImage:NSWorkspace.shared.icon(forFile:a.path)).resizable().frame(width:30,height:30)}
                     else {Image(systemName:actionIcons[a.action]).frame(width:30,height:30).background(accent.opacity(0.18),in:RoundedRectangle(cornerRadius:8))}
                     VStack(alignment:.leading,spacing:3) {
@@ -380,22 +452,25 @@ struct Content: View {
                     }
                     Spacer(minLength:3)
                     Text(m.repeats[a.repeatMode]).font(.caption).padding(.horizontal,9).padding(.vertical,5).background(accent.opacity(0.16),in:Capsule())
+                    Button {m.runNow(a)} label:{Image(systemName:"play.circle")}.buttonStyle(.plain).help(m.t("Chạy ngay","Run now","立即运行"))
+                    Button {edit(a)} label:{Image(systemName:"pencil")}.buttonStyle(.plain)
                     Menu {
                         Button(m.t("Chỉnh sửa","Edit","编辑")){edit(a)}
-                        Button(m.t("Xóa","Delete","删除"),role:.destructive){m.cfg.tasks.removeAll{$0.id==a.id};if editing==a.id{editing=nil};m.save()}
+                        Button(m.t("Xóa","Delete","删除"),role:.destructive){m.removeTasks(Set([a.id]));marked.remove(a.id);if editing==a.id{editing=nil}}
                     } label:{Image(systemName:"ellipsis").frame(width:24,height:25)}.menuStyle(.borderlessButton).menuIndicator(.hidden)
                 }.padding(9).background(field,in:RoundedRectangle(cornerRadius:11))
-            }
+            }} }.frame(minHeight:170,maxHeight:320)
         }
     }
     var history: some View {
         card {
-            HStack {section(m.t("Nhật ký","History","记录"),"clock.arrow.circlepath");Spacer();Text("\(m.cfg.history.count)").font(.caption.monospacedDigit()).foregroundStyle(muted)}
+            HStack {section(m.t("Nhật ký","History","记录"),"clock.arrow.circlepath");Spacer();Button(m.t("Xóa nhật ký","Clear history","清空记录")){showClear=true}.buttonStyle(CoffeeButton(dark:dark))}
             if m.cfg.history.isEmpty {empty(m.t("Chưa có hoạt động","No activity yet","暂无记录"),"clock")}
-            ForEach(Array(m.cfg.history.enumerated()),id:\.offset){entry in
+            ScrollView { LazyVStack(spacing:5) { ForEach(Array(m.cfg.history.enumerated()),id:\.offset){entry in
                 HStack(spacing:8){Image(systemName:"clock").foregroundStyle(muted);Text(entry.element).font(.system(size:12)).fixedSize(horizontal:false,vertical:true);Spacer(minLength:0)}
                     .padding(9).frame(maxWidth:.infinity,alignment:.leading).background(field,in:RoundedRectangle(cornerRadius:10))
-            }
+            }} }.frame(minHeight:190,maxHeight:340)
+            Button {m.copyDebug();copied=true} label:{Label(copied ? m.t("Đã sao chép","Copied","已复制") : m.t("Sao chép debug","Copy debug","复制调试"),systemImage:"doc.on.doc").frame(maxWidth:.infinity)}.buttonStyle(CoffeeButton(dark:dark))
         }
     }
     var settings: some View {
@@ -426,9 +501,139 @@ struct Content: View {
                 HStack(alignment:.top,spacing:10){Image(systemName:"info.circle").font(.title3);Text(m.t("Cấu hình chỉ lưu trên máy Mac. Lịch tác vụ yêu cầu ứng dụng tiếp tục chạy nền.","Settings stay on your Mac. Schedules require the app to keep running.","设置仅保存在本机，任务需要应用保持后台运行。")).font(.callout)}
                     .foregroundStyle(muted)
             }
+            card {
+                section(m.t("Cài đặt nâng cao","Advanced settings","高级设置"),"gearshape.2")
+                HStack{Text(m.t("Màu nhấn","Accent","强调色"));Spacer();ForEach(0..<5){i in Button{m.cfg.accent=i;m.save()}label:{Circle().fill(macAccent(i)).frame(width:25,height:25).overlay(Circle().strokeBorder(ink,lineWidth:(m.cfg.accent ?? 0)==i ? 3 : 0))}.buttonStyle(.plain)}}
+                HStack{Text(m.t("Kích thước cửa sổ","Window size","窗口大小"));Spacer();selector(["90%","100%","110%","125%"],Binding(get:{[90,100,110,125].firstIndex(of:m.cfg.zoom ?? 100) ?? 1},set:{m.cfg.zoom=[90,100,110,125][$0];m.save()})).frame(width:150)}
+                Toggle(m.t("Thông báo kết quả","Result notifications","结果通知"),isOn:Binding(get:{m.cfg.notify ?? false},set:{m.setNotify($0)}))
+                HStack{Button(m.t("Xuất cấu hình","Export JSON","导出配置")){m.exportConfig()}.buttonStyle(CoffeeButton(dark:dark));Button(m.t("Nhập cấu hình","Import JSON","导入配置")){if let x=m.readBackup(){importedConfig=x;confirmImport=true}}.buttonStyle(CoffeeButton(dark:dark))}
+            }
             Link("MIT License",destination:URL(string:"https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/LICENSE")!).font(.caption).foregroundStyle(accent).frame(maxWidth:.infinity)
         }
     }
+}
+
+
+func macAccent(_ n:Int)->Color{[Color(red:0.56,green:0.29,blue:0.94),.teal,.blue,.pink,.orange][min(4,max(0,n))]}
+private struct MacAccentKey:EnvironmentKey{static let defaultValue=macAccent(0)}
+extension EnvironmentValues{var macAccent:Color{get{self[MacAccentKey.self]}set{self[MacAccentKey.self]=newValue}}}
+struct AppEntry:Identifiable{var id:String{path};let name:String;let path:String;let running:Bool}
+struct MacPowerSnapshot:Equatable{
+    var batteryDisplay:Int?;var acDisplay:Int?;var batterySleep:Int?;var acSleep:Int?
+    var values:[Int?]{[batteryDisplay,acDisplay,batterySleep,acSleep]}
+    static func parse(_ s:String)->Self{
+        var x=Self();var source=""
+        for line in s.components(separatedBy:.newlines){
+            let l=line.trimmingCharacters(in:.whitespaces)
+            if l.hasPrefix("Battery Power"){source="b";continue}
+            if l.hasPrefix("AC Power"){source="c";continue}
+            if l.hasSuffix(":"){source="";continue}
+            let p=l.split(whereSeparator:{$0.isWhitespace});guard p.count>=2,let n=Int(p[1]) else{continue}
+            switch (source,String(p[0])){case ("b","displaysleep"):x.batteryDisplay=n;case ("c","displaysleep"):x.acDisplay=n;case ("b","sleep"):x.batterySleep=n;case ("c","sleep"):x.acSleep=n;default:break}
+        };return x
+    }
+}
+extension Model{
+    func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
+    func debugReport()->String{
+        let lines=["Keep Screen On macOS debug","Version: 2.0.0-beta.18","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
+    }
+    func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
+    func runNow(_ a:TaskItem){guard pending==nil,manualTask==nil else{error=t("Đang có tác vụ chờ","Another action is pending","已有等待任务");return};if a.action==0{run(a)}else{manualTask=a;manualDeadline=Date().addingTimeInterval(60);updateWarning(Date(),revealWindow:true)}}
+    func removeTasks(_ ids:Set<UUID>){cfg.tasks.removeAll{ids.contains($0.id)};save();updateWarning(Date(),revealWindow:false)}
+    func setNotify(_ on:Bool){
+        if !on{cfg.notify=false;save();return}
+        UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound]){[weak self] granted,_ in DispatchQueue.main.async{guard let self else{return};self.cfg.notify=granted;self.save();if !granted{self.error=self.t("Chưa cấp quyền thông báo","Notification permission denied","通知权限未授予")}}}
+    }
+    func exportConfig(){let p=NSSavePanel();p.nameFieldStringValue="keep-screen-on-backup.json";guard p.runModal()==.OK,let u=p.url else{return};do{try JSONEncoder().encode(cfg).write(to:u,options:.atomic)}catch{self.error=error.localizedDescription}}
+    static func validateBackup(_ x:Config)->Bool{(0...2).contains(x.lang) && (0...2).contains(x.theme) && x.tasks.count<=200 && Set(x.tasks.map{$0.id}).count==x.tasks.count && x.tasks.allSatisfy{(0...4).contains($0.action) && (0...2).contains($0.repeatMode) && ($0.action>=2 || ($0.path.hasPrefix("/") && $0.path.hasSuffix(".app")))}}
+    func readBackup()->Config?{let p=NSOpenPanel();p.canChooseDirectories=false;p.allowsMultipleSelection=false;guard p.runModal()==.OK,let u=p.url else{return nil};do{let d=try Data(contentsOf:u);guard d.count<=4*1024*1024 else{throw CocoaError(.fileReadTooLarge)};let x=try JSONDecoder().decode(Config.self,from:d);guard Self.validateBackup(x) else{throw CocoaError(.fileReadCorruptFile)};return x}catch{self.error=error.localizedDescription;return nil}}
+    func restore(_ x:Config){do{try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true);try JSONEncoder().encode(cfg).write(to:url.appendingPathExtension("before-import.json"),options:.atomic);cfg=x;cfg.tasks.removeAll{$0.at<=Date()};cfg.history=Array(cfg.history.prefix(100));manualTask=nil;pending=nil;save();updateWarning(Date(),revealWindow:false)}catch{self.error=error.localizedDescription}}
+    func scanApps(){
+        guard !appsLoading else{return};appsLoading=true
+        let running=NSWorkspace.shared.runningApplications.compactMap{$0.bundleURL?.standardizedFileURL.path}
+        DispatchQueue.global(qos:.userInitiated).async{[weak self] in
+            let fm=FileManager.default;var paths=Set(running)
+            for root in ["/Applications","/System/Applications","/System/Library/CoreServices",NSHomeDirectory()+"/Applications"]{
+                if let e=fm.enumerator(at:URL(fileURLWithPath:root),includingPropertiesForKeys:[.isDirectoryKey],options:[.skipsHiddenFiles]){for case let u as URL in e{if u.pathExtension.lowercased()=="app"{paths.insert(u.standardizedFileURL.path);e.skipDescendants()}}}
+            }
+            let rows=paths.filter{$0.hasSuffix(".app")}.map{AppEntry(name:URL(fileURLWithPath:$0).deletingPathExtension().lastPathComponent,path:$0,running:running.contains($0))}.sorted{$0.name.localizedStandardCompare($1.name) == .orderedAscending}
+            DispatchQueue.main.async{self?.apps=rows;self?.appsLoading=false}
+        }
+    }
+    func refreshPower(force:Bool=false){
+        guard !powerBusy,force || Date().timeIntervalSince(lastPowerRead)>=15 else{return}
+        lastPowerRead=Date()
+        DispatchQueue.global(qos:.utility).async{[weak self] in
+            let p=Process();let pipe=Pipe();p.executableURL=URL(fileURLWithPath:"/usr/bin/pmset");p.arguments=["-g","custom"];p.standardOutput=pipe
+            do{try p.run();let data=pipe.fileHandleForReading.readDataToEndOfFile();p.waitUntilExit();let x=MacPowerSnapshot.parse(String(decoding:data,as:UTF8.self));DispatchQueue.main.async{if p.terminationStatus==0{self?.power=x}else{self?.debugTrace("pmset read failed")}}}catch{DispatchQueue.main.async{self?.debugTrace(error.localizedDescription)}}
+        }
+    }
+    func applyPower(_ inputs:[String],baseline:MacPowerSnapshot){
+        guard !powerBusy,inputs.count==4,baseline==power else{powerMessage=t("Cấu hình đã đổi, hãy đọc lại","Settings changed; reload","设置已更改，请重新读取");return}
+        var values=baseline.values
+        for i in 0..<4 where baseline.values[i] != nil{guard let n=Int(inputs[i]),(0...10080).contains(n) else{powerMessage="0–10080 min";return};values[i]=n}
+        // All shell arguments originate from validated integers; no arbitrary user commands.
+        var commands:[String]=[];var restore:[String]=[]
+        for (flag,di,si) in [("b",0,2),("c",1,3)]{
+            var args:[String]=[],old:[String]=[]
+            for (key,i) in [("displaysleep",di),("sleep",si)]{if let n=values[i],let before=baseline.values[i],n != before{args += [key,String(n)];old += [key,String(before)]}}
+            if !args.isEmpty{commands.append("/usr/bin/pmset -\(flag) "+args.joined(separator:" "));restore.append("/usr/bin/pmset -\(flag) "+old.joined(separator:" "))}
+        }
+        guard !commands.isEmpty else{powerMessage=t("Không có thay đổi","No changes","没有更改");return}
+        powerBusy=true;powerMessage=t("Đang áp dụng…","Applying…","正在应用…")
+        let shell="("+commands.joined(separator:" && ")+") || { "+restore.joined(separator:"; ")+"; exit 1; }"
+        DispatchQueue.global(qos:.userInitiated).async{[weak self] in
+            let p=Process();let pipe=Pipe();p.executableURL=URL(fileURLWithPath:"/usr/bin/osascript");p.arguments=["-e","do shell script \"\(shell)\" with administrator privileges"];p.standardError=pipe
+            do{try p.run();let data=pipe.fileHandleForReading.readDataToEndOfFile();p.waitUntilExit();let err=String(decoding:data,as:UTF8.self);DispatchQueue.main.async{guard let self else{return};self.powerBusy=false;self.lastPowerRead = .distantPast;self.refreshPower(force:true);self.powerMessage=p.terminationStatus==0 ? self.t("Đã gửi thiết lập, đang đọc lại","Applied; reading back","已应用，正在重新读取") : err;self.debugTrace("Power apply: \(p.terminationStatus)")}}catch{DispatchQueue.main.async{self?.powerBusy=false;self?.powerMessage=error.localizedDescription}}
+        }
+    }
+}
+extension Content{
+    var filteredTasks:[TaskItem]{
+        let q=search.folding(options:[.caseInsensitive,.diacriticInsensitive],locale:.current)
+        return m.cfg.tasks.filter{q.isEmpty || (m.actions[$0.action]+" "+$0.path+" "+$0.at.formatted()+" "+m.repeats[$0.repeatMode]).folding(options:[.caseInsensitive,.diacriticInsensitive],locale:.current).contains(q)}.sorted{a,b in
+            if m.cfg.sort==1 && a.path != b.path{return a.path.localizedStandardCompare(b.path) == .orderedAscending}
+            if m.cfg.sort==2 && a.action != b.action{return a.action<b.action};return a.at<b.at
+        }
+    }
+    var statusCard:some View{card{
+        section(m.t("Trạng thái","Status","状态"),"display")
+        Text(m.clock).monospacedDigit()
+        let st=m.cfg.stats ?? ResultStats()
+        Text(m.t("Đã gửi","Sent","已发送")+" \(st.requested) · "+m.t("Lỗi","Errors","错误")+" \(st.failed) · "+m.t("Bỏ lỡ","Missed","错过")+" \(st.missed)").font(.caption)
+        Button(m.started==nil ? m.t("Giữ sáng 60 phút","Keep awake 60 min","保持亮屏60分钟") : m.t("Dừng","Stop","停止")){if m.started==nil{m.start(60)}else{m.stop()}}.buttonStyle(CoffeeButton(dark:dark))
+    }}
+    func powerText(_ v:Int?)->String{guard let v else{return "—"};return v==0 ? m.t("Không bao giờ","Never","从不") : "\(v) "+m.t("phút","min","分钟")}
+    var powerCard:some View{card{
+        HStack{section(m.t("Thiết lập nguồn macOS","macOS power settings","macOS 电源设置"),"battery.75percent");Spacer();Button(m.t("Điều chỉnh","Edit","调整")){powerInputs=m.power.values.map{$0.map(String.init) ?? ""};showPower=true;m.refreshPower(force:true)}.buttonStyle(CoffeeButton(dark:dark))}
+        Text(m.t("Tắt màn hình","Display off","关闭屏幕")+": "+m.t("Pin","Battery","电池")+" "+powerText(m.power.batteryDisplay)+" · "+m.t("Sạc","AC","接电")+" "+powerText(m.power.acDisplay))
+        Text("Sleep: "+m.t("Pin","Battery","电池")+" "+powerText(m.power.batterySleep)+" · "+m.t("Sạc","AC","接电")+" "+powerText(m.power.acSleep))
+        Text(m.t("Lịch tắt máy (app)","Shutdown (app)","关机（应用）")+": "+(m.cfg.tasks.filter{$0.action==2 && $0.at>Date()}.map{$0.at}.min()?.formatted() ?? "—")).font(.caption)
+    }}
+    var powerEditor:some View{VStack(alignment:.leading,spacing:15){
+        Text(m.t("Thiết lập nguồn macOS","macOS power settings","macOS 电源设置")).font(.title2.bold())
+        Grid(alignment:.leading,horizontalSpacing:16,verticalSpacing:12){
+            GridRow{Text("");Text(m.t("Dùng pin","Battery","电池"));Text(m.t("Cắm sạc","AC","接电"))}
+            GridRow{Text(m.t("Tắt màn hình","Display off","关闭屏幕"));powerInput(0);powerInput(1)}
+            GridRow{Text("Sleep");powerInput(2);powerInput(3)}
+        }
+        Text(m.t("Nhập phút; 0 = Không bao giờ. macOS có thể yêu cầu quyền quản trị.","Minutes; 0 = Never. macOS may request administrator authorization.","分钟；0 = 从不。macOS 可能需要管理员授权。")).font(.caption)
+        Text(m.powerMessage).font(.caption)
+        HStack{Button(m.t("Đọc lại","Reload","重新读取")){m.refreshPower(force:true);powerInputs=m.power.values.map{$0.map(String.init) ?? ""}};Spacer();Button(m.t("Đóng","Close","关闭")){showPower=false};Button(m.t("Áp dụng","Apply","应用")){m.applyPower(powerInputs,baseline:m.power)}.buttonStyle(.borderedProminent).disabled(m.powerBusy || m.power.values.allSatisfy{$0==nil})}
+    }.padding(24).frame(width:560).onChange(of:m.power){x in powerInputs=x.values.map{$0.map(String.init) ?? ""}}}
+    func powerInput(_ i:Int)->some View{HStack{TextField("—",text:$powerInputs[i]).frame(width:65);Menu{ForEach([1,2,5,10,15,30,60,120,0],id:\.self){n in Button(powerText(n)){powerInputs[i]=String(n)}}}label:{Image(systemName:"chevron.down")}.menuStyle(.borderlessButton).frame(width:30)}.disabled(m.power.values[i]==nil || m.powerBusy)}
+    var appPicker:some View{VStack(alignment:.leading,spacing:12){
+        Text(m.t("Chọn ứng dụng","Choose application","选择应用")).font(.title2.bold())
+        TextField(m.t("Tìm ứng dụng…","Search apps…","搜索应用…"),text:$appSearch)
+        HStack{Toggle(m.t("Đang chạy","Running","运行中"),isOn:$runningOnly);Spacer();Button(m.t("Làm mới","Refresh","刷新")){m.scanApps()}}
+        if m.appsLoading{ProgressView(m.t("Đang quét ứng dụng…","Scanning applications…","正在扫描应用…")).frame(maxWidth:.infinity)}
+        List(m.apps.filter{(!runningOnly || $0.running) && (appSearch.isEmpty || ($0.name+" "+$0.path).localizedCaseInsensitiveContains(appSearch))}){a in
+            Button{m.appPath=a.path;showPicker=false}label:{HStack{Image(nsImage:NSWorkspace.shared.icon(forFile:a.path)).resizable().frame(width:30,height:30);VStack(alignment:.leading){Text(a.name);Text(a.path).font(.caption).lineLimit(1)};Spacer();if a.running{Circle().fill(.green).frame(width:6,height:6)}}}.buttonStyle(.plain)
+        }
+        HStack{Button(m.t("Duyệt thủ công","Browse manually","手动浏览")){m.selectApp();showPicker=false};Spacer();Button(m.t("Hủy","Cancel","取消")){showPicker=false}}
+    }.padding(22).frame(width:660,height:520)}
 }
 
 final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
@@ -437,6 +642,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     var status:NSStatusItem!
     var hosting:NSHostingView<Content>!
     var themeObservation: AnyCancellable?
+    var zoomObservation: AnyCancellable?
     var statusExpanded = false
     var statusMenu = NSMenu()
     var statusTimer: Timer?
@@ -447,6 +653,12 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
         window.title="Keep Screen On – Apps Schedule";window.titlebarAppearsTransparent=true;window.contentView=hosting;window.delegate=self;window.minSize=NSSize(width:680,height:680);window.center()
         themeObservation=model.$cfg.map{$0.theme}.removeDuplicates().sink { [weak self] theme in
             self?.window.appearance = theme == 2 ? nil : NSAppearance(named:theme == 0 ? .darkAqua : .aqua)
+        }
+        zoomObservation=model.$cfg.map{$0.zoom ?? 100}.removeDuplicates().sink{[weak self] n in
+            guard let self else{return};let factor=CGFloat(min(125,max(90,n)))/100
+            let base=self.window.contentRect(forFrameRect:self.window.frame).size
+            self.window.setContentSize(NSSize(width:max(680,790*factor),height:max(680,755*factor)))
+            _ = base
         }
         status=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
         statusMenu.delegate=self
@@ -466,8 +678,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     }
     @objc func statusClicked(_ sender:NSStatusBarButton){
         if NSApp.currentEvent?.type == .rightMouseUp || NSApp.currentEvent?.modifierFlags.contains(.control) == true {
-            status.menu=statusMenu
-            sender.performClick(nil)
+            statusMenu.popUp(positioning:nil,at:NSPoint(x:0,y:sender.bounds.minY),in:sender)
         } else { toggleStatus() }
     }
     func toggleStatus(){statusExpanded.toggle();refreshStatus()}
