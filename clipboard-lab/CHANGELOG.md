@@ -1,3 +1,8 @@
+# 0.2.3 macOS Preview
+- Individually record or disable all 23 global shortcuts, including each recent/favorite slot; scrollable shortcut settings, persisted assignments, reset defaults and conflict checks.
+- Allow bare F1–F20 and modified Escape; ordinary typing keys require Command, Control or Option to avoid intercepting normal input. Escape alone cancels recording. OS-reserved shortcuts may not be available.
+- Existing clipboard data, themes and launcher retained. CI and interactive verification pending.
+
 # 0.2.2 macOS Preview
 - Remove sidebar and restore horizontal history, favorites and queue tabs; compact default window width; retain theme and version display.
 - Relative timestamps in whole minutes/hours/days, no seconds or second-by-second animation.

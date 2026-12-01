@@ -7,7 +7,7 @@ import CryptoKit
 import UniformTypeIdentifiers
 
 enum BuildInfo {
-    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.2"
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.3"
     static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "local"
     static let commit = Bundle.main.object(forInfoDictionaryKey: "OpenClipboardCommit") as? String ?? "local"
     static var label: String { "v\(version) · build \(build) · \(commit)" }
@@ -28,9 +28,16 @@ struct GlobalShortcut: Codable, Equatable {
     static func defaultsFor(_ legacy: String) -> [String: GlobalShortcut] {
         let codes: [String:Int] = ["V":kVK_ANSI_V,"C":kVK_ANSI_C,"B":kVK_ANSI_B,"Space":kVK_Space]
         let mods = UInt32(controlKey | optionKey)
-        return ["window":GlobalShortcut(code: UInt32(codes[legacy] ?? kVK_ANSI_V), modifiers: mods, key: legacy == "Space" ? "Space" : (codes[legacy] == nil ? "V" : legacy)),
+        var result = ["window":GlobalShortcut(code: UInt32(codes[legacy] ?? kVK_ANSI_V), modifiers: mods, key: legacy == "Space" ? "Space" : (codes[legacy] == nil ? "V" : legacy)),
                 "plain":GlobalShortcut(code: UInt32(kVK_ANSI_T), modifiers: mods, key:"T"),
                 "next":GlobalShortcut(code: UInt32(kVK_ANSI_N), modifiers: mods, key:"N")]
+        let nums = [kVK_ANSI_1,kVK_ANSI_2,kVK_ANSI_3,kVK_ANSI_4,kVK_ANSI_5,kVK_ANSI_6,kVK_ANSI_7,kVK_ANSI_8,kVK_ANSI_9,kVK_ANSI_0]
+        for (i, code) in nums.enumerated() {
+            let key = String((i + 1) % 10)
+            result["recent\(i)"] = GlobalShortcut(code: UInt32(code), modifiers: mods, key: key)
+            result["favorite\(i)"] = GlobalShortcut(code: UInt32(code), modifiers: mods | UInt32(shiftKey), key: key)
+        }
+        return result
     }
     static func load() -> [String: GlobalShortcut] {
         let fallback = defaultsFor(UserDefaults.standard.string(forKey:"hotkey") ?? "V")
@@ -39,14 +46,15 @@ struct GlobalShortcut: Codable, Equatable {
     }
     static func capture(_ event: NSEvent) -> GlobalShortcut? {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        guard flags.contains(.command) || flags.contains(.control) || flags.contains(.option) else { return nil }
+        let functionKeys: Set<UInt16> = [122,120,99,118,96,97,98,100,101,109,103,111,105,107,113,106,64,79,80,90]
+        guard flags.contains(.command) || flags.contains(.control) || flags.contains(.option) || functionKeys.contains(event.keyCode) else { return nil }
         var mods: UInt32 = 0
         if flags.contains(.command) { mods |= UInt32(cmdKey) }
         if flags.contains(.control) { mods |= UInt32(controlKey) }
         if flags.contains(.option) { mods |= UInt32(optionKey) }
         if flags.contains(.shift) { mods |= UInt32(shiftKey) }
         let code = UInt32(event.keyCode)
-        let special: [UInt32:String] = [49:"Space",36:"Return",48:"Tab",51:"Delete",117:"Forward Delete",123:"←",124:"→",125:"↓",126:"↑",115:"Home",119:"End",116:"Page Up",121:"Page Down",122:"F1",120:"F2",99:"F3",118:"F4",96:"F5",97:"F6",98:"F7",100:"F8",101:"F9",109:"F10",103:"F11",111:"F12",105:"F13",107:"F14",113:"F15",106:"F16",64:"F17",79:"F18",80:"F19",90:"F20"]
+        let special: [UInt32:String] = [53:"Esc",49:"Space",36:"Return",48:"Tab",51:"Delete",117:"Forward Delete",123:"←",124:"→",125:"↓",126:"↑",115:"Home",119:"End",116:"Page Up",121:"Page Down",122:"F1",120:"F2",99:"F3",118:"F4",96:"F5",97:"F6",98:"F7",100:"F8",101:"F9",109:"F10",103:"F11",111:"F12",105:"F13",107:"F14",113:"F15",106:"F16",64:"F17",79:"F18",80:"F19",90:"F20"]
         let raw = event.charactersIgnoringModifiers ?? ""
         let key = special[code] ?? raw.uppercased()
         guard !key.isEmpty, special[code] != nil || !key.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) || $0.value >= 0xF700 && $0.value <= 0xF8FF }) else { return nil }
@@ -95,7 +103,8 @@ struct Archive: Codable { var clips: [Clip]; var deleted: [UUID: Date] = [:] }
 final class Store: ObservableObject {
     @Published var language = UserDefaults.standard.string(forKey: "language") ?? "vi" { didSet { defaults.set(language, forKey: "language") } }
     @Published var globalShortcuts = GlobalShortcut.load() { didSet { if let data = try? JSONEncoder().encode(globalShortcuts) { defaults.set(data, forKey: "globalShortcuts") } } }
-    var windowShortcutLabel: String { globalShortcuts["window"]?.label ?? "⌃⌥V" }
+    @Published var disabledShortcuts = Set(UserDefaults.standard.stringArray(forKey: "disabledShortcuts") ?? []) { didSet { defaults.set(Array(disabledShortcuts), forKey: "disabledShortcuts") } }
+    var windowShortcutLabel: String { disabledShortcuts.contains("window") ? "—" : (globalShortcuts["window"]?.label ?? "⌃⌥V") }
     @Published var accentName = UserDefaults.standard.string(forKey: "accentName") ?? "Theme" { didSet { defaults.set(accentName, forKey: "accentName") } }
     static let vi: [String: String] = [
         "All": "Tất cả",
@@ -370,7 +379,6 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func registerKeys() {
         suspendKeys(); registeredShortcutFailures = []
-        let mods = UInt32(controlKey | optionKey)
         func add(_ code: UInt32, _ modifiers: UInt32, _ id: UInt32, _ name: String) {
             var ref: EventHotKeyRef?
             let result = RegisterEventHotKey(code, modifiers, EventHotKeyID(signature: 0x4F434C50, id:id), GetApplicationEventTarget(), 0, &ref)
@@ -378,25 +386,30 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
             else { registeredShortcutFailures.insert(name) }
         }
         for (name,id) in [("window",UInt32(1)),("plain",UInt32(2)),("next",UInt32(3))] {
-            if let shortcut = store.globalShortcuts[name] { add(shortcut.code,shortcut.modifiers,id,name) }
+            if !store.disabledShortcuts.contains(name), let shortcut = store.globalShortcuts[name] { add(shortcut.code,shortcut.modifiers,id,name) }
         }
         if store.quickKeys {
-            let nums = [kVK_ANSI_1,kVK_ANSI_2,kVK_ANSI_3,kVK_ANSI_4,kVK_ANSI_5,kVK_ANSI_6,kVK_ANSI_7,kVK_ANSI_8,kVK_ANSI_9,kVK_ANSI_0]
-            for (i,k) in nums.enumerated() { add(UInt32(k),mods,UInt32(10+i),"quick"); add(UInt32(k),mods | UInt32(shiftKey),UInt32(20+i),"quick") }
+            for i in 0..<10 {
+                for (name,id) in [("recent\(i)",UInt32(10+i)),("favorite\(i)",UInt32(20+i))] {
+                    if !store.disabledShortcuts.contains(name), let shortcut = store.globalShortcuts[name] { add(shortcut.code,shortcut.modifiers,id,name) }
+                }
+            }
         }
         if !registeredShortcutFailures.isEmpty { store.status = store.language == "vi" ? "Một số phím tắt đang bị trùng hoặc không khả dụng" : "Some shortcuts are conflicting or unavailable" }
     }
     func setShortcut(_ name:String, _ value:GlobalShortcut) -> Bool {
         let old = store.globalShortcuts
-        if old.contains(where: { $0.key != name && $0.value.conflicts(with:value) }) { registerKeys(); return false }
-        if store.quickKeys {
-            let nums = [kVK_ANSI_1,kVK_ANSI_2,kVK_ANSI_3,kVK_ANSI_4,kVK_ANSI_5,kVK_ANSI_6,kVK_ANSI_7,kVK_ANSI_8,kVK_ANSI_9,kVK_ANSI_0].map { UInt32($0) }
-            let mods = UInt32(controlKey | optionKey)
-            if nums.contains(value.code) && (value.modifiers == mods || value.modifiers == mods | UInt32(shiftKey)) { registerKeys(); return false }
-        }
+        let oldDisabled = store.disabledShortcuts
+        if old.contains(where: { $0.key != name && !oldDisabled.contains($0.key) && $0.value.conflicts(with:value) }) { registerKeys(); return false }
         store.globalShortcuts[name] = value
+        store.disabledShortcuts.remove(name)
         registerKeys()
-        if registeredShortcutFailures.contains(name) { store.globalShortcuts = old; registerKeys(); return false }
+        if registeredShortcutFailures.contains(name) {
+            store.globalShortcuts = old
+            store.disabledShortcuts = oldDisabled
+            registerKeys()
+            return false
+        }
         return true
     }
     func handleKey(_ id: UInt32) { if id == 1 { toggle() } else if id == 2 { store.plain.toggle() } else if id == 3 { store.next() } else if (10...29).contains(id) { let all = id >= 20 ? store.clips.filter(\.favorite) : store.clips; let i = Int(id % 10); if all.indices.contains(i) { store.paste(all[i]) } } }
@@ -538,9 +551,9 @@ struct ShortcutSettings: View {
         store.controller?.suspendKeys()
         recording = name; message = ""
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            if event.keyCode == 53 { finish(); return nil }
+            if event.keyCode == 53 && event.modifierFlags.intersection([.command,.control,.option,.shift]).isEmpty { finish(); return nil }
             guard let value = GlobalShortcut.capture(event) else {
-                message = store.language == "vi" ? "Dùng ít nhất một phím ⌘, ⌃ hoặc ⌥." : "Include Command, Control or Option."
+                message = store.language == "vi" ? "Dùng ⌘, ⌃ hoặc ⌥ cùng phím khác, hoặc F1–F20 độc lập." : "Use Command, Control or Option with a key, or F1–F20 alone."
                 return nil
             }
             let accepted = store.controller?.setShortcut(name, value) ?? false
@@ -549,25 +562,49 @@ struct ShortcutSettings: View {
             return nil
         }
     }
+    func row(_ name: String, _ title: String) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+            Spacer()
+            Button(recording == name ? (store.language == "vi" ? "Nhấn tổ hợp…" : "Press shortcut…") : (store.disabledShortcuts.contains(name) ? "—" : (store.globalShortcuts[name]?.label ?? "—"))) {
+                if recording == name { finish() } else { record(name) }
+            }.monospaced().frame(minWidth: 105)
+            Button {
+                finish()
+                store.disabledShortcuts.insert(name)
+                store.controller?.registerKeys()
+            } label: { Image(systemName: "xmark.circle") }
+                .buttonStyle(.borderless).disabled(store.disabledShortcuts.contains(name)).help(store.language == "vi" ? "Bỏ phím tắt" : "Remove shortcut")
+        }
+    }
     var body: some View {
-        Form {
-            ForEach(["window","plain","next"], id: \.self) { name in
-                HStack {
-                    Text(name == "window" ? (store.language == "vi" ? "Mở / ẩn clipboard" : "Show / hide clipboard") : name == "plain" ? (store.language == "vi" ? "Bật / tắt văn bản thuần" : "Toggle plain text") : (store.language == "vi" ? "Dán mục tiếp theo" : "Paste next item"))
-                    Spacer()
-                    Button(recording == name ? (store.language == "vi" ? "Nhấn tổ hợp phím…" : "Press shortcut…") : (store.globalShortcuts[name]?.label ?? "—")) { if recording == name { finish() } else { record(name) } }.monospaced()
-                }
-            }
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Button(store.language == "vi" ? "Khôi phục mặc định" : "Reset defaults") { finish(); store.globalShortcuts = GlobalShortcut.defaultsFor("V"); store.controller?.registerKeys(); message = "" }
+                Button(store.language == "vi" ? "Khôi phục mặc định" : "Reset defaults") { finish(); store.globalShortcuts = GlobalShortcut.defaultsFor("V"); store.disabledShortcuts = []; store.controller?.registerKeys(); message = "" }
                 if recording != nil { Button(store.tr("Cancel")) { finish() } }
+                Spacer()
             }
             if !message.isEmpty { Text(message).font(.caption).foregroundStyle(.secondary) }
-            Text(store.language == "vi" ? "Chọn ô phím tắt rồi nhấn tổ hợp mới. Esc để hủy." : "Click a shortcut and press a new combination. Esc cancels.").font(.caption)
-            Toggle(store.tr("Enable 20 quick-paste shortcuts"), isOn: $store.quickKeys).disabled(recording != nil)
-            Text(store.language == "vi" ? "⌃⌥1…0 — dán mục gần đây · ⌃⌥⇧1…0 — dán yêu thích" : "⌃⌥1…0 — recent · ⌃⌥⇧1…0 — favorites").font(.caption)
-            Button(store.tr("Open Accessibility settings")) { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") { NSWorkspace.shared.open(url) } }
-            Text(store.tr("Accessibility is only required for direct paste.")).font(.caption).foregroundStyle(.secondary)
+            Text(store.language == "vi" ? "Nhấn ô phím tắt rồi nhập tổ hợp mới. Esc để hủy." : "Click a shortcut, then press a new combination. Esc cancels.").font(.caption)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    row("window", store.language == "vi" ? "Mở / ẩn clipboard" : "Show / hide clipboard")
+                    row("plain", store.language == "vi" ? "Bật / tắt văn bản thuần" : "Toggle plain text")
+                    row("next", store.language == "vi" ? "Dán mục tiếp theo" : "Paste next item")
+                    Divider()
+                    Toggle(store.tr("Enable 20 quick-paste shortcuts"), isOn: $store.quickKeys).disabled(recording != nil)
+                    if store.quickKeys {
+                        Text(store.language == "vi" ? "Mục gần đây" : "Recent items").font(.headline)
+                        ForEach(0..<10, id: \.self) { i in row("recent\(i)", store.language == "vi" ? "Dán mục gần đây \(i+1)" : "Paste recent \(i+1)") }
+                        Divider()
+                        Text(store.language == "vi" ? "Mục yêu thích" : "Favorites").font(.headline)
+                        ForEach(0..<10, id: \.self) { i in row("favorite\(i)", store.language == "vi" ? "Dán mục yêu thích \(i+1)" : "Paste favorite \(i+1)") }
+                    }
+                    Divider()
+                    Button(store.tr("Open Accessibility settings")) { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") { NSWorkspace.shared.open(url) } }
+                    Text(store.tr("Accessibility is only required for direct paste.")).font(.caption).foregroundStyle(.secondary)
+                }.padding(.trailing, 6)
+            }
         }.onDisappear { finish() }
     }
 }
