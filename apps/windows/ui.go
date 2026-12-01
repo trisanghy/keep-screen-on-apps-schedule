@@ -57,7 +57,7 @@ func blend(a,b H,f float64)H{if f<0{f=0};if f>1{f=1};return rgb(H(float64(a&255)
 func staticColor(dc,h H)H{c:=fg();for _,id:=range []int{5,6,19,24,26,45,53,55,56,57,58,59,63,65,67,69,70,71,72,73,309,310}{if controls[id]==h{c=muted()}};if h==controls[50]{c=rgb(234,166,63)};call(g,"SetTextColor",dc,c);call(g,"SetBkMode",dc,2);for _,id:=range []int{20,24,26,28,31,40,44,45,55,57,58,59,60,61,63,65,67,69,70,71,72,73,300,309,310,312,313,342,343,344}{if controls[id]==h{call(g,"SetBkColor",dc,panel());return editBrush}};call(g,"SetBkColor",dc,bg());return brush}
 func measure(m *MeasureItem){if m.Type==3{m.Height=uint32(scale(32))}else if m.Type==2{if m.ID==302{m.Height=uint32(scale(48))}else{m.Height=uint32(scale(29))}}}
 func drawItem(d *DrawItem){id:=int(d.ID);r:=d.R;dc:=d.DC
- if id==311{drawLoading(d);return};if id>=330&&id<=332{drawScroll(d);return};if d.Type==2&&id==302{drawAppRow(d);return};if d.Type==3||d.Type==2{
+ if id==311{drawLoading(d);return};if id>=330&&id<=332{drawScroll(d);return};if d.Type==2&&id==302{drawAppRow(d);return};if d.Type==2&&id==29{drawScheduleRow(d);return};if d.Type==3||d.Type==2{
   fill(dc,r,panel());if d.State&1!=0{q:=r;q.Left+=2;q.Right-=2;q.Top+=2;q.Bottom-=2;rounded(dc,q,soft(),purple(),10);if id==29{fill(dc,Rect{q.Left+scale(2),q.Top+scale(4),q.Left+scale(5),q.Bottom-scale(4)},purple())}}
   if d.Item!=0xffffffff{msg:=H(0x148);if d.Type==2{msg=0x189};nmsg:=H(0x149);if d.Type==2{nmsg=0x18A};n:=send(id,nmsg,H(d.Item),0);if n<4096{b:=make([]uint16,n+1);send(id,msg,H(d.Item),ptr(&b[0]));r.Left+=9;drawText(dc,r,syscall.UTF16ToString(b),fg(),font,0x24|0x8000)}}
   return
@@ -65,17 +65,17 @@ func drawItem(d *DrawItem){id:=int(d.ID);r:=d.R;dc:=d.DC
  if d.Type==5{fill(dc,r,heroSurface());f:=font;if id==11{f=timerFont}else if id==53{f=smallFont};ink:=fg();if id==10&&active{ink=rgb(112,219,170)};if id==53{ink=muted()};drawText(dc,r,get(id),ink,f,0x25);return};if d.Type!=4{return}
  if id>=80&&id<=82{fill(dc,r,bg());if d.State&1!=0{fill(dc,r,soft())};name:=map[int]string{80:"minimize",81:"maximize",82:"close"}[id];if id==81&&call(u,"IsZoomed",hwnd)!=0{name="restore"};svgIcon(dc,r,name,fg());return}
  if id==52{fill(dc,r,heroSurface());rounded(dc,r,soft(),soft(),9);if progressValue>0{r.Right=r.Left+int32(H(r.Right-r.Left)*progressValue/100);if r.Right>r.Left{rounded(dc,r,purple(),purple(),9)}};return}
- fill(dc,r,bg());if id>=303&&id<=308||id==340||id==341||id==23||id==27||id==30||id==43||id==21||id==25||id==41||id==42||id==64||id==66||id==68||id>=110&&id<=114||id>=2&&id<=4{fill(dc,r,panel())}
+ fill(dc,r,bg());if id>=303&&id<=308||id>=340&&id<=347||id==23||id==27||id==30||id==43||id==21||id==25||id==41||id==42||id==64||id==66||id==68||id>=110&&id<=114||id>=2&&id<=4{fill(dc,r,panel())}
  col,edge,ink:=panel(),border(),fg()
  chosen:=id>=2&&id<=4&&activeTab==id-2||id==3&&activeTab==3||id==303&&!pickerRunning||id==304&&pickerRunning
  if id>=100&&id<=103&&!unlimited{n,_:=strconv.Atoi(get(12));chosen=n==[]int{15,30,60,120}[id-100]}
  if id==104&&unlimited{chosen=true};if id>=110&&id<=114&&selected(21)==id-110{chosen=true}
  if chosen{col=soft();edge=purple()}
- if id==17||id==27||id==305||id==340{col=purple();edge=purple();ink=rgb(255,255,255)}
+ if id==17||id==27||id==305||id==340||id==346&&!active{col=purple();edge=purple();ink=rgb(255,255,255)}
  if id==51{col=rgb(127,66,29);edge=rgb(185,111,55);ink=rgb(255,255,255)}
  if d.State&1!=0{col=soft();ink=fg()};if d.State&0x10!=0{edge=purple()}
- if d.State&4!=0{ink=muted()}
- if (chosen&&(id>=2&&id<=4||id>=110&&id<=114))||id==17||id==27||id==305||id==340{gradRound(dc,r,rgb(174,86,250),rgb(100,41,216),purple(),14);ink=rgb(255,255,255)}else{rounded(dc,r,col,edge,14)}
+ if d.State&4!=0{ink=muted();col=panel();edge=border()}
+ if ((chosen&&(id>=2&&id<=4||id>=110&&id<=114))||id==17||id==27||id==305||id==340||id==346&&!active)&&d.State&4==0{gradRound(dc,r,rgb(174,86,250),rgb(100,41,216),purple(),14);ink=rgb(255,255,255)}else{rounded(dc,r,col,edge,14)}
  s:=get(id)
  if _,ok:=comboValues[id];ok{
    q:=r;q.Left+=15;q.Right-=40;drawText(dc,q,s,ink,font,0x24|0x8000)
@@ -84,7 +84,7 @@ func drawItem(d *DrawItem){id:=int(d.ID);r:=d.R;dc:=d.DC
    q:=r;q.Left+=15;q.Right-=75;drawText(dc,q,s,ink,font,0x24|0x8000)
    mid:=(r.Top+r.Bottom)/2;sw:=Rect{r.Right-62,mid-12,r.Right-15,mid+12};col:=border();if cfg.Login{col=purple()};rounded(dc,sw,col,col,24)
    left:=sw.Left+3;if cfg.Login{left=sw.Right-21};rounded(dc,Rect{left,mid-9,left+18,mid+9},rgb(255,255,255),rgb(255,255,255),18)
-  }else if id>=110&&id<=114{a:=id-110;top:=Rect{r.Left,r.Top+scale(4),r.Right,r.Top+scale(24)};svgIcon(dc,top,[]string{"play","stop","power","moon","restart"}[a],ink);q:=Rect{r.Left+scale(3),r.Top+scale(25),r.Right-scale(3),r.Bottom-scale(3)};drawText(dc,q,actions()[a],ink,smallFont,0x25|0x8000)}else if name,ok:=map[int]string{2:"monitor",3:"calendar",4:"settings",17:"play",18:"stop",104:"infinity",14:"minimize",15:"plus",64:"close",23:"folder",305:"check",306:"folder",308:"refresh",340:"play"}[id];ok{if id==14||id==15||id==64{svgIcon(dc,r,name,ink)}else{q:=r;q.Left+=scale(12);q.Right=q.Left+scale(28);svgIcon(dc,q,name,ink);q=r;q.Left+=scale(32);drawText(dc,q,s,ink,font,0x25|0x8000)}}else{drawText(dc,r,s,ink,font,0x25|0x8000)}
+  }else if id>=110&&id<=114{a:=id-110;top:=Rect{r.Left,r.Top+scale(4),r.Right,r.Top+scale(24)};svgIcon(dc,top,[]string{"play","stop","power","moon","restart"}[a],ink);q:=Rect{r.Left+scale(3),r.Top+scale(25),r.Right-scale(3),r.Bottom-scale(3)};drawText(dc,q,actions()[a],ink,smallFont,0x25|0x8000)}else if id==340{drawIconLabel(dc,r,"play",s,ink,font)}else if name,ok:=map[int]string{2:"monitor",3:"calendar",4:"settings",17:"play",18:"stop",104:"infinity",14:"minimize",15:"plus",64:"close",23:"folder",305:"check",306:"folder",308:"refresh",347:"close"}[id];ok{if id==14||id==15||id==64||id==347{svgIcon(dc,r,name,ink)}else{q:=r;q.Left+=scale(12);q.Right=q.Left+scale(28);svgIcon(dc,q,name,ink);q=r;q.Left+=scale(32);drawText(dc,q,s,ink,font,0x25|0x8000)}}else{drawText(dc,r,s,ink,font,0x25|0x8000)}
  
 }
 
@@ -95,7 +95,7 @@ func chooseCombo(id int){
  var r Rect;call(u,"GetWindowRect",controls[id],ptr(&r));choice:=call(u,"TrackPopupMenu",m,0x100|0x80|2,H(r.Left),H(r.Bottom+3),0,hwnd,0)
  if choice>0&&int(choice)<=len(items){send(id,0x14E,choice-1,0);command(id,1)}
 }
-func syncEmpty(){if controls[58]==0{return};for _,x:=range []struct{list,empty int;has bool}{{29,58,len(cfg.Tasks)>0},{32,59,len(cfg.History)>0}}{setVisible(x.list,activeTab==1&&x.has);setVisible(x.empty,activeTab==1&&!x.has)};updateScheduleSelection()}
+func syncEmpty(){if controls[58]==0{return};for _,x:=range []struct{list,empty int;has bool}{{29,58,len(displayedScheduleIDs)>0},{32,59,len(cfg.History)>0}}{setVisible(x.list,activeTab==1&&x.has);setVisible(x.empty,activeTab==1&&!x.has)};updateScheduleSelection()}
 func updateAppPicker(){if controls[23]==0{return};needed:=selected(21)<2;for i:=110;i<=114;i++{if controls[i]!=0{call(u,"InvalidateRect",controls[i],0,0)}};setEnabled(64,needed&&appPath!="");setEnabled(23,needed);if !needed{set(24,tx("Không cần chọn ứng dụng","No application needed","无需选择应用"))}else if appPath!=""{set(24,appPath)}else{set(24,tx("Chưa chọn ứng dụng","No application selected","未选择应用"))}}
 
 func editState(){if controls[66]==0{return};if editingID!=""{set(20,tx("Chỉnh sửa lịch","Edit schedule","编辑计划"));set(27,tx("Lưu thay đổi","Save changes","保存修改"));moveControl(27,198,416,526,42);if activeTab==1{setVisible(66,true)}}else{set(20,tx("Tạo lịch mới","New schedule","新建计划"));set(27,tx("Thêm lịch","Add schedule","添加计划"));moveControl(27,42,416,682,42);setVisible(66,false)}}

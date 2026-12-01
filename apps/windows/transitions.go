@@ -46,13 +46,13 @@ func syncTabVisibility(){
   on:=n==-1||n==activeTab
   switch id{
   case 21:on=false
-  case 29:on=activeTab==1&&len(cfg.Tasks)>0
-  case 58:on=activeTab==1&&len(cfg.Tasks)==0
+  case 29:on=activeTab==1&&len(displayedScheduleIDs)>0
+  case 58:on=activeTab==1&&len(displayedScheduleIDs)==0
   case 32:on=activeTab==1&&len(cfg.History)>0
   case 59:on=activeTab==1&&len(cfg.History)==0
   case 66:on=activeTab==1&&editingID!=""
   case 51:on=pending!=nil
-  case 342,343,344:on=activeTab==1&&wideLayout
+  case 342,343,344,345,346,347:on=activeTab==1&&wideLayout
   case 311,312,313:on=activeTab==3&&pickerLoading
   case 302:on=activeTab==3&&!pickerLoading
   case 330,331,332:continue
