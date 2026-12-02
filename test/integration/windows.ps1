@@ -13,7 +13,7 @@ if(Test-Path $cfg){throw 'Refusing to overwrite existing config; use a fresh CI 
 New-Item -ItemType Directory -Force $cfgDir | Out-Null
 $openAt=[DateTimeOffset]::UtcNow.AddSeconds(12)
 $closeAt=$openAt.AddSeconds(18)
-$data=@{Lang=1;Theme=0;Login=$false;Tasks=@(@{ID='open';Action=0;Path=$fixture;At=$openAt.ToString('o');Repeat=0},@{ID='close';Action=1;Path=$fixture;At=$closeAt.ToString('o');Repeat=0});History=@()}
+$data=@{Lang=1;VietnameseDefaultV1=$true;Theme=0;Login=$false;Tasks=@(@{ID='open';Action=0;Path=$fixture;At=$openAt.ToString('o');Repeat=0},@{ID='close';Action=1;Path=$fixture;At=$closeAt.ToString('o');Repeat=0});History=@()}
 [IO.File]::WriteAllText($cfg,($data|ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
 function Wait-Marker($p,$deadline){while(!(Test-Path $p)){if([DateTimeOffset]::UtcNow -gt $deadline){throw "Missing marker: $p"};Start-Sleep -Milliseconds 250};return [DateTimeOffset]::Parse((Get-Content $p -Raw))}
 $p=$null
@@ -31,8 +31,9 @@ try {
  Start-Sleep -Seconds 2
  if(Get-Process ScheduleFixture -ErrorAction SilentlyContinue){throw 'Fixture still running after graceful close'}
  $state=Get-Content $cfg -Raw|ConvertFrom-Json
+ if($state.Lang -ne 1 -or $state.VietnameseDefaultV1 -ne $true){throw 'Explicit fixture language was not preserved'}
  if($state.Tasks.Count -ne 0){throw 'One-time tasks remain'}
- if(($state.History -join ' ') -notmatch 'Open app.*Requested' -or ($state.History -join ' ') -notmatch 'Close app.*Requested'){throw 'Expected history missing'}
+ if(!($state.History | Where-Object {$_ -match 'Open app.*Requested'}) -or !($state.History | Where-Object {$_ -match 'Close app.*Requested'})){throw 'Expected history missing'}
  @{platform='Windows x64';version='v2.0.1';result='PASS';openScheduled=$openAt.ToString('o');openActual=$actualOpen.ToString('o');closeScheduled=$closeAt.ToString('o');closeActual=$actualClose.ToString('o');openDelaySeconds=($actualOpen-$openAt).TotalSeconds;closeDelaySeconds=($actualClose-$closeAt).TotalSeconds;gracefulExit=$true;history=$state.History;oneTimeTasksRemaining=$state.Tasks.Count}|ConvertTo-Json -Depth 5|Set-Content (Join-Path $report 'windows.json')
  Write-Host "PASS graceful close: $actualClose (scheduled $closeAt; warning before deadline)"
 } finally {

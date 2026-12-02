@@ -28,7 +28,7 @@ epoch=978307200
 open_at=time.time()+12
 close_at=open_at+18
 tasks=[dict(id=str(uuid.uuid4()),action=a,path=str(fixture),at=when-epoch,repeatMode=0) for a,when in [(0,open_at),(1,close_at)]]
-cfg.write_text(json.dumps(dict(lang=1,theme=0,tasks=tasks,history=[])))
+cfg.write_text(json.dumps(dict(lang=1,vietnameseDefaultV1=True,theme=0,tasks=tasks,history=[])))
 def wait_marker(p,deadline):
     while not p.exists():
         if time.time()>deadline: raise RuntimeError(f'Missing marker: {p}')
@@ -50,6 +50,7 @@ try:
     time.sleep(2)
     assert subprocess.run(['/usr/bin/pgrep','-x','ScheduleFixture'],capture_output=True).returncode!=0,'Fixture still running after graceful close'
     state=json.loads(cfg.read_text())
+    assert state['lang']==1 and state['vietnameseDefaultV1'] is True,'Explicit fixture language was not preserved'
     assert not state['tasks'],'One-time tasks remain'
     assert any('Open app' in x and 'Requested' in x for x in state['history']),state
     assert any('Close app' in x and 'Requested' in x for x in state['history']),state

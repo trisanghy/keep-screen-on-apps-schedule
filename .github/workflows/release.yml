@@ -2,7 +2,7 @@ name: Native builds and beta release
 on:
   push:
     branches: [main]
-    paths: ['apps/**','assets/**','scripts/**','.github/workflows/release.yml']
+    paths: ['apps/**','assets/**','scripts/**','test/**','.github/workflows/release.yml']
   workflow_dispatch:
 permissions:
   contents: read
