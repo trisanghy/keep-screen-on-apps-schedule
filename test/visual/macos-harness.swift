@@ -46,7 +46,31 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     check("compact layout returns after resize",!Content.usesWideLayout(d.hosting.bounds.size))
     let powerFixture=MacPowerSnapshot.parse("Battery Power:\n displaysleep 5\n sleep 10\nAC Power:\n displaysleep 15\n sleep 30")
     check("power parse AC and battery",powerFixture.values == [5,15,10,30])
-    check("debug contains version",m.debugReport().contains("2.0.0"))
+    check("power summary labels distinguish battery and AC",powerFixture.batteryDisplay==5 && powerFixture.acDisplay==15 && powerFixture.batterySleep==10 && powerFixture.acSleep==30)
+    let powerView=Content(m:m)
+    check("unknown power value remains unknown",powerView.powerText(nil)=="—")
+    check("zero is never, not unknown",powerView.powerText(0)==m.t("Không bao giờ","Never","从不"))
+    let oldPower=m.power,oldTasks=m.cfg.tasks
+    d.window.setContentSize(NSSize(width:1440,height:900));m.tab=0
+    await pause(0.4)
+    for lang in 0..<3 {
+        m.cfg.lang=lang;m.cfg.theme=0
+        m.power=powerFixture
+        m.cfg.tasks=[]
+        await shot("02-power-card-wide-lang-"+String(lang))
+    }
+    m.cfg.lang=0;m.cfg.theme=1
+    m.power=MacPowerSnapshot(batteryDisplay:0,acDisplay:15,batterySleep:nil,acSleep:30)
+    m.cfg.tasks=[TaskItem(action:2,path:"",at:Date().addingTimeInterval(3600),repeatMode:0)]
+    await shot("02-power-card-wide-light")
+    m.cfg.theme=0;m.power=powerFixture
+    d.window.setContentSize(NSSize(width:850,height:1100))
+    await pause(0.3)
+    await shot("02-power-card-compact")
+    m.power=oldPower;m.cfg.tasks=oldTasks;m.cfg.lang=0;m.cfg.theme=0
+    d.window.setContentSize(NSSize(width:850,height:850))
+    await pause(0.3)
+    check("debug contains version",m.debugReport().contains("2.0.1"))
     let previousConfig=try! JSONDecoder().decode(Config.self,from:Data("{\"lang\":0,\"theme\":0,\"tasks\":[],\"history\":[]}".utf8))
     check("legacy config migration",previousConfig.accent==nil && Model.validateBackup(previousConfig))
     m.cfg.accent=2;m.cfg.zoom=110;m.cfg.sort=1

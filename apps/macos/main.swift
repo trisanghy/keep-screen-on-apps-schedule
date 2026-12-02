@@ -319,7 +319,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text("NATIVE  /  2.0.0").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text("NATIVE  /  2.0.1").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -439,7 +439,7 @@ struct Content: View {
         let panelHeight=max(540,height)
         return HStack(alignment:.top,spacing:16){
             VStack(spacing:14){
-                timerPanel(height:max(280,panelHeight-185))
+                timerPanel(height:max(250,panelHeight-235))
                 powerCard
             }.frame(width:cols.0,alignment:.top)
             card{
@@ -655,7 +655,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.0","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.1","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
@@ -734,11 +734,66 @@ extension Content{
         Button(m.started==nil ? m.t("Giữ sáng 60 phút","Keep awake 60 min","保持亮屏60分钟") : m.t("Dừng","Stop","停止")){if m.started==nil{m.start(60)}else{m.stop()}}.buttonStyle(CoffeeButton(dark:dark))
     }}
     func powerText(_ v:Int?)->String{guard let v else{return "—"};return v==0 ? m.t("Không bao giờ","Never","从不") : "\(v) "+m.t("phút","min","分钟")}
+    func powerSummaryValue(_ value:Int?)->some View {
+        Text(powerText(value))
+            .font(.system(size:13,weight:.semibold,design:.rounded))
+            .monospacedDigit()
+            .foregroundStyle(value == nil ? muted : ink)
+            .frame(maxWidth:.infinity,alignment:.center)
+            .fixedSize(horizontal:false,vertical:true)
+    }
     var powerCard:some View{card{
-        HStack{section(m.t("Thiết lập nguồn macOS","macOS power settings","macOS 电源设置"),"battery.75percent");Spacer();Button(m.t("Điều chỉnh","Edit","调整")){powerBaseline=m.power;powerInputs=m.power.values.map{$0.map(String.init) ?? ""};showPower=true;m.refreshPower(force:true)}.buttonStyle(CoffeeButton(dark:dark))}
-        Text(m.t("Tắt màn hình","Display off","关闭屏幕")+": "+m.t("Pin","Battery","电池")+" "+powerText(m.power.batteryDisplay)+" · "+m.t("Sạc","AC","接电")+" "+powerText(m.power.acDisplay))
-        Text("Sleep: "+m.t("Pin","Battery","电池")+" "+powerText(m.power.batterySleep)+" · "+m.t("Sạc","AC","接电")+" "+powerText(m.power.acSleep))
-        Text(m.t("Lịch tắt máy (app)","Shutdown (app)","关机（应用）")+": "+(m.cfg.tasks.filter{$0.action==2 && $0.at>Date()}.map{$0.at}.min()?.formatted() ?? "—")).font(.caption)
+        HStack(spacing:8){
+            section(m.t("Thiết lập nguồn","Power settings","电源设置"),"battery.75percent")
+            Spacer(minLength:4)
+            Button(m.t("Điều chỉnh","Edit","调整")){
+                powerBaseline=m.power;powerInputs=m.power.values.map{$0.map(String.init) ?? ""}
+                showPower=true;m.refreshPower(force:true)
+            }.buttonStyle(CoffeeButton(dark:dark))
+        }
+        VStack(spacing:0){
+            Grid(alignment:.leading,horizontalSpacing:12,verticalSpacing:8){
+                GridRow{
+                    Color.clear.frame(width:0,height:1)
+                    Label(m.t("Dùng pin","Battery","电池"),systemImage:"battery.75percent")
+                        .font(.system(size:11,weight:.semibold)).foregroundStyle(muted)
+                        .frame(maxWidth:.infinity)
+                    Label(m.t("Cắm sạc","AC power","接电"),systemImage:"powerplug")
+                        .font(.system(size:11,weight:.semibold)).foregroundStyle(muted)
+                        .frame(maxWidth:.infinity)
+                }
+                Divider().overlay(edge.opacity(0.3)).gridCellUnsizedAxes(.horizontal)
+                GridRow{
+                    Label(m.t("Tắt màn hình","Display off","关闭屏幕"),systemImage:"display")
+                        .font(.system(size:13)).fixedSize(horizontal:false,vertical:true)
+                    powerSummaryValue(m.power.batteryDisplay)
+                    powerSummaryValue(m.power.acDisplay)
+                }
+                Divider().overlay(edge.opacity(0.3)).gridCellUnsizedAxes(.horizontal)
+                GridRow{
+                    Label(m.t("Chế độ ngủ","Sleep","睡眠"),systemImage:"moon")
+                        .font(.system(size:13)).fixedSize(horizontal:false,vertical:true)
+                    powerSummaryValue(m.power.batterySleep)
+                    powerSummaryValue(m.power.acSleep)
+                }
+            }.frame(maxWidth:.infinity,alignment:.leading)
+                .padding(.horizontal,11).padding(.vertical,9)
+                .background(field.opacity(0.72),in:RoundedRectangle(cornerRadius:11))
+                .overlay(RoundedRectangle(cornerRadius:11).strokeBorder(edge.opacity(0.65),lineWidth:1))
+        }
+        HStack(alignment:.firstTextBaseline,spacing:8){
+            Label(m.t("Lịch tắt máy","Shutdown schedule","关机计划"),systemImage:"clock")
+                .font(.system(size:12,weight:.medium)).foregroundStyle(muted)
+            Spacer(minLength:8)
+            if let next=m.cfg.tasks.filter({$0.action==2 && $0.at>Date()}).map({$0.at}).min(){
+                Text(next.formatted(date:.abbreviated,time:.shortened))
+                    .font(.system(size:12,weight:.semibold)).multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal:false,vertical:true)
+            }else{
+                Text(m.t("Chưa đặt lịch","Not scheduled","尚未安排"))
+                    .font(.system(size:12)).foregroundStyle(muted).multilineTextAlignment(.trailing)
+            }
+        }.padding(.horizontal,3)
     }}
     var powerEditor:some View{VStack(alignment:.leading,spacing:15){
         Text(m.t("Thiết lập nguồn macOS","macOS power settings","macOS 电源设置")).font(.title2.bold())

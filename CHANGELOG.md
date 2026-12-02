@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1
+
+- macOS: reorganized the power settings card into Battery/AC columns, Display off/Sleep rows and separate shutdown schedule; explicit unscheduled state, aligned localized values and compact/wide layout regression captures. No change to power behavior.
+- Stable release gate includes native visual JSON reports and five new power-card screenshots.
+
 ## 2.0.0-legacy.1 (Windows compatibility preview)
 
 - Separate Go 1.20.14 x86 and x64 build targeting Windows 7 SP1/8/8.1 and 32-bit Windows 10; main Stable unchanged.
