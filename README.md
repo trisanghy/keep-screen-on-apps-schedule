@@ -14,6 +14,29 @@
 
 ## Giới thiệu
 
+## 🌐 Languages / Ngôn ngữ
+
+[**🇻🇳 Tiếng Việt**](https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/README.md) · [**🇬🇧 English**](https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/docs/i18n/README.en.md) · [**🇨🇳 简体中文**](https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/docs/i18n/README.zh.md)
+
+## Cài/cập nhật bằng một lệnh
+
+Thoát ứng dụng trước khi cập nhật. Không cài thêm công cụ. Tự tải Stable, kiểm tra SHA-256, cài, tạo shortcut Desktop và mở app. Quyền macOS xác nhận thủ công; Windows 32-bit dùng bản Legacy riêng.
+
+**macOS — Terminal**
+
+```bash
+/bin/bash -c 'set -e; p=$(mktemp); trap "rm -f \"$p\"" EXIT; curl -fsSL https://raw.githubusercontent.com/trisanghy/keep-screen-on-apps-schedule/main/scripts/INSTALL_MAC_STABLE.sh -o "$p"; /bin/bash "$p"'
+```
+
+**Windows — CMD / PowerShell**
+
+```bat
+powershell.exe -NoProfile -Command "& ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/trisanghy/keep-screen-on-apps-schedule/main/scripts/INSTALL_WINDOWS_STABLE.ps1').Content))"
+```
+
+[Stable Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest)
+
+
 Keep Screen On là tiện ích desktop giúp máy tính không tự tắt màn hình trong lúc bạn làm việc, trình chiếu, tải dữ liệu hoặc theo dõi tác vụ dài. Bạn có thể lên lịch mở/đóng ứng dụng và gửi yêu cầu ngủ, tắt máy hay khởi động lại ngay trong cùng một công cụ.
 
 Bản **2.0.1 Stable** chuyển hoàn toàn sang Go/Win32 trên Windows và SwiftUI/AppKit trên macOS, không đóng gói Electron, Chromium hoặc Node.js. Không cần tài khoản; cấu hình và lịch được lưu trên thiết bị.

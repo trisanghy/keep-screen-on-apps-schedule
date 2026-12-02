@@ -1,5 +1,28 @@
 # Keep Screen On – Apps Schedule
 
+## 🌐 Languages / Ngôn ngữ
+
+[**🇻🇳 Tiếng Việt**](https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/README.md) · [**🇬🇧 English**](https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/docs/i18n/README.en.md) · [**🇨🇳 简体中文**](https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/docs/i18n/README.zh.md)
+
+## 一条命令安装或更新
+
+更新前退出应用。无需额外工具。下载 Stable、验证 SHA-256、安装、创建桌面快捷方式并打开应用。macOS 权限需手动确认。32 位 Windows 使用 Legacy 版本。
+
+**macOS — Terminal**
+
+```bash
+/bin/bash -c 'set -e; p=$(mktemp); trap "rm -f \"$p\"" EXIT; curl -fsSL https://raw.githubusercontent.com/trisanghy/keep-screen-on-apps-schedule/main/scripts/INSTALL_MAC_STABLE.sh -o "$p"; /bin/bash "$p"'
+```
+
+**Windows — CMD / PowerShell**
+
+```bat
+powershell.exe -NoProfile -Command "& ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/trisanghy/keep-screen-on-apps-schedule/main/scripts/INSTALL_WINDOWS_STABLE.ps1').Content))"
+```
+
+[Stable Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest)
+
+
 [Tiếng Việt](../../README.md) · [English](README.en.md) · [简体中文](README.zh.md)
 
 **保持亮屏、自动执行应用计划并管理电源设置。** Windows 10/11 使用 Go/Win32，macOS 13+ 使用 SwiftUI/AppKit，无 Electron 运行时，无需账号。[最新稳定版](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest) · [更新日志](../../CHANGELOG.md) · [MIT](../../LICENSE)
