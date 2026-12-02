@@ -86,6 +86,11 @@ final class Model: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
     }
     func t(_ vi: String, _ en: String, _ zh: String) -> String { [vi,en,zh][cfg.lang] }
+    var uiLocale: Locale { Locale(identifier: ["vi_VN","en_US","zh_CN"][cfg.lang]) }
+    func formatDate(_ value: Date) -> String {
+        let formatter=DateFormatter(); formatter.locale=uiLocale; formatter.dateStyle = .medium; formatter.timeStyle = .short
+        return formatter.string(from:value)
+    }
     var actions: [String] { [t("Mở ứng dụng","Open app","打开应用"),t("Đóng ứng dụng","Close app","关闭应用"),t("Tắt máy","Shut down","关机"),t("Chế độ ngủ","Sleep","睡眠"),t("Khởi động lại","Restart","重启")] }
     var repeats: [String] { [t("Một lần","Once","一次"),t("Hằng ngày","Daily","每天"),t("Hằng tuần","Weekly","每周")] }
     func save() {
@@ -126,7 +131,7 @@ final class Model: ObservableObject {
         else if result==t("Đã gửi yêu cầu","Requested","已发送请求") || result.hasPrefix("Requested ("){stats.requested+=1}
         else if result != t("Không chạy","Not running","未运行"){stats.failed+=1}
         cfg.stats=stats
-        let entry=Date().formatted(date:.abbreviated,time:.shortened)+" · "+actions[tsk.action]+detail+" · "+result
+        let entry=formatDate(Date())+" · "+actions[tsk.action]+detail+" · "+result
         cfg.history.insert(entry,at:0); debugTrace(entry)
         if cfg.notify == true && !capture {
             let n=UNMutableNotificationContent();n.title="Keep Screen On";n.body=actions[tsk.action]+detail+" · "+result
@@ -572,7 +577,7 @@ struct Content: View {
                     else {Image(systemName:actionIcons[a.action]).frame(width:30,height:30).background(accent.opacity(0.18),in:RoundedRectangle(cornerRadius:8))}
                     VStack(alignment:.leading,spacing:3) {
                         Text(m.actions[a.action]+(a.path.isEmpty ? "" : " · "+URL(fileURLWithPath:a.path).deletingPathExtension().lastPathComponent)).font(.system(size:13,weight:.semibold)).lineLimit(1)
-                        Text(a.at.formatted(date:.abbreviated,time:.shortened)).font(.system(size:12)).foregroundStyle(muted)
+                        Text(m.formatDate(a.at)).font(.system(size:12)).foregroundStyle(muted)
                     }
                     Spacer(minLength:3)
                     Text(m.repeats[a.repeatMode]).font(.caption).padding(.horizontal,9).padding(.vertical,5).background(accent.opacity(0.16),in:Capsule())
@@ -731,7 +736,7 @@ extension Model{
 extension Content{
     var filteredTasks:[TaskItem]{
         let q=search.folding(options:[.caseInsensitive,.diacriticInsensitive],locale:.current)
-        return m.cfg.tasks.filter{q.isEmpty || (m.actions[$0.action]+" "+$0.path+" "+$0.at.formatted()+" "+m.repeats[$0.repeatMode]).folding(options:[.caseInsensitive,.diacriticInsensitive],locale:.current).contains(q)}.sorted{a,b in
+        return m.cfg.tasks.filter{q.isEmpty || (m.actions[$0.action]+" "+$0.path+" "+m.formatDate($0.at)+" "+m.repeats[$0.repeatMode]).folding(options:[.caseInsensitive,.diacriticInsensitive],locale:.current).contains(q)}.sorted{a,b in
             if m.cfg.sort==1 && a.path != b.path{return a.path.localizedStandardCompare(b.path) == .orderedAscending}
             if m.cfg.sort==2 && a.action != b.action{return a.action<b.action};return a.at<b.at
         }
@@ -796,7 +801,7 @@ extension Content{
                 .font(.system(size:12,weight:.medium)).foregroundStyle(muted)
             Spacer(minLength:8)
             if let next=m.cfg.tasks.filter({$0.action==2 && $0.at>Date()}).map({$0.at}).min(){
-                Text(next.formatted(date:.abbreviated,time:.shortened))
+                Text(m.formatDate(next))
                     .font(.system(size:12,weight:.semibold)).multilineTextAlignment(.trailing)
                     .fixedSize(horizontal:false,vertical:true)
             }else{

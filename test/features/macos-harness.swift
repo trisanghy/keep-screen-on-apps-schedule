@@ -10,6 +10,16 @@ m.stop();check("stop releases active state",m.started==nil && m.end==nil)
 m.start(0);check("unlimited",m.started != nil && m.end==nil);m.stop()
 m.start(1);m.end=Date().addingTimeInterval(-1);m.tick();check("timer expiry",m.started==nil)
 for i in 0...2 {m.cfg.lang=i;check("language "+String(i),m.actions.count==5 && m.t("vi","en","zh")==["vi","en","zh"][i])}
+let dateFixture=Date(timeIntervalSince1970:1796202000)
+var dateStrings=Set<String>()
+for i in 0...2 {
+ m.cfg.lang=i
+ let expected=DateFormatter(); expected.locale=Locale(identifier:["vi_VN","en_US","zh_CN"][i]); expected.dateStyle = .medium; expected.timeStyle = .short
+ let displayed=m.formatDate(dateFixture)
+ check("localized schedule date "+String(i),m.uiLocale.identifier==expected.locale.identifier && displayed==expected.string(from:dateFixture))
+ dateStrings.insert(displayed)
+}
+check("distinct date display for VI EN ZH",dateStrings.count==3)
 m.cfg.lang=1
 for i in 0...2 {m.cfg.theme=i;check("theme state "+String(i),m.cfg.theme==i)}
 for i in 0...2 {m.tab=i;check("tab state "+String(i),m.tab==i)}
