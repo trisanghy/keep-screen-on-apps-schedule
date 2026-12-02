@@ -1,0 +1,54 @@
+name: Verify published v2.0.1 checksums (read only)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-stable-checksums.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download immutable release and verify eight installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v2.0.1
+          mkdir verified
+          cd verified
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS.txt --pattern 'Keep-Screen-On-2.0.1-*'
+          for arch in amd64 arm64; do
+            for suffix in Setup.exe Portable.exe Portable.zip; do
+              test -s "Keep-Screen-On-2.0.1-$arch-$suffix"
+            done
+          done
+          test -s Keep-Screen-On-2.0.1-mac-universal.dmg
+          test -s Keep-Screen-On-2.0.1-mac-universal.zip
+          python3 - <<'PY'
+          import pathlib, hashlib, json
+          expected = {}
+          for line in pathlib.Path('SHA256SUMS.txt').read_text().splitlines():
+              digest, name = line.split(maxsplit=1)
+              name = name.lstrip('*').removeprefix('./')
+              if name in expected:
+                  raise ValueError('Duplicate checksum: ' + name)
+              expected[name] = digest.lower()
+          files = sorted(pathlib.Path('.').glob('Keep-Screen-On-2.0.1-*'))
+          assert len(files) == 8, files
+          results = {}
+          for file in files:
+              with file.open('rb') as stream:
+                  actual = hashlib.file_digest(stream, 'sha256').hexdigest()
+              assert actual == expected[file.name], file.name
+              results[file.name] = actual
+              print(file.name, actual, 'PASS')
+          pathlib.Path('verification.json').write_text(json.dumps(results, indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stable-v2.0.1-checksum-verification
+          path: verified/verification.json
+          if-no-files-found: error
