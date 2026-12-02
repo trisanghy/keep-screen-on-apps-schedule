@@ -89,4 +89,11 @@ mv "$STAGE/new.app" "$TARGET"
 INSTALLED=1
 echo "Installed Stable $TAG: $TARGET"
 echo "Existing schedules and settings have been preserved."
+shortcut="$HOME/Desktop/$NAME"
+if [[ -d "$HOME/Desktop" && ! -e "$shortcut" && ! -L "$shortcut" ]]; then
+  ln -s "$TARGET" "$shortcut" || echo "Could not create desktop shortcut."
+fi
 open -a "$TARGET" || echo "Installation succeeded. Open the application from Finder."
+echo "Approve only the permissions required by your scheduled tasks in Privacy & Security."
+open 'x-apple.systempreferences:com.apple.preference.security?Privacy' 2>/dev/null || true
+
