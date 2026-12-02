@@ -82,6 +82,9 @@ Không cần Homebrew, GitHub CLI, Xcode hay tài khoản GitHub. Nếu không c
 
 CI chạy trên Windows hiện hành, đã qua 98 bài kiểm thử giao diện/chức năng mỗi kiến trúc và cả bốn tổ hợp mở/đóng ứng dụng x86/x64. **Chưa xác minh trực tiếp trên Windows 7/8/8.1.**
 
+
+**Theo dõi kiểm thử:** Stable v2.0.1 vẫn là bản phát hành chính thức. Các thay đổi định dạng ngày giờ theo ngôn ngữ trên main đang được kiểm thử riêng; không phải tính năng đã có trong bộ cài v2.0.1. [CI native](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml) · [CI feature tests](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/native-feature-tests.yml).
+
 ## Tính năng
 
 | Nhóm | Khả năng |

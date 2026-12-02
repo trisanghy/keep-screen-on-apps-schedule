@@ -37,6 +37,9 @@ The installer selects the newest published **Stable** (never Beta/CI), checks th
 
 On Windows, use Setup for installation or the Portable EXE to run without installing. Native packages are not publisher-signed/notarized (macOS ad-hoc signature); verify checksums and do not disable system security globally.
 
+
+**Testing status:** v2.0.1 remains the published Stable. Locale-aware scheduler date formatting on main is under separate validation and is not part of the v2.0.1 installer. [Native CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml) · [Feature tests](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/native-feature-tests.yml).
+
 ## Legacy Windows — compatibility preview
 
 **v2.0.0-legacy.1 is available.** Separate Go 1.20.14 build targeting Windows 7 SP1, 8, 8.1 and 32-bit Windows 10. Includes DPI fallbacks and native PowerShell selection to fix WOW64 cross-bitness app discovery/closing. Prefer Stable for Windows 10/11 x64/ARM64; no XP/Vista support.

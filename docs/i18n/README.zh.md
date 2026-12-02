@@ -37,6 +37,9 @@ bash -c 'set -o pipefail; curl -fsSL "https://raw.githubusercontent.com/trisangh
 
 Windows 使用 Setup 安装或直接运行便携 EXE。Windows 未经发布者签名，Mac 为临时签名且未经 Apple 公证。请验证校验值，不要全局关闭系统安全机制。
 
+
+**测试状态：** v2.0.1 仍为已发布的稳定版。main 分支的计划日期本地化改动正在单独测试，不属于 v2.0.1 安装包。[原生 CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml) · [功能测试](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/native-feature-tests.yml)。
+
 ## 旧版 Windows 兼容性预览
 
 **v2.0.0-legacy.1 已发布。** 使用独立 Go 1.20.14 构建，目标为 Windows 7 SP1、8、8.1 及 32 位 Windows 10。提供旧版 DPI API 回退，修复 WOW64 跨位数应用识别及关闭问题。Windows 10/11 x64/ARM64 优先选择 Stable；不支持 XP/Vista。
