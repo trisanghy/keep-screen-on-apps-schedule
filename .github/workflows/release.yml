@@ -1,4 +1,4 @@
-name: Native builds and beta release
+name: Native builds and verified preview artifacts
 on:
   push:
     branches: [main]
@@ -174,11 +174,11 @@ jobs:
             visual-results/02-power-card-*.png
             screenshots/macos-visual.json
           if-no-files-found: error
-  release:
+  verified-preview:
     needs: [windows,macos]
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -190,13 +190,9 @@ jobs:
         with:
           name: macos-universal
           path: publish
-      - name: Release native stable
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify complete native preview package
         run: |
           set -euo pipefail
-          tag=v2.0.2
-          if gh release view "$tag" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then echo "Immutable release or tag exists"; exit 0; fi
           mkdir -p release-files
           find publish -type f -exec cp {} release-files/ \;
           cd release-files
@@ -214,4 +210,8 @@ jobs:
           for shot in 02-power-card-wide-lang-0.png 02-power-card-wide-lang-1.png 02-power-card-wide-lang-2.png 02-power-card-wide-light.png 02-power-card-compact.png; do test -s "$shot"; done
           sha256sum * > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
-          gh release create "$tag" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Keep Screen On – Apps Schedule $tag (Stable)" --notes-file ../RELEASE_NOTES_2.0.2.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-native-preview-${{ github.sha }}
+          path: release-files/*
+          if-no-files-found: error
