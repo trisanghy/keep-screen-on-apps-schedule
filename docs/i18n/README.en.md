@@ -4,17 +4,28 @@
 
 **Keep your screen awake, automate app schedules, and manage power settings.** Native Go/Win32 for Windows 10/11 and SwiftUI/AppKit for macOS 13+. No Electron runtime or account. [Latest Stable](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest) · [Changelog](../../CHANGELOG.md) · [MIT](../../LICENSE)
 
-<a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png" alt="Stable 2.0.0 macOS wide dashboard" width="1000"></a>
+<a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/00-wide-screen.png" alt="Stable 2.0.1 macOS wide dashboard" width="1000"></a>
+
+### macOS power card — Stable 2.0.1
+
+Battery/AC settings, display/sleep controls and separate shutdown schedule. Captures from release CI; physical Mac validation is still required.
+
+<a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/02-power-card-wide-lang-1.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/02-power-card-wide-lang-1.png" alt="macOS power card — Stable 2.0.1" width="1000"></a>
+
+[Vietnamese](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/02-power-card-wide-lang-0.png) · [English](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/02-power-card-wide-lang-1.png) · [Chinese](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/02-power-card-wide-lang-2.png) · [Light theme](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/02-power-card-wide-light.png) · [Compact window](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/02-power-card-compact.png)
+
+[macOS visual JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/macos-visual.json) · [Windows visual JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/windows-visual.json)
+
 
 ## Download and install
 
 | Platform | Installer | Portable |
 |---|---|---|
-| Windows x64 | [Setup](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-amd64-Setup.exe) | [EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-amd64-Portable.exe) |
-| Windows ARM64 | [Setup](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-arm64-Setup.exe) | [EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-arm64-Portable.exe) |
-| macOS 13+ Apple Silicon / Intel | [Universal DMG](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-mac-universal.dmg) | [Universal ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-mac-universal.zip) |
+| Windows x64 | [Setup](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/Keep-Screen-On-2.0.1-amd64-Setup.exe) | [EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/Keep-Screen-On-2.0.1-amd64-Portable.exe) · [ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/Keep-Screen-On-2.0.1-amd64-Portable.zip) |
+| Windows ARM64 | [Setup](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/Keep-Screen-On-2.0.1-arm64-Setup.exe) | [EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/Keep-Screen-On-2.0.1-arm64-Portable.exe) · [ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/Keep-Screen-On-2.0.1-arm64-Portable.zip) |
+| macOS 13+ Apple Silicon / Intel | [Universal DMG](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/Keep-Screen-On-2.0.1-mac-universal.dmg) | [Universal ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/Keep-Screen-On-2.0.1-mac-universal.zip) |
 
-[Stable 2.0.0](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0) · [SHA-256](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/SHA256SUMS.txt).
+[Stable 2.0.1](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.1) · [SHA-256](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/SHA256SUMS.txt).
 
 ### One-command macOS installation
 
@@ -49,21 +60,21 @@ Select the architecture matching System type in Control Panel. PowerShell 3+ is 
 
 ## Actual screenshots
 
-Stable 2.0.0 CI captures, not mockups.
+Stable 2.0.1 CI captures, not mockups.
 
 | Wide window | Windows 10/11 | macOS |
 |---|---|---|
-| **Screen** | <a href="../screenshots/v2.0.0/stable-2.0.0-windows-wide-screen.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-wide-screen.png" alt="Windows Screen" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png" alt="macOS Screen" width="480"></a> |
-| **Schedules** | <a href="../screenshots/v2.0.0/stable-2.0.0-windows-wide-schedule.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-wide-schedule.png" alt="Windows Schedules" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-schedule.png" alt="macOS Schedules" width="480"></a> |
-| **Settings** | <a href="../screenshots/v2.0.0/stable-2.0.0-windows-wide-settings.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-wide-settings.png" alt="Windows Settings" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-settings.png" alt="macOS Settings" width="480"></a> |
+| **Screen** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/01-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/01-wide-screen.png" alt="Windows Screen" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/00-wide-screen.png" alt="macOS Screen" width="480"></a> |
+| **Schedules** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/01-wide-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/01-wide-schedule.png" alt="Windows Schedules" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/00-wide-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/00-wide-schedule.png" alt="macOS Schedules" width="480"></a> |
+| **Settings** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/01-wide-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/01-wide-settings.png" alt="Windows Settings" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/00-wide-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/00-wide-settings.png" alt="macOS Settings" width="480"></a> |
 
 <details>
 <summary>Compact window · Windows / macOS</summary>
 
 | | Screen | Schedules | Settings |
 |---|---|---|---|
-| Windows | <a href="../screenshots/v2.0.0/stable-2.0.0-windows-compact-screen.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-compact-screen.png" alt="Windows Screen" width="300"></a> | <a href="../screenshots/v2.0.0/stable-2.0.0-windows-compact-schedule.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-compact-schedule.png" alt="Windows Schedules" width="300"></a> | <a href="../screenshots/v2.0.0/stable-2.0.0-windows-compact-settings.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-compact-settings.png" alt="Windows Settings" width="300"></a> |
-| macOS | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-screen.png" alt="macOS Screen" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-schedule.png" alt="macOS Schedules" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-settings.png" alt="macOS Settings" width="300"></a> |
+| Windows | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/win32-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/win32-screen.png" alt="Windows Screen" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/win32-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/win32-schedule.png" alt="Windows Schedules" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/win32-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/win32-settings.png" alt="Windows Settings" width="300"></a> |
+| macOS | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/macos-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/macos-screen.png" alt="macOS Screen" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/macos-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/macos-schedule.png" alt="macOS Schedules" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/macos-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/macos-settings.png" alt="macOS Settings" width="300"></a> |
 
 </details>
 
@@ -72,7 +83,7 @@ Stable 2.0.0 CI captures, not mockups.
 
 | App picker | Power settings | Light theme |
 |---|---|---|
-| <a href="../screenshots/v2.0.0/stable-2.0.0-windows-app-picker.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-app-picker.png" alt="App picker" width="320"></a> | <a href="../screenshots/v2.0.0/stable-2.0.0-windows-power-editor.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-power-editor.png" alt="Power settings" width="320"></a> | <a href="../screenshots/v2.0.0/stable-2.0.0-windows-light-screen.png"><img src="../screenshots/v2.0.0/stable-2.0.0-windows-light-screen.png" alt="Light theme" width="320"></a> |
+| <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/12-picker-installed.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/12-picker-installed.png" alt="App picker" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/01-power-editor.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/01-power-editor.png" alt="Power settings" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/29-light-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/29-light-screen.png" alt="Light theme" width="320"></a> |
 
 Native feature harness windows using the verified published Stable executable icon.
 
@@ -95,7 +106,7 @@ Configure power timeouts separately for battery and AC (0 means never). macOS ma
 
 ## Verification and development
 
-[Stable CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46688594323) passed native builds, Windows x64/macOS real app scheduling integration and visual harness tests. [Windows report](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/windows.json) · [Mac report](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos.json). Physical power actions are intercepted in CI; real login, menu bar compositor and ARM64 Windows/Intel Mac runtime need device validation.
+[Stable CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46818637923) passed native builds, Windows x64/macOS real app scheduling integration and visual harness tests. [Windows report](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/windows.json) · [Mac report](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/macos.json). Physical power actions are intercepted in CI; real login, menu bar compositor and ARM64 Windows/Intel Mac runtime need device validation.
 
 ### Legacy verification
 

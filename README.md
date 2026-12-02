@@ -8,7 +8,7 @@
 
 [Tiếng Việt](README.md) · [English](docs/i18n/README.en.md) · [简体中文](docs/i18n/README.zh.md)
 
-[![Stable v2.0.0](https://img.shields.io/badge/Stable-v2.0.0-7253c7)](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Native CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml/badge.svg)](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml)
+[![Stable v2.0.1](https://img.shields.io/badge/Stable-v2.0.1-7253c7)](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.1) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Native CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml/badge.svg)](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml)
 
 [⬇ Tải Stable mới nhất](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest) · [Tải Windows Legacy](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0-legacy.1) · [Changelog](CHANGELOG.md) · [Báo lỗi](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues)
 
@@ -16,11 +16,22 @@
 
 Keep Screen On là tiện ích desktop giúp máy tính không tự tắt màn hình trong lúc bạn làm việc, trình chiếu, tải dữ liệu hoặc theo dõi tác vụ dài. Bạn có thể lên lịch mở/đóng ứng dụng và gửi yêu cầu ngủ, tắt máy hay khởi động lại ngay trong cùng một công cụ.
 
-Bản **2.0.0 Stable** chuyển hoàn toàn sang Go/Win32 trên Windows và SwiftUI/AppKit trên macOS, không đóng gói Electron, Chromium hoặc Node.js. Không cần tài khoản; cấu hình và lịch được lưu trên thiết bị.
+Bản **2.0.1 Stable** chuyển hoàn toàn sang Go/Win32 trên Windows và SwiftUI/AppKit trên macOS, không đóng gói Electron, Chromium hoặc Node.js. Không cần tài khoản; cấu hình và lịch được lưu trên thiết bị.
 
-<p align="center"><a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png" alt="Keep Screen On 2.0.0 – dashboard macOS thực tế" width="1000"></a></p>
+<p align="center"><a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/00-wide-screen.png" alt="Keep Screen On 2.0.1 – dashboard macOS thực tế" width="1000"></a></p>
 
-*Ảnh chụp cửa sổ native thật của Stable 2.0.0 trên GitHub Actions; không phải ảnh AI hoặc bản thiết kế.*
+### Thẻ nguồn macOS — Stable 2.0.1
+
+Bảng pin/cắm sạc, tắt màn hình/chế độ ngủ và lịch tắt máy riêng. Ảnh do CI phát hành tạo; chưa thay thế kiểm thử trên máy Mac vật lý.
+
+<a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/02-power-card-wide-lang-0.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/02-power-card-wide-lang-0.png" alt="Thẻ nguồn macOS — Stable 2.0.1" width="1000"></a>
+
+[Tiếng Việt](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/02-power-card-wide-lang-0.png) · [Tiếng Anh](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/02-power-card-wide-lang-1.png) · [Tiếng Trung](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/02-power-card-wide-lang-2.png) · [Giao diện sáng](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/02-power-card-wide-light.png) · [Cửa sổ nhỏ](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/02-power-card-compact.png)
+
+[macOS visual JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/macos-visual.json) · [Windows visual JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/windows-visual.json)
+
+
+*Ảnh chụp cửa sổ native thật của Stable 2.0.1 trên GitHub Actions; không phải ảnh AI hoặc bản thiết kế.*
 
 ## Mục lục
 
@@ -30,11 +41,11 @@ Bản **2.0.0 Stable** chuyển hoàn toàn sang Go/Win32 trên Windows và Swif
 
 | Nền tảng | Bộ cài | Chạy trực tiếp |
 |---|---|---|
-| Windows 10/11 x64 (Intel / AMD) | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-amd64-Setup.exe) · 1,38 MB | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-amd64-Portable.exe) · 3,00 MB |
-| Windows 10/11 ARM64 | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-arm64-Setup.exe) · 1,27 MB | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-arm64-Portable.exe) · 2,89 MB |
-| macOS 13+ (Apple Silicon / Intel) | [Universal DMG](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-mac-universal.dmg) · 1,78 MB | [Universal ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/Keep-Screen-On-2.0.0-mac-universal.zip) · 1,25 MB |
+| Windows 10/11 x64 (Intel / AMD) | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/Keep-Screen-On-2.0.1-amd64-Setup.exe) | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/Keep-Screen-On-2.0.1-amd64-Portable.exe) · [ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/Keep-Screen-On-2.0.1-amd64-Portable.zip) |
+| Windows 10/11 ARM64 | [Setup EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/Keep-Screen-On-2.0.1-arm64-Setup.exe) | [Portable EXE](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/Keep-Screen-On-2.0.1-arm64-Portable.exe) · [ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/Keep-Screen-On-2.0.1-arm64-Portable.zip) |
+| macOS 13+ (Apple Silicon / Intel) | [Universal DMG](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/Keep-Screen-On-2.0.1-mac-universal.dmg) | [Universal ZIP](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/Keep-Screen-On-2.0.1-mac-universal.zip) |
 
-[Toàn bộ tệp Stable 2.0.0](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0) · [SHA-256](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/SHA256SUMS.txt) · [Tất cả phiên bản](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases)
+[Toàn bộ tệp Stable 2.0.1](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.1) · [SHA-256](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/SHA256SUMS.txt) · [Tất cả phiên bản](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases)
 
 ### macOS – cài đặt bằng một lệnh
 
@@ -87,21 +98,21 @@ CI chạy trên Windows hiện hành, đã qua 98 bài kiểm thử giao diện/
 
 ## Ảnh giao diện thực tế
 
-**Stable 2.0.0 – cùng một phiên bản trên hai nền tảng.** Khi nội dung cửa sổ đạt 1180 × 710 điểm logic, ứng dụng chuyển sang bố cục rộng: thanh điều hướng dọc và các thẻ chức năng chia cột. Cửa sổ nhỏ trở lại bố cục dọc.
+**Stable 2.0.1 – cùng một phiên bản trên hai nền tảng.** Khi nội dung cửa sổ đạt 1180 × 710 điểm logic, ứng dụng chuyển sang bố cục rộng: thanh điều hướng dọc và các thẻ chức năng chia cột. Cửa sổ nhỏ trở lại bố cục dọc.
 
 | Cửa sổ rộng | Windows | macOS |
 |---|---|---|
-| **Màn hình** | <a href="docs/screenshots/v2.0.0/stable-2.0.0-windows-wide-screen.png"><img src="docs/screenshots/v2.0.0/stable-2.0.0-windows-wide-screen.png" alt="Windows Màn hình" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-screen.png" alt="macOS Màn hình" width="480"></a> |
-| **Lịch tác vụ** | <a href="docs/screenshots/v2.0.0/stable-2.0.0-windows-wide-schedule.png"><img src="docs/screenshots/v2.0.0/stable-2.0.0-windows-wide-schedule.png" alt="Windows Lịch tác vụ" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-schedule.png" alt="macOS Lịch tác vụ" width="480"></a> |
-| **Cài đặt** | <a href="docs/screenshots/v2.0.0/stable-2.0.0-windows-wide-settings.png"><img src="docs/screenshots/v2.0.0/stable-2.0.0-windows-wide-settings.png" alt="Windows Cài đặt" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/00-wide-settings.png" alt="macOS Cài đặt" width="480"></a> |
+| **Màn hình** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/01-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/01-wide-screen.png" alt="Windows Màn hình" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/00-wide-screen.png" alt="macOS Màn hình" width="480"></a> |
+| **Lịch tác vụ** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/01-wide-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/01-wide-schedule.png" alt="Windows Lịch tác vụ" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/00-wide-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/00-wide-schedule.png" alt="macOS Lịch tác vụ" width="480"></a> |
+| **Cài đặt** | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/01-wide-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/01-wide-settings.png" alt="Windows Cài đặt" width="480"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/00-wide-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/00-wide-settings.png" alt="macOS Cài đặt" width="480"></a> |
 
 <details>
 <summary>Cửa sổ nhỏ · Windows / macOS</summary>
 
 | | Màn hình | Lịch tác vụ | Cài đặt |
 |---|---|---|---|
-| Windows | <a href="docs/screenshots/v2.0.0/stable-2.0.0-windows-compact-screen.png"><img src="docs/screenshots/v2.0.0/stable-2.0.0-windows-compact-screen.png" alt="Windows Màn hình" width="300"></a> | <a href="docs/screenshots/v2.0.0/stable-2.0.0-windows-compact-schedule.png"><img src="docs/screenshots/v2.0.0/stable-2.0.0-windows-compact-schedule.png" alt="Windows Lịch tác vụ" width="300"></a> | <a href="docs/screenshots/v2.0.0/stable-2.0.0-windows-compact-settings.png"><img src="docs/screenshots/v2.0.0/stable-2.0.0-windows-compact-settings.png" alt="Windows Cài đặt" width="300"></a> |
-| macOS | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-screen.png" alt="macOS Màn hình" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-schedule.png" alt="macOS Lịch tác vụ" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos-settings.png" alt="macOS Cài đặt" width="300"></a> |
+| Windows | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/win32-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/win32-screen.png" alt="Windows Màn hình" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/win32-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/win32-schedule.png" alt="Windows Lịch tác vụ" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/win32-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/win32-settings.png" alt="Windows Cài đặt" width="300"></a> |
+| macOS | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/macos-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/macos-screen.png" alt="macOS Màn hình" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/macos-schedule.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/macos-schedule.png" alt="macOS Lịch tác vụ" width="300"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/macos-settings.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/macos-settings.png" alt="macOS Cài đặt" width="300"></a> |
 
 </details>
 
@@ -110,11 +121,11 @@ CI chạy trên Windows hiện hành, đã qua 98 bài kiểm thử giao diện/
 
 | Chọn ứng dụng | Cấu hình nguồn | Giao diện sáng |
 |---|---|---|
-| <a href="docs/screenshots/v2.0.0/stable-2.0.0-windows-app-picker.png"><img src="docs/screenshots/v2.0.0/stable-2.0.0-windows-app-picker.png" alt="Windows app picker" width="320"></a> | <a href="docs/screenshots/v2.0.0/stable-2.0.0-windows-power-editor.png"><img src="docs/screenshots/v2.0.0/stable-2.0.0-windows-power-editor.png" alt="Windows power editor" width="320"></a> | <a href="docs/screenshots/v2.0.0/stable-2.0.0-windows-light-screen.png"><img src="docs/screenshots/v2.0.0/stable-2.0.0-windows-light-screen.png" alt="Windows light theme" width="320"></a> |
+| <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/12-picker-installed.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/12-picker-installed.png" alt="Windows app picker" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/01-power-editor.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/01-power-editor.png" alt="Windows power editor" width="320"></a> | <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/29-light-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/29-light-screen.png" alt="Windows light theme" width="320"></a> |
 
 </details>
 
-Ảnh chụp thật được lưu kèm [Release Stable](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0). Ảnh toàn màn hình là cửa sổ rộng trong môi trường kiểm thử, không phải ảnh compositing menu bar vật lý.
+Ảnh chụp thật được lưu kèm [Release Stable](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.1). Ảnh toàn màn hình là cửa sổ rộng trong môi trường kiểm thử, không phải ảnh compositing menu bar vật lý.
 
 ### Windows Legacy — ảnh từ EXE đã phát hành
 
@@ -163,22 +174,22 @@ Chọn ngôn ngữ Việt/Anh/Trung, theme, màu nhấn, kích thước cửa s�
 
 Không có tài khoản hoặc dịch vụ đồng bộ bắt buộc. Gỡ app không đồng nghĩa xóa cấu hình. Bản Electron đời cũ có dữ liệu riêng, không tự chuyển sang Native.
 
-**Xác minh tệp trước khi chạy:** đối chiếu kết quả với đúng tên tệp trong [SHA256SUMS.txt](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/SHA256SUMS.txt).
+**Xác minh tệp trước khi chạy:** đối chiếu kết quả với đúng tên tệp trong [SHA256SUMS.txt](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/SHA256SUMS.txt).
 
 Windows PowerShell:
 ```powershell
-Get-FileHash .\Keep-Screen-On-2.0.0-amd64-Setup.exe -Algorithm SHA256
+Get-FileHash .\Keep-Screen-On-2.0.1-amd64-Setup.exe -Algorithm SHA256
 ```
 macOS:
 ```bash
-shasum -a 256 ~/Downloads/Keep-Screen-On-2.0.0-mac-universal.dmg
+shasum -a 256 ~/Downloads/Keep-Screen-On-2.0.1-mac-universal.dmg
 ```
 
 Nếu Gatekeeper/SmartScreen cảnh báo, kiểm tra lại nguồn tải, hash và chữ ký. Không tắt bảo vệ toàn hệ thống. Nếu macOS chỉ báo nhà phát triển chưa xác minh, xem tùy chọn Open Anyway trong Privacy & Security sau khi tự xác minh và tin cậy nguồn; không bỏ qua cảnh báo mã độc hay chữ ký lỗi.
 
 ## Kiểm thử và giới hạn
 
-Stable 2.0.0 đã hoàn tất [CI phát hành](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46688594323): build Mac Universal, Windows x64/ARM64, integration mở/đóng app theo lịch, kiểm thử chức năng native và harness giao diện Windows x64/macOS. [Windows integration JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/windows.json) · [macOS integration JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.0/macos.json).
+Stable 2.0.1 đã hoàn tất [CI phát hành](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46818637923): build Mac Universal, Windows x64/ARM64, integration mở/đóng app theo lịch, kiểm thử chức năng native và harness giao diện Windows x64/macOS. [Windows integration JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/windows.json) · [macOS integration JSON](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.1/macos.json).
 
 - Kiểm thử nguồn chặn lệnh trước khi thực thi trên hệ điều hành; chưa xác minh sleep/tắt máy/restart vật lý hoặc mọi cấu hình quyền.
 - Intel Mac và Windows ARM64 có binary nhưng chưa được kiểm thử runtime trên phần cứng tương ứng.
