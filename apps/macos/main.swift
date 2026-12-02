@@ -852,7 +852,7 @@ struct KSOUpdateView: View {
     @State private var notice=""
     @State private var confirm=false
     @State private var localDMG:URL?
-    private func t(_ vi:String,_ en:String)->String { m.t(vi,en,en) }
+    private func t(_ vi:String,_ en:String,_ zh:String? = nil)->String { m.t(vi,en,zh ?? en) }
     private var choice:KSOUpdateChoice?{choices.first{$0.id==selected}}
     private func check(){
         busy=true;notice=t("Đang kiểm tra phiên bản…","Checking versions…")
