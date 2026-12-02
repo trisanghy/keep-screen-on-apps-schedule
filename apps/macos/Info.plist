@@ -3,6 +3,7 @@
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>KeepScreenOn</string>
 <key>CFBundleIdentifier</key><string>io.github.trisanghy.keepscreenon</string>
+<key>CFBundleDevelopmentRegion</key><string>vi</string>
 <key>CFBundleName</key><string>Keep Screen On - Apps Schedule</string>
 <key>CFBundleDisplayName</key><string>Keep Screen On - Apps Schedule</string>
 <key>CFBundlePackageType</key><string>APPL</string>

@@ -10,13 +10,13 @@ type Point struct{X,Y int32};type Msg struct{Wnd H;Message uint32;W,L H;Time uin
 type WC struct{Size,Style uint32;Proc H;ClsExtra,WndExtra int32;Instance,Icon,Cursor,Brush H;Menu,Class H;Small H}
 type Notify struct{Size uint32;Wnd H;ID,Flags,Callback uint32;Icon H;Tip [128]uint16;State,StateMask uint32;Info [256]uint16;Timeout uint32;Title [64]uint16;InfoFlags uint32;GUID [16]byte;Balloon H}
 type OpenFile struct{Size uint32;Owner,Instance,Filter,CustomFilter H;MaxCustFilter,FilterIndex uint32;File H;MaxFile uint32;FileTitle H;MaxFileTitle uint32;InitialDir,Title H;Flags uint32;FileOffset,FileExtension uint16;DefExt,Data,Hook,Template,Reserved H;Reserved2,FlagsEx uint32}
-type Config struct{Lang,Theme int;Tasks []Task;History []string;Login bool;SortMode,Accent,Zoom int;NotifyResults bool;Stats TaskStats}
+type Config struct{Lang,Theme int;VietnameseDefaultV1 bool;Tasks []Task;History []string;Login bool;SortMode,Accent,Zoom int;NotifyResults bool;Stats TaskStats}
 var cfg=Config{};var hwnd,instance,icon,brush,editBrush,font H;var controls=map[int]H{};var labels=map[int][3]string{};var tabs=map[int]int{};var activeTab=0;var active bool;var end,begin time.Time;var pending *Task;var pendingUntil time.Time;var manualPending *Task;var manualUntil time.Time;var appPath string;var quitting bool;var unlimited bool;var editingID string;var selectedScheduleID string;var displayedScheduleIDs []string;var rebuildingSchedules bool
 func tr(v [3]string)string{return v[cfg.Lang]}
 func tx(a,b,c string)string{return tr([3]string{a,b,c})}
 func file()string{p,_:=os.UserConfigDir();return filepath.Join(p,"KeepScreenOnNative","settings.json")}
-func save(){p:=file();os.MkdirAll(filepath.Dir(p),0700);b,_:=json.MarshalIndent(cfg,"","  ");os.WriteFile(p,b,0600)}
-func load(){b,e:=os.ReadFile(file());if e==nil{json.Unmarshal(b,&cfg)};validTasks:=cfg.Tasks[:0];for _,t:=range cfg.Tasks{if t.Action>=0&&t.Action<=4&&t.Repeat>=0&&t.Repeat<=2{validTasks=append(validTasks,t)}};cfg.Tasks=validTasks;if cfg.Lang<0||cfg.Lang>2{cfg.Lang=0};if cfg.Theme<0||cfg.Theme>2{cfg.Theme=0};sanitizePreferences(&cfg)}
+func save(){cfg.VietnameseDefaultV1=true;p:=file();os.MkdirAll(filepath.Dir(p),0700);b,_:=json.MarshalIndent(cfg,"","  ");os.WriteFile(p,b,0600)}
+func load(){b,e:=os.ReadFile(file());migrated:=false;if e==nil{if json.Unmarshal(b,&cfg)==nil&&!cfg.VietnameseDefaultV1{if cfg.Lang==1{cfg.Lang=0};cfg.VietnameseDefaultV1=true;migrated=true}};validTasks:=cfg.Tasks[:0];for _,t:=range cfg.Tasks{if t.Action>=0&&t.Action<=4&&t.Repeat>=0&&t.Repeat<=2{validTasks=append(validTasks,t)}};cfg.Tasks=validTasks;if cfg.Lang<0||cfg.Lang>2{cfg.Lang=0};if cfg.Theme<0||cfg.Theme>2{cfg.Theme=0};sanitizePreferences(&cfg);if migrated{save()}}
 func set(id int,s string){if controls[id]!=0&&get(id)!=s{call(u,"SetWindowTextW",controls[id],w(s));if id==10||id==11||id==53{call(u,"InvalidateRect",controls[id],0,0)}}}
 func get(id int)string{h:=controls[id];n:=call(u,"GetWindowTextLengthW",h);b:=make([]uint16,n+1);call(u,"GetWindowTextW",h,H(unsafe.Pointer(&b[0])),n+1);return syscall.UTF16ToString(b)}
 func send(id int,m,a,b H)H{if v,ok:=comboValues[id];ok{if m==0x14E{if int(a)>=0&&int(a)<len(v){comboSelection[id]=int(a);set(id,v[int(a)]);return a};return ^H(0)};if m==0x147{return H(comboSelection[id])}};return call(u,"SendMessageW",controls[id],m,a,b)}

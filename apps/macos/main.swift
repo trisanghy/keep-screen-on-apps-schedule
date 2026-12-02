@@ -18,6 +18,7 @@ struct ResultStats: Codable {
 }
 struct Config: Codable {
     var lang = 0
+    var vietnameseDefaultV1: Bool? = nil
     var theme = 0
     var tasks: [TaskItem] = []
     var history: [String] = []
@@ -68,12 +69,20 @@ final class Model: ObservableObject {
     var timer: Timer?
     var url: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/KeepScreenOnNative/settings.json") }
     init() {
-        if !capture, let d = try? Data(contentsOf: url), let v = try? JSONDecoder().decode(Config.self, from: d) { cfg = v }
+        var migratedLanguage = false
+        if !capture, let d = try? Data(contentsOf: url), let v = try? JSONDecoder().decode(Config.self, from: d) {
+            cfg = v
+            if cfg.vietnameseDefaultV1 != true {
+                if cfg.lang == 1 { cfg.lang = 0 }
+                cfg.vietnameseDefaultV1 = true
+                migratedLanguage = true
+            }
+        } else { cfg.vietnameseDefaultV1 = true }
         if !(0...2).contains(cfg.lang) { cfg.lang = 0 }
         if !(0...2).contains(cfg.theme) { cfg.theme = 0 }; cfg.tasks = cfg.tasks.filter { (0...4).contains($0.action) && (0...2).contains($0.repeatMode) }
         if let n=cfg.durationMinutes,(1...10080).contains(n){minutes=String(n)}
         unlimited=cfg.keepUnlimited ?? false
-        if !capture { login = SMAppService.mainApp.status == .enabled }
+        if !capture { login = SMAppService.mainApp.status == .enabled; if migratedLanguage { save() } }
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
     }
     func t(_ vi: String, _ en: String, _ zh: String) -> String { [vi,en,zh][cfg.lang] }
@@ -81,6 +90,7 @@ final class Model: ObservableObject {
     var repeats: [String] { [t("Một lần","Once","一次"),t("Hằng ngày","Daily","每天"),t("Hằng tuần","Weekly","每周")] }
     func save() {
         if capture { return }
+        cfg.vietnameseDefaultV1 = true
         do { try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(cfg).write(to: url, options: .atomic)
         } catch { self.error = error.localizedDescription }
