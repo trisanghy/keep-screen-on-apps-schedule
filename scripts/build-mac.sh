@@ -17,4 +17,22 @@ ditto -c -k --sequesterRsrc --keepParent "$app" dist/Keep-Screen-On-2.0.1-mac-un
 mkdir -p build/dmg
 ditto "$app" "build/dmg/$name"
 ln -s /Applications build/dmg/Applications
-hdiutil create -volname "Keep Screen On" -srcfolder build/dmg -ov -format UDZO dist/Keep-Screen-On-2.0.1-mac-universal.dmg
+# DiskImages can temporarily report Resource busy on hosted macOS runners.
+# Retry only that transient error; never publish an unverified image.
+dmg=dist/Keep-Screen-On-2.0.1-mac-universal.dmg
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+for attempt in 1 2 3; do
+  if hdiutil create -volname "Keep Screen On" -srcfolder build/dmg -ov -format UDZO "$dmg" >"$log" 2>&1; then
+    cat "$log"
+    hdiutil verify "$dmg"
+    exit 0
+  fi
+  cat "$log" >&2
+  if ! grep -qi 'Resource busy' "$log" || [ "$attempt" -eq 3 ]; then
+    exit 1
+  fi
+  rm -f "$dmg"
+  sleep "$((attempt * 5))"
+done
+exit 1
