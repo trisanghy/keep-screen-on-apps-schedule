@@ -3,7 +3,7 @@ $root=(Get-Location).Path
 $work=Join-Path $root 'integration-work'
 $report=Join-Path $root 'integration-results'
 New-Item -ItemType Directory -Force $work,$report | Out-Null
-$exe=(Resolve-Path 'download/Keep-Screen-On-2.0.1-amd64-Portable.exe').Path
+$exe=(Resolve-Path 'download/Keep-Screen-On-2.0.2-amd64-Portable.exe').Path
 $fixture=Join-Path $work 'ScheduleFixture.exe'
 go build -ldflags="-H windowsgui" -o $fixture test/integration/windows-fixture/main.go
 if($LASTEXITCODE -ne 0){throw 'fixture build failed'}
@@ -34,7 +34,7 @@ try {
  if($state.Lang -ne 1 -or $state.VietnameseDefaultV1 -ne $true){throw 'Explicit fixture language was not preserved'}
  if($state.Tasks.Count -ne 0){throw 'One-time tasks remain'}
  if(!($state.History | Where-Object {$_ -match 'Open app.*Requested'}) -or !($state.History | Where-Object {$_ -match 'Close app.*Requested'})){throw 'Expected history missing'}
- @{platform='Windows x64';version='v2.0.1';result='PASS';openScheduled=$openAt.ToString('o');openActual=$actualOpen.ToString('o');closeScheduled=$closeAt.ToString('o');closeActual=$actualClose.ToString('o');openDelaySeconds=($actualOpen-$openAt).TotalSeconds;closeDelaySeconds=($actualClose-$closeAt).TotalSeconds;gracefulExit=$true;history=$state.History;oneTimeTasksRemaining=$state.Tasks.Count}|ConvertTo-Json -Depth 5|Set-Content (Join-Path $report 'windows.json')
+ @{platform='Windows x64';version='v2.0.2';result='PASS';openScheduled=$openAt.ToString('o');openActual=$actualOpen.ToString('o');closeScheduled=$closeAt.ToString('o');closeActual=$actualClose.ToString('o');openDelaySeconds=($actualOpen-$openAt).TotalSeconds;closeDelaySeconds=($actualClose-$closeAt).TotalSeconds;gracefulExit=$true;history=$state.History;oneTimeTasksRemaining=$state.Tasks.Count}|ConvertTo-Json -Depth 5|Set-Content (Join-Path $report 'windows.json')
  Write-Host "PASS graceful close: $actualClose (scheduled $closeAt; warning before deadline)"
 } finally {
  if(Test-Path $cfg){Copy-Item $cfg (Join-Path $report 'windows-state.json')}

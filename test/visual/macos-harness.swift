@@ -70,7 +70,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     m.power=oldPower;m.cfg.tasks=oldTasks;m.cfg.lang=0;m.cfg.theme=0
     d.window.setContentSize(NSSize(width:850,height:850))
     await pause(0.3)
-    check("debug contains version",m.debugReport().contains("2.0.1"))
+    check("debug contains version",m.debugReport().contains("2.0.2"))
     let previousConfig=try! JSONDecoder().decode(Config.self,from:Data("{\"lang\":0,\"theme\":0,\"tasks\":[],\"history\":[]}".utf8))
     check("legacy config migration",previousConfig.accent==nil && Model.validateBackup(previousConfig))
     m.cfg.accent=2;m.cfg.zoom=110;m.cfg.sort=1

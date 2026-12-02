@@ -54,17 +54,17 @@ jobs:
           $env:GOARCH = "${{ matrix.arch }}"
           $env:CGO_ENABLED = "0"
           New-Item -ItemType Directory -Force ../../dist | Out-Null
-          go build -trimpath -ldflags="-s -w -H windowsgui" -o ../../dist/Keep-Screen-On-2.0.1-${{ matrix.arch }}-Portable.exe .
+          go build -trimpath -ldflags="-s -w -H windowsgui" -o ../../dist/Keep-Screen-On-2.0.2-${{ matrix.arch }}-Portable.exe .
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
       - shell: pwsh
         run: |
           $nsis = "C:\Program Files (x86)\NSIS\makensis.exe"
           if(-not (Test-Path $nsis)){choco install nsis -y --no-progress}
-          $exe = (Resolve-Path "dist/Keep-Screen-On-2.0.1-${{ matrix.arch }}-Portable.exe").Path
-          $out = Join-Path (Get-Location) "dist/Keep-Screen-On-2.0.1-${{ matrix.arch }}-Setup.exe"
+          $exe = (Resolve-Path "dist/Keep-Screen-On-2.0.2-${{ matrix.arch }}-Portable.exe").Path
+          $out = Join-Path (Get-Location) "dist/Keep-Screen-On-2.0.2-${{ matrix.arch }}-Setup.exe"
           & $nsis "/DEXE=$exe" "/DOUT=$out" scripts/installer.nsi
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          Compress-Archive -Path $exe,LICENSE -DestinationPath "dist/Keep-Screen-On-2.0.1-${{ matrix.arch }}-Portable.zip"
+          Compress-Archive -Path $exe,LICENSE -DestinationPath "dist/Keep-Screen-On-2.0.2-${{ matrix.arch }}-Portable.zip"
       - if: matrix.arch == 'amd64'
         shell: pwsh
         name: Test scheduled open and close on new binary
@@ -195,22 +195,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=v2.0.1
-          if gh release view "$tag" >/dev/null 2>&1; then echo "Immutable release exists"; exit 0; fi
+          tag=v2.0.2
+          if gh release view "$tag" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then echo "Immutable release or tag exists"; exit 0; fi
           mkdir -p release-files
           find publish -type f -exec cp {} release-files/ \;
           cd release-files
           for arch in amd64 arm64; do
-            test -s "Keep-Screen-On-2.0.1-$arch-Portable.exe"
-            test -s "Keep-Screen-On-2.0.1-$arch-Setup.exe"
-            test -s "Keep-Screen-On-2.0.1-$arch-Portable.zip"
+            test -s "Keep-Screen-On-2.0.2-$arch-Portable.exe"
+            test -s "Keep-Screen-On-2.0.2-$arch-Setup.exe"
+            test -s "Keep-Screen-On-2.0.2-$arch-Portable.zip"
           done
-          test -s Keep-Screen-On-2.0.1-mac-universal.dmg
-          test -s Keep-Screen-On-2.0.1-mac-universal.zip
+          test -s Keep-Screen-On-2.0.2-mac-universal.dmg
+          test -s Keep-Screen-On-2.0.2-mac-universal.zip
           test -s macos.json
           test -s windows.json
           test -s macos-visual.json
           test -s windows-visual.json
           for shot in 02-power-card-wide-lang-0.png 02-power-card-wide-lang-1.png 02-power-card-wide-lang-2.png 02-power-card-wide-light.png 02-power-card-compact.png; do test -s "$shot"; done
           sha256sum * > SHA256SUMS.txt
-          gh release create "$tag" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Keep Screen On – Apps Schedule $tag (Stable)" --notes-file ../RELEASE_NOTES_2.0.1.md
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$tag" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Keep Screen On – Apps Schedule $tag (Stable)" --notes-file ../RELEASE_NOTES_2.0.2.md

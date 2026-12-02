@@ -13,13 +13,13 @@ done
 lipo -create build/KeepScreenOn-arm64 build/KeepScreenOn-x86_64 -output "$app/Contents/MacOS/KeepScreenOn"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
-ditto -c -k --sequesterRsrc --keepParent "$app" dist/Keep-Screen-On-2.0.1-mac-universal.zip
+ditto -c -k --sequesterRsrc --keepParent "$app" dist/Keep-Screen-On-2.0.2-mac-universal.zip
 mkdir -p build/dmg
 ditto "$app" "build/dmg/$name"
 ln -s /Applications build/dmg/Applications
 # DiskImages can temporarily report Resource busy on hosted macOS runners.
 # Retry only that transient error; never publish an unverified image.
-dmg=dist/Keep-Screen-On-2.0.1-mac-universal.dmg
+dmg=dist/Keep-Screen-On-2.0.2-mac-universal.dmg
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 for attempt in 1 2 3; do
