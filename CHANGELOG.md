@@ -1,3 +1,6 @@
+# macOS preview — version picker and self-update
+- Add update card to both compact and wide Settings. Select verified stable/beta releases or up to five pinned recent macOS previews. Download or choose matching DMG, check SHA-256, disk image, bundle identity, signature, version and preview build/commit; stage before quitting, preserve schedules/settings, reopen and attempt rollback on failure. Defer while keep-awake is active, a task is pending or due within 120 seconds, or power settings are busy. No privilege escalation. Independent macOS preview workflow builds/tests and publishes only a preview branch; never creates a Stable release. Native installation/rollback verification pending; Vietnamese/English updater text, Chinese currently falls back to English.
+
 # Changelog
 
 ## 2.0.1

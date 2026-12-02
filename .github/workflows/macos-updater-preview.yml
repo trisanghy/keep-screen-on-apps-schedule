@@ -1,0 +1,132 @@
+name: Open Awake macOS updater preview
+on:
+  push:
+    branches: [experiment/macos-updater]
+    paths: ['apps/macos/**','scripts/build-mac.sh','test/**','.github/workflows/macos-updater-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kso-macos-updater-preview
+  cancel-in-progress: false
+jobs:
+  icons:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow cairosvg
+      - run: python scripts/icons.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: icons
+          path: |
+            assets/icon.png
+            assets/icon.ico
+            assets/icon.icns
+  macos:
+    needs: icons
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: icons
+          path: assets
+      - name: Compile and identify preview
+        shell: bash
+        run: |
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" apps/macos/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :KSOCommit string ${GITHUB_SHA:0:7}" apps/macos/Info.plist
+          bash scripts/build-mac.sh
+      - name: Test scheduled open and close on new bundle
+        timeout-minutes: 4
+        run: |
+          mkdir -p download
+          cp dist/*mac-universal.zip download/
+          bash test/integration/macos.sh
+      - name: Verify macOS native feature and power routing
+        run: |
+          set -euo pipefail
+          python3 test/features/prepare.py macos
+          swiftc -swift-version 5 -target "$(uname -m)-apple-macos13.0" feature-work/main.swift -o feature-work/verify
+          KSO_TEST_CONFIG="$PWD/feature-work/settings.json" feature-work/verify
+      - timeout-minutes: 3
+        run: KSO_CAPTURE_DIR="$PWD/screenshots" "build/Keep Screen On - Apps Schedule.app/Contents/MacOS/KeepScreenOn" --capture
+      - name: Prepare disposable visual harness
+        run: python3 test/visual/prepare-macos.py
+      - name: Compile native harness and real app fixture
+        run: |
+          set -euo pipefail
+          mkdir -p visual-work/ScheduleFixture.app/Contents/MacOS visual-results
+          cat > visual-work/ScheduleFixture.app/Contents/Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict><key>CFBundleExecutable</key><string>ScheduleFixture</string><key>CFBundleIdentifier</key><string>io.github.trisanghy.kso.visual.fixture</string><key>CFBundleName</key><string>ScheduleFixture</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
+          PLIST
+          swiftc test/integration/mac-fixture.swift -o visual-work/ScheduleFixture.app/Contents/MacOS/ScheduleFixture
+          codesign --force --sign - visual-work/ScheduleFixture.app
+          swiftc -swift-version 5 -target "$(uname -m)-apple-macos13.0" visual-work/main.swift -o visual-work/verify
+      - name: Run feature checks and capture actual SwiftUI windows
+        run: |
+          set -euo pipefail
+          KSO_TEST_CONFIG="$PWD/visual-work/settings.json" KSO_VISUAL_DIR="$PWD/visual-results" KSO_VISUAL_FIXTURE="$PWD/visual-work/ScheduleFixture.app" visual-work/verify | tee visual-results/log.txt
+          cp visual-results/results.json screenshots/macos-visual.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: |
+            dist/*
+            screenshots/*.png
+            integration-results/*.json
+            visual-results/00-wide-*.png
+            visual-results/02-power-card-*.png
+            screenshots/macos-visual.json
+          if-no-files-found: error
+  preview:
+    needs: macos
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-universal
+          path: publish
+      - name: Publish tested preview only (never a GitHub Release)
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch=macos-preview-builds
+          dmg=$(find publish -name '*-mac-universal.dmg' -type f -print -quit)
+          test -s "$dmg"
+          tmp=$(mktemp -d)
+          rmdir "$tmp"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            git fetch origin "refs/heads/$branch"
+            git worktree add --detach "$tmp" FETCH_HEAD
+          else
+            git worktree add --detach "$tmp" HEAD
+            git -C "$tmp" switch --orphan "$branch"
+          fi
+          trap 'git worktree remove --force "$tmp" || true' EXIT
+          mkdir -p "$tmp/macos"
+          cp "$dmg" "$tmp/macos/Keep-Screen-On-preview-mac-universal.dmg"
+          for shot in macos-screen.png macos-schedule.png macos-settings.png; do
+            p=$(find publish -name "$shot" -type f -print -quit)
+            if [[ -n "$p" ]]; then cp "$p" "$tmp/macos/$shot"; fi
+          done
+          python3 - "$tmp/macos/latest.json" <<'PY'
+          import hashlib,json,os,sys,pathlib,plistlib
+          p=pathlib.Path(sys.argv[1])
+          d=p.parent/'Keep-Screen-On-preview-mac-universal.dmg'
+          version=plistlib.loads(pathlib.Path('apps/macos/Info.plist').read_bytes())['CFBundleShortVersionString']
+          p.write_text(json.dumps(dict(version=version,build=int(os.environ['GITHUB_RUN_NUMBER']),source_sha=os.environ['GITHUB_SHA'],sha256=hashlib.sha256(d.read_bytes()).hexdigest(),run_id=int(os.environ['GITHUB_RUN_ID']))))
+          PY
+          git -C "$tmp" config user.name 'github-actions[bot]'
+          git -C "$tmp" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$tmp" add macos
+          git -C "$tmp" commit -m "Open Awake macOS tested preview $GITHUB_RUN_ID"
+          git -C "$tmp" push origin "HEAD:refs/heads/$branch"

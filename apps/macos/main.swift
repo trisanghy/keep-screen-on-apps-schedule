@@ -5,6 +5,7 @@ import IOKit.pwr_mgt
 import ServiceManagement
 import Combine
 import UserNotifications
+import UniformTypeIdentifiers
 
 struct TaskItem: Codable, Identifiable {
     var id = UUID()
@@ -235,6 +236,7 @@ struct Content: View {
     @State private var appSearch=""
     @State private var runningOnly=false
     @State private var showPower=false
+    @State private var showUpdates=false
     @State private var powerInputs=["","","",""]
     @State private var powerBaseline=MacPowerSnapshot()
     @State private var copied=false
@@ -277,6 +279,7 @@ struct Content: View {
         .onReceive(Timer.publish(every:15,on:.main,in:.common).autoconnect()){_ in if m.tab==0{m.refreshPower()}}
         .sheet(isPresented:$showPicker){appPicker}
         .sheet(isPresented:$showPower){powerEditor}
+        .sheet(isPresented:$showUpdates){VStack(alignment:.leading){HStack{Spacer();Button(m.t("Đóng","Close","关闭")){showUpdates=false}.keyboardShortcut(.cancelAction)};KSOUpdateView(m:m)}.padding(16).frame(minWidth:540,minHeight:420)}
         .confirmationDialog(m.t("Xóa các lịch đã chọn?","Delete selected schedules?","删除所选计划？"),isPresented:$showDelete){Button(m.t("Xóa","Delete","删除"),role:.destructive){m.removeTasks(marked);marked.removeAll()}}
         .confirmationDialog(m.t("Xóa nhật ký?","Clear history?","清空记录？"),isPresented:$showClear){Button(m.t("Xóa","Delete","删除"),role:.destructive){m.cfg.history=[];m.save()}}
         .confirmationDialog(m.t("Thay thế cấu hình hiện tại?","Replace current configuration?","替换当前配置？"),isPresented:$confirmImport){Button(m.t("Khôi phục","Restore","恢复"),role:.destructive){if let importedConfig{m.restore(importedConfig);marked.removeAll();editing=nil}}}
@@ -637,13 +640,282 @@ struct Content: View {
                 HStack{Button(m.t("Xuất cấu hình","Export JSON","导出配置")){m.exportConfig()}.buttonStyle(CoffeeButton(dark:dark));Button(m.t("Nhập cấu hình","Import JSON","导入配置")){if let x=m.readBackup(){importedConfig=x;confirmImport=true}}.buttonStyle(CoffeeButton(dark:dark))}
             }}
     var licenseLink:some View{Link("MIT License",destination:URL(string:"https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/LICENSE")!).font(.caption).foregroundStyle(accent).frame(maxWidth:.infinity)}
-    var settings:some View{VStack(alignment:.leading,spacing:14){personalCard;backgroundCard;infoCard;advancedCard;licenseLink}}
+    var updateCard:some View{card {
+        section(m.t("Cập nhật ứng dụng","App updates","应用更新"),"arrow.triangle.2.circlepath",KSOUpdater.installedLabel)
+        Button(m.t("Kiểm tra và chọn phiên bản","Check and choose version","检查并选择版本")){showUpdates=true}.buttonStyle(CoffeeButton(dark:dark))
+    }}
+    var settings:some View{VStack(alignment:.leading,spacing:14){personalCard;backgroundCard;updateCard;infoCard;advancedCard;licenseLink}}
     func wideSettings(width:CGFloat)->some View{
         let cols=dashboardColumns(width)
         return HStack(alignment:.top,spacing:16){
             VStack(spacing:14){personalCard;infoCard;advancedCard;licenseLink}.frame(width:cols.0,alignment:.top)
-            VStack(spacing:14){backgroundCard}.frame(width:cols.1,alignment:.top)
+            VStack(spacing:14){backgroundCard;updateCard}.frame(width:cols.1,alignment:.top)
         }
+    }
+}
+
+
+struct KSOUpdateChoice: Identifiable, Hashable {
+    let id: String
+    let label: String
+    let version: String
+    let build: String
+    let commit: String
+    let digest: String
+    let url: URL
+}
+enum KSOUpdater {
+    static var installedLabel:String { let info=Bundle.main.infoDictionary ?? [:];return "v"+(info["CFBundleShortVersionString"] as? String ?? "?")+" • build "+(info["CFBundleVersion"] as? String ?? "?") }
+    static let repo = "trisanghy/keep-screen-on-apps-schedule"
+    static let asset = "Keep-Screen-On-preview-mac-universal.dmg"
+    static func validHash(_ s:String,_ length:Int=64)->Bool {
+        s.count == length && s.allSatisfy{"0123456789abcdef".contains($0)}
+    }
+    static func fail(_ message:String)->NSError {
+        NSError(domain:"KeepScreenOnUpdater",code:1,userInfo:[NSLocalizedDescriptionKey:message])
+    }
+    static func json<T:Decodable>(_ url:URL, as type:T.Type) async throws -> T {
+        var request=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:30)
+        request.setValue("application/json",forHTTPHeaderField:"Accept")
+        let (data,response)=try await URLSession.shared.data(for:request)
+        guard let http=response as? HTTPURLResponse,http.statusCode==200 else{throw fail("HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0): \(url.host ?? "")")}
+        return try JSONDecoder().decode(type,from:data)
+    }
+    struct Release:Decodable {
+        struct Asset:Decodable {let name:String;let digest:String?;let browser_download_url:String}
+        let tag_name:String;let draft:Bool;let prerelease:Bool;let assets:[Asset]
+    }
+    struct Revision:Decodable {let sha:String}
+    struct Preview:Decodable {let version:String;let sha256:String;let source_sha:String;let build:Int}
+    static func releaseChoice(_ r:Release)->KSOUpdateChoice? {
+        guard !r.draft,r.tag_name.range(of:"^v[0-9]+\\.[0-9]+\\.[0-9]+(?:-[A-Za-z0-9.\\-]+)?$",options:.regularExpression) != nil,
+              let a=r.assets.first(where:{$0.name=="Keep-Screen-On-"+String(r.tag_name.dropFirst())+"-mac-universal.dmg"}),let digest=a.digest,digest.hasPrefix("sha256:"),
+              validHash(String(digest.dropFirst(7))),a.browser_download_url=="https://github.com/\(repo)/releases/download/\(r.tag_name)/\(a.name)",let url=URL(string:a.browser_download_url) else{return nil}
+        let v=String(r.tag_name.dropFirst().split(separator:"-")[0])
+        return KSOUpdateChoice(id:r.tag_name,label:r.tag_name+(r.prerelease ? " • Pre-release":" • Stable"),version:v,build:"",commit:"",digest:String(digest.dropFirst(7)),url:url)
+    }
+    static func previewChoice(_ p:Preview,revision:String)->KSOUpdateChoice? {
+        guard validHash(revision,40),validHash(p.source_sha,40),validHash(p.sha256),p.build>0,
+              p.version.range(of:"^[0-9]+\\.[0-9]+\\.[0-9]+$",options:.regularExpression) != nil,
+              let url=URL(string:"https://raw.githubusercontent.com/\(repo)/\(revision)/macos/\(asset)") else{return nil}
+        return KSOUpdateChoice(id:revision,label:"v\(p.version) • Preview \(p.build) • \(p.source_sha.prefix(7))",version:p.version,build:String(p.build),commit:String(p.source_sha.prefix(7)),digest:p.sha256,url:url)
+    }
+    static func catalog() async -> ([KSOUpdateChoice],[String]) {
+        var result:[KSOUpdateChoice]=[],errors:[String]=[]
+        do {
+            let releases=try await json(URL(string:"https://api.github.com/repos/\(repo)/releases?per_page=30")!,as:[Release].self)
+            result += releases.compactMap{releaseChoice($0)}
+        } catch {errors.append("Releases: "+error.localizedDescription)}
+        do {
+            let revisions=try await json(URL(string:"https://api.github.com/repos/\(repo)/commits?sha=macos-preview-builds&path=macos%2Flatest.json&per_page=5")!,as:[Revision].self)
+            for revision in revisions where validHash(revision.sha,40) {
+                do {
+                    let p=try await json(URL(string:"https://raw.githubusercontent.com/\(repo)/\(revision.sha)/macos/latest.json")!,as:Preview.self)
+                    if let choice=previewChoice(p,revision:revision.sha),!result.contains(where:{$0.digest==choice.digest}){result.append(choice)}
+                } catch {errors.append("Preview "+String(revision.sha.prefix(7))+": "+error.localizedDescription)}
+            }
+        } catch {errors.append("Preview: "+error.localizedDescription)}
+        return (result,errors)
+    }
+    static func installDestination()->URL? {
+        let running=Bundle.main.bundleURL.standardizedFileURL
+        let name="Keep Screen On - Apps Schedule.app"
+        let system=URL(fileURLWithPath:"/Applications/\(name)")
+        let user=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").appendingPathComponent(name)
+        let fm=FileManager.default
+        guard !(fm.fileExists(atPath:system.path) && fm.fileExists(atPath:user.path)),
+              running.path==system.path || running.path==user.path,
+              running.resolvingSymlinksInPath().path==running.path,
+              fm.isWritableFile(atPath:running.deletingLastPathComponent().path) else{return nil}
+        return running
+    }
+    // The downloaded image is never executed. Stage and verify a replacement while
+    // this process is still running, then hand off to the local installer.
+    static let helper = #"""
+#!/bin/bash
+set -euo pipefail
+mode="$1"; stage="$2"; dest="$3"; pid="$4"
+id=io.github.trisanghy.keepscreenon
+plist=/usr/libexec/PlistBuddy
+check_app() {
+  local app="$1" info="$1/Contents/Info.plist"
+  [[ -d "$app" && ! -L "$app" && -f "$info" ]]
+  [[ "$("$plist" -c 'Print :CFBundleIdentifier' "$info")" == "$id" ]]
+  /usr/bin/codesign --verify --deep --strict "$app"
+}
+if [[ "$mode" == prepare ]]; then
+  dmg="$5"; hash="$6"; version="$7"; build="$8"; commit="$9"
+  mounted=0
+  trap 'if [[ "$mounted" == 1 ]]; then /usr/bin/hdiutil detach "$stage/mount" >/dev/null 2>&1 || true; fi' EXIT
+  [[ "$(/usr/bin/shasum -a 256 "$dmg" | /usr/bin/awk '{print $1}')" == "$hash" ]]
+  /usr/bin/hdiutil verify "$dmg"
+  /bin/mkdir "$stage/mount"
+  /usr/bin/hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$stage/mount"
+  mounted=1
+  app="$stage/mount/Keep Screen On - Apps Schedule.app"
+  check_app "$app"
+  info="$app/Contents/Info.plist"
+  [[ "$("$plist" -c 'Print :CFBundleShortVersionString' "$info")" == "$version" ]]
+  [[ -z "$build" || "$("$plist" -c 'Print :CFBundleVersion' "$info")" == "$build" ]]
+  [[ -z "$commit" || "$("$plist" -c 'Print :KSOCommit' "$info")" == "$commit" ]]
+  /usr/bin/ditto "$app" "$stage/new.app"
+  check_app "$stage/new.app"
+  /usr/bin/hdiutil detach "$stage/mount"
+  mounted=0
+  /bin/rm -f "$dmg"
+  exit 0
+fi
+[[ "$mode" == install ]]
+ok=0
+cleanup() {
+  if [[ "$ok" == 1 ]]; then /bin/rm -rf "$stage"; return; fi
+  if [[ -d "$stage/previous.app" ]]; then
+    if [[ -e "$dest" ]]; then /bin/mv "$dest" "$stage/failed.app" || true; fi
+    if [[ ! -e "$dest" ]]; then /bin/mv "$stage/previous.app" "$dest" || true; fi
+  fi
+  if [[ -d "$dest" ]]; then /usr/bin/open "$dest" || true; fi
+  /usr/bin/osascript -e 'display alert "Keep Screen On" message "Update failed. The previous application was retained where possible. See the update log in the application folder."' >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+for ((i=0;i<150;i++)); do
+  if ! /bin/kill -0 "$pid" 2>/dev/null; then break; fi
+  /bin/sleep 0.2
+done
+! /bin/kill -0 "$pid" 2>/dev/null
+# Do not replace another instance if the user has reopened it during handoff.
+! /usr/bin/pgrep -x KeepScreenOn >/dev/null
+check_app "$dest"
+check_app "$stage/new.app"
+/bin/mv "$dest" "$stage/previous.app"
+/bin/mv "$stage/new.app" "$dest"
+check_app "$dest"
+/usr/bin/open "$dest"
+# Confirm the replacement remains running before discarding the old app.
+for ((i=0;i<30;i++)); do
+  if /usr/bin/pgrep -x KeepScreenOn >/dev/null; then
+    /bin/sleep 2
+    if /usr/bin/pgrep -x KeepScreenOn >/dev/null; then ok=1; exit 0; fi
+  fi
+  /bin/sleep 0.5
+done
+exit 1
+"""#
+    static func prepare(_ choice:KSOUpdateChoice, local:URL?, destination:URL) async throws -> URL {
+        let fm=FileManager.default
+        let stage=destination.deletingLastPathComponent().appendingPathComponent(".kso-update-"+UUID().uuidString,isDirectory:true)
+        try fm.createDirectory(at:stage,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
+        do {
+            let dmg=stage.appendingPathComponent("update.dmg")
+            if let local=local {try fm.copyItem(at:local,to:dmg)}
+            else {
+                let (temp,response)=try await URLSession.shared.download(from:choice.url)
+                defer{try? fm.removeItem(at:temp)}
+                guard let http=response as? HTTPURLResponse,http.statusCode==200 else{throw fail("DMG download failed")}
+                try fm.moveItem(at:temp,to:dmg)
+            }
+            try helper.write(to:stage.appendingPathComponent("install.sh"),atomically:true,encoding:.utf8)
+            let log=stage.appendingPathComponent("update.log")
+            try Data().write(to:log)
+            let handle=try FileHandle(forWritingTo:log);defer{try? handle.close()}
+            let process=Process();process.executableURL=URL(fileURLWithPath:"/bin/bash")
+            process.arguments=[stage.appendingPathComponent("install.sh").path,"prepare",stage.path,destination.path,String(ProcessInfo.processInfo.processIdentifier),dmg.path,choice.digest,choice.version,choice.build,choice.commit]
+            process.standardOutput=handle;process.standardError=handle
+            try process.run();process.waitUntilExit()
+            guard process.terminationStatus==0 else{
+                let detail=(try? String(contentsOf:log,encoding:.utf8)) ?? ""
+                throw fail("DMG verification/staging failed: "+String(detail.suffix(1400)))
+            }
+            return stage
+        } catch {
+            // If a mounted image cannot be detached, keep the staging directory.
+            let mount=stage.appendingPathComponent("mount")
+            let volumes=fm.mountedVolumeURLs(includingResourceValuesForKeys:nil,options:[]) ?? []
+            if !volumes.contains(where:{$0.standardizedFileURL.path==mount.standardizedFileURL.path}){try? fm.removeItem(at:stage)}
+            throw error
+        }
+    }
+    static func handoff(_ stage:URL,destination:URL) throws {
+        let handle=try FileHandle(forWritingTo:stage.appendingPathComponent("update.log"))
+        try handle.seekToEnd()
+        defer{try? handle.close()}
+        let process=Process();process.executableURL=URL(fileURLWithPath:"/bin/bash")
+        process.arguments=[stage.appendingPathComponent("install.sh").path,"install",stage.path,destination.path,String(ProcessInfo.processInfo.processIdentifier)]
+        process.standardOutput=handle;process.standardError=handle
+        try process.run()
+    }
+}
+struct KSOUpdateView: View {
+    @ObservedObject var m:Model
+    @State private var choices:[KSOUpdateChoice]=[]
+    @State private var selected:String=""
+    @State private var busy=false
+    @State private var notice=""
+    @State private var confirm=false
+    @State private var localDMG:URL?
+    private func t(_ vi:String,_ en:String)->String { m.t(vi,en,en) }
+    private var choice:KSOUpdateChoice?{choices.first{$0.id==selected}}
+    private func check(){
+        busy=true;notice=t("Đang kiểm tra phiên bản…","Checking versions…")
+        Task { @MainActor in
+            let (items,errors)=await KSOUpdater.catalog()
+            choices=items
+            if !items.contains(where:{$0.id==selected}){selected=items.first?.id ?? ""}
+            notice=errors.isEmpty ? t("Tìm thấy \(items.count) phiên bản có checksum.","Found \(items.count) verified-checksum versions.") : errors.joined(separator:"\n")
+            busy=false
+        }
+    }
+    private func update(){
+        guard let c=choice,let destination=KSOUpdater.installDestination() else{
+            notice=t("Hãy chạy ứng dụng từ Applications hoặc ~/Applications, chỉ giữ một bản cài có quyền ghi.","Run the app from Applications or ~/Applications, with one writable installation.");return
+        }
+        guard m.started==nil,m.pending==nil,m.manualTask==nil,!m.powerBusy,!m.cfg.tasks.contains(where:{$0.at.timeIntervalSinceNow >= -1 && $0.at.timeIntervalSinceNow < 120}) else {
+            notice=t("Dừng giữ sáng và hoàn tất tác vụ đang chờ/sắp chạy trước khi cập nhật.","Stop keeping the screen awake and finish pending/imminent tasks before updating.");return
+        }
+        let local=localDMG
+        busy=true;notice=t("Đang tải, kiểm tra SHA-256 và mở DMG…","Downloading, verifying SHA-256 and mounting DMG…")
+        Task { @MainActor in
+            do {
+                let stage=try await Task.detached(priority:.userInitiated){try await KSOUpdater.prepare(c,local:local,destination:destination)}.value
+                notice=t("Đã xác minh. Đang thoát để cập nhật…","Verified. Quitting to install…")
+                guard m.started==nil,m.pending==nil,m.manualTask==nil,!m.powerBusy,!m.cfg.tasks.contains(where:{$0.at.timeIntervalSinceNow >= -1 && $0.at.timeIntervalSinceNow < 120}) else {
+                    try? FileManager.default.removeItem(at:stage)
+                    notice=t("Có tác vụ mới hoặc giữ sáng đang chạy. Hoãn cập nhật.","An active or imminent task appeared. Update postponed.");busy=false;return
+                }
+                m.save()
+                try KSOUpdater.handoff(stage,destination:destination)
+                NSApp.terminate(nil)
+            } catch {notice=error.localizedDescription;busy=false}
+        }
+    }
+    var body:some View {
+        ScrollView {
+            VStack(alignment:.leading,spacing:14){
+                Label(t("Cập nhật ứng dụng","App updates"),systemImage:"arrow.triangle.2.circlepath").font(.title2.bold())
+                Text(m.t("Đang sử dụng: ","Installed: ","当前版本：")+KSOUpdater.installedLabel).font(.system(.caption,design:.monospaced))
+                Button(t("Kiểm tra phiên bản","Check for versions")){check()}.disabled(busy)
+                if !choices.isEmpty {
+                    Picker(t("Chọn phiên bản","Choose version"),selection:$selected){
+                        ForEach(choices){c in Text(c.label).tag(c.id)}
+                    }.disabled(busy)
+                    if let c=choice{
+                        Text("SHA-256: "+c.digest).font(.system(.caption2,design:.monospaced)).textSelection(.enabled)
+                        HStack{
+                            Button(t("Tải và cập nhật","Download & install")){localDMG=nil;confirm=true}.buttonStyle(.borderedProminent)
+                            Button(t("Chọn DMG đã tải…","Choose downloaded DMG…")){
+                                let panel=NSOpenPanel();panel.allowedContentTypes=[UTType(filenameExtension:"dmg") ?? .data];panel.allowsMultipleSelection=false
+                                if panel.runModal() == .OK {localDMG=panel.url;confirm=true}
+                            }
+                        }.disabled(busy)
+                    }
+                }
+                if busy{ProgressView().controlSize(.small)}
+                if !notice.isEmpty{Text(notice).font(.caption).textSelection(.enabled)}
+                Text(t("Ứng dụng chỉ thoát sau khi xác minh và chuẩn bị bản thay thế. Không xóa lịch tác vụ, nhật ký hoặc cài đặt. Có thể phải cấp lại quyền hệ thống sau khi cập nhật. Bản cũ có thể không đọc được dữ liệu do bản mới tạo; nên sao lưu trước khi hạ phiên bản.","The app quits only after verification and staging. Schedules, history and preferences are not removed. System permissions may need to be granted again. Older versions may not read newer data; back up before downgrading.")).font(.caption).foregroundStyle(.secondary)
+            }.frame(maxWidth:.infinity,alignment:.leading).padding(16)
+        }.alert(t("Cài phiên bản đã chọn?","Install selected version?"),isPresented:$confirm){
+            Button(t("Hủy","Cancel","取消"),role:.cancel){}
+            Button(t("Cập nhật và mở lại","Install and relaunch")){update()}
+        }message:{Text((choice?.label ?? "")+"\n"+t("Ứng dụng sẽ tự thoát khi DMG đã được kiểm tra. Bạn có thể đang hạ phiên bản.","The app will quit after DMG verification. This may be a downgrade."))}
     }
 }
 
