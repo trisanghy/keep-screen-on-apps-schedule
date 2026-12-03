@@ -2,10 +2,10 @@
 
 ## 2.0.2 (Stable)
 
-- macOS: localized scheduler and shutdown date/time, history and search for Vietnamese, English and Chinese.
-- Native integration fixtures preserve explicit language selection while verifying scheduled open and close.
-- DMG packaging retries transient DiskImages contention and verifies the final image.
-- Retains native Windows x64/ARM64 and macOS Universal packages and the v2.0.1 power card. Legacy remains separate.
+- macOS: the scheduler, shutdown date and time, history, and search now display in Vietnamese, English or Chinese.
+- Native integration tests now keep the selected language unchanged while checking that apps open and close as scheduled.
+- DMG packaging now retries temporary DiskImages conflicts and verifies the finished disk image.
+- This release keeps the native Windows x64/ARM64 and macOS Universal packages, along with the power settings card introduced in v2.0.1. The Legacy edition remains separate.
 - [Published release](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.2) · [CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46895024855). Physical power and ARM64 Windows runtime remain separate validation items.
 
 ## 2.0.1
