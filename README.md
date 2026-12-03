@@ -2,7 +2,7 @@
 
 <h1 align="center">Keep Screen On – Apps Schedule</h1>
 
-<p align="center"><strong>Giữ sáng đúng lúc · Tự động hóa công việc · Nhẹ và nguyên bản</strong></p>
+<p align="center"><strong>Giữ màn hình sáng khi cần · Lên lịch cho ứng dụng và tác vụ nguồn điện</strong></p>
 
 <p align="center">Windows 10/11 · Legacy Windows 7 SP1/8/8.1 (Preview) · macOS 13+ · Native Go / Swift · MIT</p>
 
@@ -18,9 +18,9 @@
 
 [**🇻🇳 Tiếng Việt**](https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/README.md) · [**🇬🇧 English**](https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/docs/i18n/README.en.md) · [**🇨🇳 简体中文**](https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/docs/i18n/README.zh.md)
 
-## Cài/cập nhật bằng một lệnh
+## Cài đặt hoặc cập nhật bằng một lệnh
 
-Thoát ứng dụng trước khi cập nhật. Không cài thêm công cụ. Tự tải Stable, kiểm tra SHA-256, cài, tạo shortcut Desktop và mở app. Quyền macOS xác nhận thủ công; Windows 32-bit dùng bản Legacy riêng.
+Hãy thoát ứng dụng trước khi cập nhật. Lệnh dưới đây tự tải bản Stable mới nhất, kiểm tra SHA-256, cài đặt và mở ứng dụng. Bạn không cần cài thêm công cụ. Trên macOS, hãy xác nhận quyền khi được hỏi. Máy Windows 32-bit cần dùng bản Legacy riêng.
 
 **macOS — Terminal**
 
@@ -37,9 +37,9 @@ powershell.exe -NoProfile -Command "& ([scriptblock]::Create((Invoke-WebRequest 
 [Stable Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest)
 
 
-Keep Screen On là tiện ích desktop giúp máy tính không tự tắt màn hình trong lúc bạn làm việc, trình chiếu, tải dữ liệu hoặc theo dõi tác vụ dài. Bạn có thể lên lịch mở/đóng ứng dụng và gửi yêu cầu ngủ, tắt máy hay khởi động lại ngay trong cùng một công cụ.
+Keep Screen On giúp màn hình không tự tắt khi bạn đang làm việc, thuyết trình, tải dữ liệu hoặc chờ một tác vụ chạy xong. Ứng dụng cũng cho phép lên lịch mở hoặc đóng ứng dụng, và đặt giờ cho máy ngủ, tắt hoặc khởi động lại.
 
-Bản **2.0.2 Stable** chuyển hoàn toàn sang Go/Win32 trên Windows và SwiftUI/AppKit trên macOS, không đóng gói Electron, Chromium hoặc Node.js. Không cần tài khoản; cấu hình và lịch được lưu trên thiết bị.
+Bản **2.0.2 Stable** dùng Go và Win32 trên Windows, SwiftUI và AppKit trên macOS. Ứng dụng không cần tài khoản; các thiết lập và lịch hoạt động được lưu ngay trên thiết bị.
 
 <p align="center"><a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.2/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.2/00-wide-screen.png" alt="Keep Screen On 2.0.2 – dashboard macOS thực tế" width="1000"></a></p>
 
