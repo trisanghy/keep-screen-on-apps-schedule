@@ -25,7 +25,7 @@ powershell.exe -NoProfile -Command "& ([scriptblock]::Create((Invoke-WebRequest 
 
 [Tiếng Việt](../../README.md) · [English](README.en.md) · [简体中文](README.zh.md)
 
-**保持亮屏、自动执行应用计划并管理电源设置。** Windows 10/11 使用 Go/Win32，macOS 13+ 使用 SwiftUI/AppKit，无 Electron 运行时，无需账号。[最新稳定版](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest) · [更新日志](../../CHANGELOG.md) · [MIT](../../LICENSE)
+**需要时让屏幕保持常亮，让电脑按你的计划运行。** 无论是演示文稿、下载文件还是等待长时间任务完成，你都可以保持屏幕常亮、定时打开或关闭应用，并管理电源设置。Windows 10/11 版采用 Go/Win32，macOS 13+ 版采用 SwiftUI/AppKit，不需要 Electron，也无需注册账号。[最新稳定版](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest) · [更新日志](../../CHANGELOG.md) · [MIT](../../LICENSE)
 
 <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.2/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.2/00-wide-screen.png" alt="稳定版 2.0.2 macOS 宽窗口真实截图" width="1000"></a>
 
