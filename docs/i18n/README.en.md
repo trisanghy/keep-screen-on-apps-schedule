@@ -4,9 +4,9 @@
 
 [**🇻🇳 Tiếng Việt**](https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/README.md) · [**🇬🇧 English**](https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/docs/i18n/README.en.md) · [**🇨🇳 简体中文**](https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/docs/i18n/README.zh.md)
 
-## Install/update with one command
+## Install or update with one command
 
-Quit the app before updating. No extra tools. Download and verify Stable, install, create a desktop shortcut and launch. Approve macOS permissions manually. Use the separate Legacy release for 32-bit Windows.
+Close the app before updating. The installer downloads and verifies the Stable release, installs the app, creates a desktop shortcut and opens it. You do not need any additional tools. Approve permissions on macOS when prompted. If you use 32-bit Windows, choose the separate Legacy release.
 
 **macOS — Terminal**
 
@@ -25,7 +25,7 @@ powershell.exe -NoProfile -Command "& ([scriptblock]::Create((Invoke-WebRequest 
 
 [Tiếng Việt](../../README.md) · [English](README.en.md) · [简体中文](README.zh.md)
 
-**Keep your screen awake, automate app schedules, and manage power settings.** Native Go/Win32 for Windows 10/11 and SwiftUI/AppKit for macOS 13+. No Electron runtime or account. [Latest Stable](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest) · [Changelog](../../CHANGELOG.md) · [MIT](../../LICENSE)
+**Keep your screen awake when you need it, and let your computer follow your schedule.** Whether you are giving a presentation or waiting for a long download, you can keep the display on, schedule apps and manage power settings. The app uses Go/Win32 on Windows 10/11 and SwiftUI/AppKit on macOS 13+. No Electron runtime or account is required. [Latest Stable](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest) · [Changelog](../../CHANGELOG.md) · [MIT](../../LICENSE)
 
 <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.2/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.2/00-wide-screen.png" alt="Stable 2.0.2 macOS wide dashboard" width="1000"></a>
 
