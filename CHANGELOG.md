@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.2 (Stable)
+
+- macOS: localized scheduler and shutdown date/time, history and search for Vietnamese, English and Chinese.
+- Native integration fixtures preserve explicit language selection while verifying scheduled open and close.
+- DMG packaging retries transient DiskImages contention and verifies the final image.
+- Retains native Windows x64/ARM64 and macOS Universal packages and the v2.0.1 power card. Legacy remains separate.
+- [Published release](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.2) · [CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/runs/46895024855). Physical power and ARM64 Windows runtime remain separate validation items.
+
 ## 2.0.1
 
 - macOS: reorganized the power settings card into Battery/AC columns, Display off/Sleep rows and separate shutdown schedule; explicit unscheduled state, aligned localized values and compact/wide layout regression captures. No change to power behavior.
