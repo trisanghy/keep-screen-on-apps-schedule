@@ -2,7 +2,7 @@
 
 <h1 align="center">Keep Screen On – Apps Schedule</h1>
 
-<p align="center"><strong>Giữ sáng đúng lúc · Tự động hóa công việc · Nhẹ và nguyên bản</strong></p>
+<p align="center"><strong>Giữ màn hình sáng khi cần, để máy tự chạy theo lịch của bạn</strong></p>
 
 <p align="center">Windows 10/11 · Legacy Windows 7 SP1/8/8.1 (Preview) · macOS 13+ · Native Go / Swift · MIT</p>
 
@@ -11,8 +11,6 @@
 [![Stable v2.0.2](https://img.shields.io/badge/Stable-v2.0.2-7253c7)](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.2) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Native CI](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml/badge.svg)](https://github.com/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml)
 
 [⬇ Tải Stable mới nhất](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest) · [Tải Windows Legacy](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v2.0.0-legacy.1) · [Changelog](CHANGELOG.md) · [Báo lỗi](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues)
-
-## Giới thiệu
 
 ## 🌐 Languages / Ngôn ngữ
 
@@ -37,15 +35,17 @@ powershell.exe -NoProfile -Command "& ([scriptblock]::Create((Invoke-WebRequest 
 [Stable Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest)
 
 
-Keep Screen On là tiện ích desktop giúp máy tính không tự tắt màn hình trong lúc bạn làm việc, trình chiếu, tải dữ liệu hoặc theo dõi tác vụ dài. Bạn có thể lên lịch mở/đóng ứng dụng và gửi yêu cầu ngủ, tắt máy hay khởi động lại ngay trong cùng một công cụ.
+## Giới thiệu
 
-Bản **2.0.2 Stable** chuyển hoàn toàn sang Go/Win32 trên Windows và SwiftUI/AppKit trên macOS, không đóng gói Electron, Chromium hoặc Node.js. Không cần tài khoản; cấu hình và lịch được lưu trên thiết bị.
+Có những lúc bạn cần máy tính tiếp tục hoạt động dù không chạm vào bàn phím hay chuột, chẳng hạn khi trình chiếu, tải dữ liệu hoặc theo dõi một tác vụ kéo dài. Keep Screen On giúp bạn giữ màn hình sáng trong những khoảng thời gian đó. Bạn cũng có thể đặt lịch mở hoặc đóng ứng dụng, đưa máy vào chế độ ngủ, tắt máy hay khởi động lại.
+
+Từ bản **2.0.2 Stable**, ứng dụng sử dụng Go/Win32 trên Windows và SwiftUI/AppKit trên macOS, không còn đóng gói Electron, Chromium hay Node.js. Bạn không cần đăng ký tài khoản; mọi thiết lập và lịch hẹn được lưu ngay trên máy.
 
 <p align="center"><a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.2/00-wide-screen.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.2/00-wide-screen.png" alt="Keep Screen On 2.0.2 – dashboard macOS thực tế" width="1000"></a></p>
 
 ### Thẻ nguồn macOS — Stable 2.0.2
 
-Bảng pin/cắm sạc, tắt màn hình/chế độ ngủ và lịch tắt máy riêng. Ảnh do CI phát hành tạo; chưa thay thế kiểm thử trên máy Mac vật lý.
+Tại đây, bạn có thể thiết lập riêng chế độ dùng pin hoặc cắm sạc, thời gian tắt màn hình, chế độ ngủ và lịch tắt máy. Ảnh được chụp trong quy trình CI phát hành, chưa phải kết quả kiểm thử trên máy Mac vật lý.
 
 <a href="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.2/02-power-card-wide-lang-0.png"><img src="https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/download/v2.0.2/02-power-card-wide-lang-0.png" alt="Thẻ nguồn macOS — Stable 2.0.2" width="1000"></a>
 
