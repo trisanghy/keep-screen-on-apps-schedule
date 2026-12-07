@@ -4,7 +4,13 @@ func check(_ name:String,_ ok:Bool){if !ok{print("FAIL "+name);exit(2)};print("P
 let app=NSApplication.shared
 app.setActivationPolicy(.regular)
 let m=Model();m.timer?.invalidate();m.cfg=Config();m.cfg.lang=1
-m.minutes="188";m.start()
+for n in [15,30,60,120] {
+ m.startPreset(n)
+ check("instant preset "+String(n),m.started != nil && !m.unlimited && m.minutes==String(n) && m.end != nil && abs(m.end!.timeIntervalSince(m.started!)-Double(n*60))<1)
+}
+m.startPreset(0);check("instant unlimited",m.started != nil && m.unlimited && m.end==nil)
+m.startPreset(15);check("switch from unlimited",m.started != nil && !m.unlimited && m.end != nil)
+m.stop();m.unlimited=false;m.minutes="188";check("custom input does not start",m.started==nil);m.start()
 check("custom duration and actual IOKit assertion",m.started != nil && m.end != nil && abs(m.end!.timeIntervalSince(m.started!)-11280)<1)
 m.stop();check("stop releases active state",m.started==nil && m.end==nil)
 m.start(0);check("unlimited",m.started != nil && m.end==nil);m.stop()

@@ -16,8 +16,11 @@ func TestNativeFeatures(t *testing.T){
  check:=func(name string,ok bool){t.Helper();if !ok{t.Fatal(name)};t.Log("PASS "+name)}
  set(12,"188");command(17,0);check("keyboard custom duration and actual SetThreadExecutionState",active&&end.Sub(begin)==188*time.Minute)
  command(18,0);check("stop releases active state",!active&&end.IsZero())
- command(100,0);check("preset",get(12)=="15");command(16,0);check("increment +15",get(12)=="30")
- command(104,0);command(17,0);check("unlimited",active&&end.IsZero());stop()
+ for i,n:=range []int{15,30,60,120}{command(100+i,0);check("instant preset",active&&!unlimited&&end.Sub(begin)==time.Duration(n)*time.Minute)}
+ command(104,0);check("instant unlimited",active&&unlimited&&end.IsZero())
+ command(100,0);check("switch to timed preset",active&&!unlimited&&end.Sub(begin)==15*time.Minute&&get(12)=="15")
+ command(18,0);command(16,0);check("custom increment does not start",get(12)=="30"&&!active)
+ command(17,0);check("custom Start still works",active&&end.Sub(begin)==30*time.Minute);stop()
  keep(1);end=time.Now().Add(-time.Second);tick();check("timer expiry",!active)
  showTab(1);check("schedule tab",activeTab==1&&call(u,"IsWindowVisible",controls[27])!=0&&call(u,"IsWindowVisible",controls[17])==0)
  showTab(2);check("settings tab",activeTab==2&&call(u,"IsWindowVisible",controls[41])!=0)
