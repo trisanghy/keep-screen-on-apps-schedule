@@ -406,10 +406,10 @@ struct Content: View {
     var quickPresets:some View{
         HStack(spacing:8) {
                 ForEach([15,30,60,120],id:\.self){n in
-                    Button {m.unlimited=false;m.minutes=String(n)} label:{ Text("\(n) "+m.t("phút","min","分钟")).frame(maxWidth:.infinity) }
+                    Button {minuteFocus=false;m.error="";m.unlimited=false;m.minutes=String(n);m.start(n)} label:{ Text("\(n) "+m.t("phút","min","分钟")).frame(maxWidth:.infinity) }
                         .buttonStyle(CoffeeButton(selected:!m.unlimited && Int(m.minutes)==n,dark:dark))
                 }
-                Button {m.unlimited=true} label:{Text("∞  "+m.t("Vô hạn","Unlimited","无限制")).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)}
+                Button {minuteFocus=false;m.error="";m.unlimited=true;m.start(0)} label:{Text("∞  "+m.t("Vô hạn","Unlimited","无限制")).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)}
                     .buttonStyle(CoffeeButton(selected:m.unlimited,dark:dark))
             }
     }
@@ -461,11 +461,11 @@ struct Content: View {
                 section(m.t("Chọn thời gian nhanh","Quick presets","快捷预设"),"bolt.fill")
                 LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:10){
                     ForEach([15,30,60,120],id:\.self){n in
-                        Button{m.unlimited=false;m.minutes=String(n)}label:{Text("\(n) "+m.t("phút","min","分钟")).frame(maxWidth:.infinity).padding(.vertical,4)}
+                        Button{minuteFocus=false;m.error="";m.unlimited=false;m.minutes=String(n);m.start(n)}label:{Text("\(n) "+m.t("phút","min","分钟")).frame(maxWidth:.infinity).padding(.vertical,4)}
                             .buttonStyle(CoffeeButton(selected:!m.unlimited && Int(m.minutes)==n,dark:dark))
                     }
                 }
-                Button{m.unlimited=true}label:{Text("∞  "+m.t("Vô hạn","Unlimited","无限制")).frame(maxWidth:.infinity).padding(.vertical,4)}
+                Button{minuteFocus=false;m.error="";m.unlimited=true;m.start(0)}label:{Text("∞  "+m.t("Vô hạn","Unlimited","无限制")).frame(maxWidth:.infinity).padding(.vertical,4)}
                     .buttonStyle(CoffeeButton(selected:m.unlimited,dark:dark))
                 Divider().overlay(edge.opacity(0.3))
                 section(m.t("Tùy chỉnh","Custom time","自定义"),"slider.horizontal.3")
