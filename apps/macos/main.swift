@@ -79,7 +79,7 @@ final class Model: ObservableObject {
             }
         } else { cfg.vietnameseDefaultV1 = true }
         if !(0...2).contains(cfg.lang) { cfg.lang = 0 }
-        if !(0...2).contains(cfg.theme) { cfg.theme = 0 }; cfg.tasks = cfg.tasks.filter { (0...4).contains($0.action) && (0...2).contains($0.repeatMode) }
+        if !(0...7).contains(cfg.theme) { cfg.theme = 0 }; cfg.tasks = cfg.tasks.filter { (0...4).contains($0.action) && (0...2).contains($0.repeatMode) }
         if let n=cfg.durationMinutes,(1...10080).contains(n){minutes=String(n)}
         unlimited=cfg.keepUnlimited ?? false
         if !capture { login = SMAppService.mainApp.status == .enabled; if migratedLanguage { save() } }
@@ -208,15 +208,14 @@ struct CoffeeButton: ButtonStyle {
     @Environment(\.macAccent) private var accent
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        let normal = dark ? Color(red:0.16,green:0.12,blue:0.25) : Color.white
-        let chosen = accent.opacity(dark ? 0.48 : 0.18)
-        let colors = prominent ? [accent,accent.opacity(0.78)] : [selected ? chosen : normal,selected ? chosen : normal]
+        let normal = Color.primary.opacity(dark ? 0.065 : 0.045)
+        let chosen = accent.opacity(dark ? 0.24 : 0.13)
+        let fill = prominent ? accent : selected ? chosen : normal
         return configuration.label
             .font(.system(size:14,weight:.semibold))
-            .foregroundStyle(prominent ? Color.white : dark ? Color(red:0.97,green:0.94,blue:1) : Color(red:0.19,green:0.12,blue:0.29))
+            .foregroundStyle(prominent ? Color.white : selected ? accent : Color.primary)
             .padding(.horizontal,12).frame(minHeight:40)
-            .background(LinearGradient(colors:colors,startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:11))
-            .overlay(RoundedRectangle(cornerRadius:11).strokeBorder(selected || prominent ? accent.opacity(0.9) : accent.opacity(dark ? 0.28 : 0.20),lineWidth:1))
+            .background(fill,in:RoundedRectangle(cornerRadius:14))
             .opacity(enabled ? (configuration.isPressed ? 0.72 : 1) : 0.45)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
     }
@@ -241,13 +240,22 @@ struct Content: View {
     @State private var confirmImport=false
     @State private var importedConfig: Config?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    var dark: Bool { m.cfg.theme == 2 ? systemScheme == .dark : m.cfg.theme == 0 }
-    var accent: Color { macAccent(m.cfg.accent ?? 0) }
-    var ink: Color { dark ? Color(red:0.97,green:0.95,blue:1) : Color(red:0.18,green:0.12,blue:0.28) }
-    var muted: Color { dark ? Color(red:0.76,green:0.70,blue:0.86) : Color(red:0.39,green:0.33,blue:0.48) }
-    var field: Color { dark ? Color(red:0.16,green:0.12,blue:0.25) : .white }
-    var edge: Color { accent.opacity(dark ? 0.42 : 0.26) }
-    var background: LinearGradient { LinearGradient(colors: dark ? [Color(red:0.12,green:0.075,blue:0.21),Color(red:0.065,green:0.05,blue:0.125)] : [Color(red:0.98,green:0.96,blue:1),Color(red:0.93,green:0.90,blue:0.98)],startPoint:.topLeading,endPoint:.bottomTrailing) }
+    var dark: Bool { m.cfg.theme == 2 ? systemScheme == .dark : ![1,7].contains(m.cfg.theme) }
+    var accent: Color { if let n=m.cfg.accent{return macAccent(n)};return [Color.blue,.blue,.blue,.teal,.orange,.indigo,.mint,.brown][min(7,max(0,m.cfg.theme))] }
+    var ink: Color { dark ? .white : Color.black.opacity(0.86) }
+    var muted: Color { ink.opacity(0.65) }
+    var field: Color { dark ? Color.white.opacity(0.075) : Color.black.opacity(0.045) }
+    var edge: Color { ink.opacity(0.12) }
+    var background: Color {
+        switch m.cfg.theme {
+        case 3:return Color(red:0.055,green:0.15,blue:0.19)
+        case 4:return Color(red:0.19,green:0.105,blue:0.075)
+        case 5:return Color(red:0.10,green:0.09,blue:0.21)
+        case 6:return Color(red:0.055,green:0.145,blue:0.105)
+        case 7:return Color(red:0.96,green:0.935,blue:0.875)
+        default:return dark ? Color(red:0.075,green:0.08,blue:0.095) : Color(red:0.96,green:0.965,blue:0.975)
+        }
+    }
     var actionIcons: [String] { ["play.fill","stop.fill","power","moon.fill","arrow.clockwise"] }
     var tabs: [String] { [m.t("Màn hình","Screen","屏幕"),m.t("Lịch tác vụ","Schedules","计划任务"),m.t("Cài đặt","Settings","设置")] }
     static func usesWideLayout(_ size:CGSize)->Bool {size.width>=1180 && size.height>=710}
@@ -266,7 +274,7 @@ struct Content: View {
                     dashboardContent(wide:false,width:max(0,g.size.width-44),height:max(0,g.size.height-190))
                 }
                 footer
-            }.padding(22).frame(width:g.size.width,height:g.size.height,alignment:.topLeading)
+            }.padding(22).padding(.top,20).frame(width:g.size.width,height:g.size.height,alignment:.topLeading)
         }
         .frame(minWidth:660,minHeight:650)
         .foregroundStyle(ink).background(background).tint(accent)
@@ -321,20 +329,19 @@ struct Content: View {
             }
             Spacer(minLength:0)
         }.padding(12).frame(maxHeight:.infinity,alignment:.top)
-            .background(field,in:RoundedRectangle(cornerRadius:18)).overlay(RoundedRectangle(cornerRadius:18).strokeBorder(edge,lineWidth:1))
+            .background(field,in:RoundedRectangle(cornerRadius:18))
     }
     var header: some View {
         HStack(spacing:13) {
             Image(systemName:"display").font(.system(size:25,weight:.semibold)).foregroundStyle(.white)
                 .frame(width:51,height:51)
-                .background(LinearGradient(colors:[Color(red:0.72,green:0.35,blue:1),Color(red:0.36,green:0.12,blue:0.83)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:14))
-                .overlay(RoundedRectangle(cornerRadius:14).strokeBorder(.white.opacity(0.24),lineWidth:1))
+                .background(accent,in:RoundedRectangle(cornerRadius:15))
             VStack(alignment:.leading,spacing:4) {
                 Text("Keep Screen On").font(.system(size:24,weight:.bold))
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text("NATIVE  /  2.0.2").font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text("NATIVE  /  "+(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.2")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -344,17 +351,17 @@ struct Content: View {
                     Label(tabs[i],systemImage:["display","calendar","gearshape"][i]).frame(maxWidth:.infinity)
                 }.buttonStyle(CoffeeButton(selected:m.tab==i,prominent:m.tab==i,dark:dark))
             }
-        }.padding(4).background(field,in:RoundedRectangle(cornerRadius:15)).overlay(RoundedRectangle(cornerRadius:15).strokeBorder(edge,lineWidth:1))
+        }.padding(4).background(field,in:RoundedRectangle(cornerRadius:15))
     }
     func card<V:View>(@ViewBuilder _ content:()->V) -> some View {
         VStack(alignment:.leading,spacing:12,content:content)
             .padding(17).frame(maxWidth:.infinity,alignment:.leading)
-            .background(LinearGradient(colors:dark ? [Color(red:0.22,green:0.13,blue:0.37),Color(red:0.13,green:0.095,blue:0.24)] : [Color.white,Color(red:0.96,green:0.93,blue:1)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:19))
-            .overlay(RoundedRectangle(cornerRadius:19).strokeBorder(edge,lineWidth:1))
+            .background(field,in:RoundedRectangle(cornerRadius:22))
+            
     }
     func section(_ title:String,_ icon:String,_ detail:String?=nil) -> some View {
         HStack(spacing:10) {
-            Image(systemName:icon).font(.system(size:16,weight:.semibold)).foregroundStyle(dark ? Color(red:0.88,green:0.76,blue:1) : accent).frame(width:34,height:34)
+            Image(systemName:icon).font(.system(size:16,weight:.semibold)).foregroundStyle(accent).frame(width:34,height:34)
                 .background(accent.opacity(0.18),in:RoundedRectangle(cornerRadius:9))
             VStack(alignment:.leading,spacing:3) {
                 Text(title).font(.system(size:17,weight:.bold))
@@ -365,7 +372,7 @@ struct Content: View {
     func control<V:View>(@ViewBuilder _ content:()->V) -> some View {
         HStack(spacing:8,content:content).padding(.horizontal,11).frame(minHeight:40)
             .background(field,in:RoundedRectangle(cornerRadius:11))
-            .overlay(RoundedRectangle(cornerRadius:11).strokeBorder(edge,lineWidth:1))
+            
     }
     func selector(_ values:[String],_ selection:Binding<Int>) -> some View {
         Menu {
@@ -396,12 +403,12 @@ struct Content: View {
                 GeometryReader { g in
                     ZStack(alignment:.leading) {
                         Capsule().fill(accent.opacity(0.25))
-                        Capsule().fill(LinearGradient(colors:[Color(red:0.83,green:0.54,blue:1),accent],startPoint:.leading,endPoint:.trailing)).frame(width:g.size.width * CGFloat(m.progress))
+                        Capsule().fill(accent).frame(width:g.size.width * CGFloat(m.progress))
                     }
                 }.frame(height:7).padding(.top,10)
             }.padding(24).frame(maxWidth:.infinity,minHeight:height)
-                .background(LinearGradient(colors:dark ? [Color(red:0.34,green:0.18,blue:0.60),Color(red:0.18,green:0.105,blue:0.34),Color(red:0.29,green:0.13,blue:0.49)] : [Color(red:0.93,green:0.86,blue:1),Color.white,Color(red:0.91,green:0.85,blue:1)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:22))
-                .overlay(RoundedRectangle(cornerRadius:22).strokeBorder(accent.opacity(0.7),lineWidth:1))
+                .background(accent.opacity(dark ? 0.13 : 0.09),in:RoundedRectangle(cornerRadius:26))
+                
     }
     var quickPresets:some View{
         HStack(spacing:8) {
@@ -614,7 +621,7 @@ struct Content: View {
                 HStack {
                     section(m.t("Giao diện","Appearance","外观"),"moon",m.t("Sáng, tối hoặc theo macOS.","Light, dark, or match macOS.","浅色、深色或跟随系统。"))
                     Spacer()
-                    selector([m.t("Tối","Dark","深色"),m.t("Sáng","Light","浅色"),m.t("Theo hệ thống","System","系统")],Binding(get:{m.cfg.theme},set:{m.cfg.theme=$0;m.save()})).frame(width:175)
+                    selector(["Graphite","Snow",m.t("Theo hệ thống","System","系统"),"Ocean","Sunset","Midnight","Forest","Sand"],Binding(get:{m.cfg.theme},set:{m.cfg.theme=$0;m.cfg.accent=nil;m.save()})).frame(width:175)
                 }
             }}
     var backgroundCard:some View{card {
@@ -681,7 +688,7 @@ extension Model{
         UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound]){[weak self] granted,_ in DispatchQueue.main.async{guard let self else{return};self.cfg.notify=granted;self.save();if !granted{self.error=self.t("Chưa cấp quyền thông báo","Notification permission denied","通知权限未授予")}}}
     }
     func exportConfig(){let p=NSSavePanel();p.nameFieldStringValue="keep-screen-on-backup.json";guard p.runModal() == .OK,let u=p.url else{return};do{try JSONEncoder().encode(cfg).write(to:u,options:.atomic)}catch{self.error=error.localizedDescription}}
-    static func validateBackup(_ x:Config)->Bool{(0...2).contains(x.lang) && (0...2).contains(x.theme) && x.tasks.count<=200 && Set(x.tasks.map{$0.id}).count==x.tasks.count && x.tasks.allSatisfy{(0...4).contains($0.action) && (0...2).contains($0.repeatMode) && ($0.action>=2 || ($0.path.hasPrefix("/") && $0.path.hasSuffix(".app")))}}
+    static func validateBackup(_ x:Config)->Bool{(0...2).contains(x.lang) && (0...7).contains(x.theme) && x.tasks.count<=200 && Set(x.tasks.map{$0.id}).count==x.tasks.count && x.tasks.allSatisfy{(0...4).contains($0.action) && (0...2).contains($0.repeatMode) && ($0.action>=2 || ($0.path.hasPrefix("/") && $0.path.hasSuffix(".app")))}}
     func readBackup()->Config?{let p=NSOpenPanel();p.canChooseDirectories=false;p.allowsMultipleSelection=false;guard p.runModal() == .OK,let u=p.url else{return nil};do{let d=try Data(contentsOf:u);guard d.count<=4*1024*1024 else{throw CocoaError(.fileReadTooLarge)};let x=try JSONDecoder().decode(Config.self,from:d);guard Self.validateBackup(x) else{throw CocoaError(.fileReadCorruptFile)};return x}catch{self.error=error.localizedDescription;return nil}}
     func restore(_ x:Config){do{try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true);try JSONEncoder().encode(cfg).write(to:url.appendingPathExtension("before-import.json"),options:.atomic);cfg=x;minutes=String(min(10080,max(1,x.durationMinutes ?? 60)));unlimited=x.keepUnlimited ?? false;cfg.tasks.removeAll{$0.at<=Date()};cfg.history=Array(cfg.history.prefix(100));manualTask=nil;pending=nil;save();updateWarning(Date(),revealWindow:false)}catch{self.error=error.localizedDescription}}
     func scanApps(){
@@ -794,7 +801,7 @@ extension Content{
             }.frame(maxWidth:.infinity,alignment:.leading)
                 .padding(.horizontal,11).padding(.vertical,9)
                 .background(field.opacity(0.72),in:RoundedRectangle(cornerRadius:11))
-                .overlay(RoundedRectangle(cornerRadius:11).strokeBorder(edge.opacity(0.65),lineWidth:1))
+                
         }
         HStack(alignment:.firstTextBaseline,spacing:8){
             Label(m.t("Lịch tắt máy","Shutdown schedule","关机计划"),systemImage:"clock")
@@ -856,9 +863,9 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     func applicationDidFinishLaunching(_ notification:Notification){
         hosting=NSHostingView(rootView:Content(m:model))
         window=NSWindow(contentRect:NSRect(x:0,y:0,width:790,height:755),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
-        window.title="Keep Screen On – Apps Schedule";window.titlebarAppearsTransparent=false;window.collectionBehavior.insert(.fullScreenPrimary);window.contentView=hosting;window.delegate=self;window.minSize=NSSize(width:680,height:680);window.center()
+        window.title="Keep Screen On – Apps Schedule";window.titlebarAppearsTransparent=true;window.titleVisibility = .hidden;window.styleMask.insert(.fullSizeContentView);window.isMovableByWindowBackground=true;window.collectionBehavior.insert(.fullScreenPrimary);window.contentView=hosting;window.delegate=self;window.minSize=NSSize(width:680,height:680);window.center()
         themeObservation=model.$cfg.map{$0.theme}.removeDuplicates().sink { [weak self] theme in
-            self?.window.appearance = theme == 2 ? nil : NSAppearance(named:theme == 0 ? .darkAqua : .aqua)
+            self?.window.appearance = theme == 2 ? nil : NSAppearance(named:[1,7].contains(theme) ? .aqua : .darkAqua)
         }
         zoomObservation=model.$cfg.map{$0.zoom ?? 100}.removeDuplicates().sink{[weak self] n in
             guard let self else{return};let factor=CGFloat(min(125,max(90,n)))/100
