@@ -29,10 +29,10 @@ apply(){
   rm -rf -- "$stage"
   echo "Updated. Settings and schedules preserved."
 }
-if [[ "$1" == --apply ]]; then apply "$2" "$3" "$4"; exit; fi
-mode="$1"
+if [[ "${1:-}" == --apply ]]; then apply "$2" "$3" "$4"; exit; fi
+mode="${1:---manual}"
 [[ "$mode" == --prepare || "$mode" == --manual || "$mode" == --manual-allow-signature-change ]] || die "Unknown mode"
-target="$2"
+target="${2:-}"
 if [[ -z "$target" ]]; then
   for p in "/Applications/$NAME" "$HOME/Applications/$NAME"; do if [[ -d "$p" ]]; then target="$p";break;fi;done
 fi
@@ -49,7 +49,7 @@ function run(argv){ObjC.import("Foundation");var r=JSON.parse(ObjC.unwrap($.NSSt
 [[ -n "$info" ]] || { echo "No verified macOS update published yet."; exit 0; }
 IFS='|' read -r tag zip <<< "$info"
 [[ "$tag" =~ ^mac-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Invalid release"
-version="$(echo "$tag" | cut -c7-)"
+version="$(echo "$tag" | cut -c6-)"
 [[ "$zip" == "Keep-Screen-On-$version-mac-universal.zip" ]] || die "Invalid asset"
 if [[ "$(plist "$target" CFBundleShortVersionString)" == "$version" ]]; then echo "Already up to date.";exit 0;fi
 base="https://github.com/$REPO/releases/download/$tag"
