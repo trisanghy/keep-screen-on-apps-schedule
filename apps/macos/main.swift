@@ -4,7 +4,7 @@ import SwiftUI
 import IOKit.pwr_mgt
 import ServiceManagement
 import Combine
-import UserNotifications
+import Carbon
 
 struct TaskItem: Codable, Identifiable {
     var id = UUID()
@@ -32,6 +32,7 @@ struct Config: Codable {
     var durationMinutes: Int? = nil
     var keepUnlimited: Bool? = nil
     var autoUpdate: Bool? = nil
+    var hideAtLogin: Bool? = nil
 }
 final class Model: ObservableObject {
     @Published var cfg = Config()
@@ -139,10 +140,6 @@ final class Model: ObservableObject {
         cfg.stats=stats
         let entry=formatDate(Date())+" · "+actions[tsk.action]+detail+" · "+result
         cfg.history.insert(entry,at:0); debugTrace(entry)
-        if cfg.notify == true && !capture {
-            let n=UNMutableNotificationContent();n.title="Keep Screen On";n.body=actions[tsk.action]+detail+" · "+result
-            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier:UUID().uuidString,content:n,trigger:nil))
-        }
         cfg.history = Array(cfg.history.prefix(100)); save()
     }
     func consume(_ task: TaskItem, at date: Date) -> Bool {
@@ -239,6 +236,14 @@ final class Model: ObservableObject {
             }
         }
     }
+    var hideAtLogin: Bool { cfg.hideAtLogin ?? true }
+    func setHideAtLogin(_ enabled:Bool){cfg.hideAtLogin=enabled;save()}
+    static func startsHidden(arguments:[String],loginEvent:Bool,hasLaunchEvent:Bool,loginEnabled:Bool,hideAtLogin:Bool)->Bool{
+        if arguments.contains("--capture") || arguments.contains("--temporary"){return false}
+        if arguments.contains("--start-hidden"){return true}
+        if arguments.contains("--show-window"){return false}
+        return hideAtLogin && (loginEvent || (!hasLaunchEvent && loginEnabled))
+    }
     var themeName: String { KSOTheme.name(cfg.theme) }
     var selectedAccent: String { cfg.accentName ?? cfg.accent.map{["Purple","Green","Blue","Pink","Orange"][min(4,max(0,$0))]} ?? "Theme" }
     func selectTheme(_ name:String){
@@ -269,7 +274,7 @@ struct CoffeeButton: ButtonStyle {
     @Environment(\.macSurface) private var surface
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        let normal = surface.opacity(0.82)
+        let normal = (dark ? Color.white : Color.black).opacity(configuration.isPressed ? (dark ? 0.15 : 0.12) : (dark ? 0.075 : 0.065))
         let chosen = accent.opacity(dark ? 0.24 : 0.13)
         let fill = prominent ? accent : selected ? chosen : normal
         return configuration.label
@@ -288,6 +293,7 @@ struct Content: View {
     @State private var editing: UUID?
     @FocusState private var minuteFocus: Bool
     @State private var collapsed=false
+    @State private var appearanceExpanded=false
     @State private var search=""
     @State private var marked=Set<UUID>()
     @State private var showDelete=false
@@ -396,7 +402,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.4")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "29")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.5")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "31")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -426,8 +432,7 @@ struct Content: View {
     }
     func control<V:View>(@ViewBuilder _ content:()->V) -> some View {
         HStack(spacing:8,content:content).padding(.horizontal,11).frame(minHeight:40)
-            .background(field,in:RoundedRectangle(cornerRadius:11))
-            
+            .background((dark ? Color.white : Color.black).opacity(dark ? 0.075 : 0.065),in:RoundedRectangle(cornerRadius:11))
     }
     func selector(_ values:[String],_ selection:Binding<Int>) -> some View {
         Menu {
@@ -673,15 +678,26 @@ struct Content: View {
                     selector(["Tiếng Việt","English","简体中文"],Binding(get:{m.cfg.lang},set:{m.cfg.lang=$0;m.save()})).frame(width:175)
                 }
                 Divider().overlay(edge.opacity(0.3))
-                section(m.t("Giao diện","Appearance","外观"),"moon",m.t("20 bảng màu như Open Clipboard Pro.","20 Open Clipboard Pro palettes.","20 种 Open Clipboard Pro 配色。"))
-                KSOThemeGrid(m:m,systemLight:systemScheme == .light)
-                Divider().overlay(edge.opacity(0.3))
-                HStack{
-                    Text(m.t("Màu nhấn","Custom accent","自定义强调色"))
-                    Spacer()
-                    selector([m.t("Theo theme","Theme","主题"),m.t("Tím","Purple","紫色"),m.t("Xanh dương","Blue","蓝色"),m.t("Xanh lá","Green","绿色"),m.t("Hồng","Pink","粉色"),m.t("Cam","Orange","橙色"),m.t("Tự chọn","Custom","自定义")],Binding(get:{KSOTheme.accents.firstIndex(of:m.selectedAccent) ?? 0},set:{m.selectAccent(KSOTheme.accents[$0])})).frame(width:175)
+                Button {
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration:0.18)){appearanceExpanded.toggle()}
+                } label: {
+                    HStack{
+                        section(m.t("Giao diện","Appearance","外观"),"moon",m.themeName)
+                        Spacer()
+                        Image(systemName:appearanceExpanded ? "chevron.up" : "chevron.down").font(.system(size:13,weight:.semibold)).foregroundStyle(muted)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(m.t("Giao diện","Appearance","外观"))
+                .accessibilityValue(appearanceExpanded ? m.t("Đang mở","Expanded","已展开") : m.t("Đã thu gọn","Collapsed","已折叠"))
+                if appearanceExpanded {
+                    KSOThemeGrid(m:m,systemLight:systemScheme == .light)
+                    Divider().overlay(edge.opacity(0.3))
+                    HStack{
+                        Text(m.t("Màu nhấn","Custom accent","自定义强调色"))
+                        Spacer()
+                        selector([m.t("Theo theme","Theme","主题"),m.t("Tím","Purple","紫色"),m.t("Xanh dương","Blue","蓝色"),m.t("Xanh lá","Green","绿色"),m.t("Hồng","Pink","粉色"),m.t("Cam","Orange","橙色"),m.t("Tự chọn","Custom","自定义")],Binding(get:{KSOTheme.accents.firstIndex(of:m.selectedAccent) ?? 0},set:{m.selectAccent(KSOTheme.accents[$0])})).frame(width:175)
+                    }
+                    KSOSmoothAccentPicker(m:m,current:accent,title:m.t("Vòng màu tự do","Custom color","自定义颜色"))
                 }
-                KSOSmoothAccentPicker(m:m,current:accent,title:m.t("Vòng màu tự do","Custom color","自定义颜色"))
             }}
     var backgroundCard:some View{card {
                 section(m.t("Chạy nền","Background behavior","后台运行"),"bolt.horizontal.circle",m.t("Quản lý cách tiện ích hoạt động.","Manage background operation.","管理后台行为。"))
@@ -690,6 +706,12 @@ struct Content: View {
                     Spacer()
                     Toggle("",isOn:Binding(get:{m.login},set:{m.setLogin($0)})).toggleStyle(.switch).labelsHidden().tint(accent).accessibilityLabel(m.t("Khởi động khi đăng nhập","Launch at login","登录时启动"))
                 }
+                HStack{
+                    section(m.t("Ẩn cửa sổ khi đăng nhập","Hide window at login","登录时隐藏窗口"),"eye.slash",m.t("Chỉ chạy nền, không tự bật cửa sổ.","Run in the background without opening the window.","仅在后台运行，不自动显示窗口。"))
+                    Spacer()
+                    Toggle("",isOn:Binding(get:{m.hideAtLogin},set:{m.setHideAtLogin($0)})).toggleStyle(.switch).labelsHidden().tint(accent)
+                        .accessibilityLabel(m.t("Ẩn cửa sổ khi đăng nhập","Hide window at login","登录时隐藏窗口")).disabled(!m.login)
+                }
             }}
     var infoCard:some View{card {
                 HStack(alignment:.top,spacing:10){Image(systemName:"info.circle").font(.title3);Text(m.t("Cấu hình chỉ lưu trên máy Mac. Lịch tác vụ yêu cầu ứng dụng tiếp tục chạy nền.","Settings stay on your Mac. Schedules require the app to keep running.","设置仅保存在本机，任务需要应用保持后台运行。")).font(.callout)}
@@ -697,8 +719,6 @@ struct Content: View {
             }}
     var advancedCard:some View{card {
                 section(m.t("Cài đặt nâng cao","Advanced settings","高级设置"),"gearshape.2")
-                HStack{Text(m.t("Kích thước cửa sổ","Window size","窗口大小"));Spacer();selector(["90%","100%","110%","125%"],Binding(get:{[90,100,110,125].firstIndex(of:m.cfg.zoom ?? 100) ?? 1},set:{m.cfg.zoom=[90,100,110,125][$0];m.save()})).frame(width:150)}
-                Toggle(m.t("Thông báo kết quả","Result notifications","结果通知"),isOn:Binding(get:{m.cfg.notify ?? false},set:{m.setNotify($0)}))
                 HStack{Button(m.t("Xuất cấu hình","Export JSON","导出配置")){m.exportConfig()}.buttonStyle(CoffeeButton(dark:dark));Button(m.t("Nhập cấu hình","Import JSON","导入配置")){if let x=m.readBackup(){importedConfig=x;confirmImport=true}}.buttonStyle(CoffeeButton(dark:dark))}
             }}
     var licenseLink:some View{Link("MIT License",destination:URL(string:"https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/LICENSE")!).font(.caption).foregroundStyle(accent).frame(maxWidth:.infinity)}
@@ -866,16 +886,12 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.4","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.5","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
     func runNow(_ a:TaskItem){guard pending==nil,manualTask==nil else{error=t("Đang có tác vụ chờ","Another action is pending","已有等待任务");return};if a.action==0{run(a)}else{manualTask=a;manualDeadline=Date().addingTimeInterval(60);updateWarning(Date(),revealWindow:true)}}
     func removeTasks(_ ids:Set<UUID>){cfg.tasks.removeAll{ids.contains($0.id)};save();updateWarning(Date(),revealWindow:false)}
-    func setNotify(_ on:Bool){
-        if !on{cfg.notify=false;save();return}
-        UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound]){[weak self] granted,_ in DispatchQueue.main.async{guard let self else{return};self.cfg.notify=granted;self.save();if !granted{self.error=self.t("Chưa cấp quyền thông báo","Notification permission denied","通知权限未授予")}}}
-    }
     func exportConfig(){let p=NSSavePanel();p.nameFieldStringValue="keep-screen-on-backup.json";guard p.runModal() == .OK,let u=p.url else{return};do{try JSONEncoder().encode(cfg).write(to:u,options:.atomic)}catch{self.error=error.localizedDescription}}
     static func validateBackup(_ x:Config)->Bool{(0...2).contains(x.lang) && KSOTheme.legacyOrder.indices.contains(x.theme) && (x.customRGB.map{KSOTheme.validRGB($0)} ?? true) && x.tasks.count<=200 && Set(x.tasks.map{$0.id}).count==x.tasks.count && x.tasks.allSatisfy{(0...4).contains($0.action) && (0...2).contains($0.repeatMode) && ($0.action>=2 || ($0.path.hasPrefix("/") && $0.path.hasSuffix(".app")))}}
     func readBackup()->Config?{let p=NSOpenPanel();p.canChooseDirectories=false;p.allowsMultipleSelection=false;guard p.runModal() == .OK,let u=p.url else{return nil};do{let d=try Data(contentsOf:u);guard d.count<=4*1024*1024 else{throw CocoaError(.fileReadTooLarge)};let x=try JSONDecoder().decode(Config.self,from:d);guard Self.validateBackup(x) else{throw CocoaError(.fileReadCorruptFile)};return x}catch{self.error=error.localizedDescription;return nil}}
@@ -1036,7 +1052,6 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     var status:NSStatusItem!
     var hosting:NSHostingView<Content>!
     var themeObservation: AnyCancellable?
-    var zoomObservation: AnyCancellable?
     var statusExpanded: Bool {model.started != nil}
     var statusMenu = NSMenu()
     var statusTimer: Timer?
@@ -1050,16 +1065,14 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     private lazy var statusCIContext=CIContext(options:[.cacheIntermediates:false])
     var statusIsAnimating: Bool {statusAnimation != nil}
     func applicationDidFinishLaunching(_ notification:Notification){
+        let event=NSAppleEventManager.shared().currentAppleEvent
+        let loginEvent=event?.eventID == kAEOpenApplication && event?.paramDescriptor(forKeyword:keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+        let hidden=Model.startsHidden(arguments:ProcessInfo.processInfo.arguments,loginEvent:loginEvent,hasLaunchEvent:event != nil,loginEnabled:model.login,hideAtLogin:model.hideAtLogin)
         hosting=NSHostingView(rootView:Content(m:model))
         window=NSWindow(contentRect:NSRect(x:0,y:0,width:790,height:755),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
         window.title="Keep Screen On – Apps Schedule";window.titlebarAppearsTransparent=true;window.titleVisibility = .hidden;window.styleMask.insert(.fullSizeContentView);window.isMovableByWindowBackground=true;window.collectionBehavior.insert(.fullScreenPrimary);window.contentView=hosting;window.delegate=self;window.minSize=NSSize(width:680,height:680);window.center()
         themeObservation=model.$cfg.map{$0.theme}.removeDuplicates().sink { [weak self] theme in
             self?.window.appearance = KSOTheme.scheme(KSOTheme.name(theme)).flatMap{NSAppearance(named:$0 == .light ? .aqua : .darkAqua)}
-        }
-        zoomObservation=model.$cfg.map{$0.zoom ?? 100}.removeDuplicates().sink{[weak self] n in
-            guard let self else{return};let factor=CGFloat(min(125,max(90,n)))/100
-            let bounds=self.window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(x:0,y:0,width:1600,height:1000)
-            self.window.setContentSize(NSSize(width:min(bounds.width,max(680,790*factor)),height:min(max(680,bounds.height-36),max(680,755*factor))))
         }
         status=NSStatusBar.system.statusItem(withLength:statusSlotWidth)
         statusMenu.delegate=self
@@ -1075,7 +1088,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
         RunLoop.main.add(timer,forMode:.common)
         statusTimer=timer
         model.reveal={[weak self] in self?.show()}
-        show()
+        if !hidden {show()}
         model.beginUpdates()
         if model.capture { DispatchQueue.main.asyncAfter(deadline:.now()+1){self.capture(0)} }
     }

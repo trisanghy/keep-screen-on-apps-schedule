@@ -30,6 +30,15 @@ m.applyCustomAccent([1,2,3]);check("reject invalid color",m.cfg.customRGB==[0.2,
 let customRoundtrip=try JSONDecoder().decode(Config.self,from:JSONEncoder().encode(m.cfg))
 check("custom color persists",customRoundtrip.customRGB==[0.2,0.4,0.6])
 m.selectTheme("Graphite");check("theme restores palette accent",m.selectedAccent=="Theme")
+check("login hide default",m.hideAtLogin)
+check("hide on login",Model.startsHidden(arguments:[],loginEvent:true,hasLaunchEvent:true,loginEnabled:true,hideAtLogin:true))
+check("hide eventless login",Model.startsHidden(arguments:[],loginEvent:false,hasLaunchEvent:false,loginEnabled:true,hideAtLogin:true))
+check("manual open shows window",!Model.startsHidden(arguments:[],loginEvent:false,hasLaunchEvent:true,loginEnabled:true,hideAtLogin:true))
+check("login hide disabled",!Model.startsHidden(arguments:[],loginEvent:true,hasLaunchEvent:true,loginEnabled:true,hideAtLogin:false))
+check("capture opens window",!Model.startsHidden(arguments:["--capture"],loginEvent:true,hasLaunchEvent:true,loginEnabled:true,hideAtLogin:true))
+m.setHideAtLogin(false)
+let loginRoundtrip=try JSONDecoder().decode(Config.self,from:JSONEncoder().encode(m.cfg))
+check("persist login window preference",loginRoundtrip.hideAtLogin==false)
 for i in 0...2 {m.tab=i;check("tab state "+String(i),m.tab==i)}
 m.action=2;m.when=Date().addingTimeInterval(3600);m.repeatMode=0;m.add();check("add schedule",m.cfg.tasks.count==1);m.cfg.tasks.removeAll();m.save();check("delete schedule",m.cfg.tasks.isEmpty)
 for a in [2,3,4] {
