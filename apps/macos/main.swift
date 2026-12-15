@@ -392,13 +392,12 @@ struct Content: View {
                 if wide {
                     HStack(alignment:.top,spacing:16){
                         wideNavigation.frame(width:196)
-                        dashboardContent(wide:true,width:max(0,g.size.width-256),height:max(0,g.size.height-150))
+                        dashboardContent(wide:true,width:max(0,g.size.width-256),height:max(0,g.size.height-120))
                     }.frame(maxHeight:.infinity,alignment:.top)
                 }else{
                     navigation
-                    dashboardContent(wide:false,width:max(0,g.size.width-44),height:max(0,g.size.height-190))
+                    dashboardContent(wide:false,width:max(0,g.size.width-44),height:max(0,g.size.height-160))
                 }
-                footer
             }.padding(22).padding(.top,20).frame(width:g.size.width,height:g.size.height,alignment:.topLeading)
         }
         .frame(minWidth:660,minHeight:650)
@@ -417,12 +416,6 @@ struct Content: View {
         .confirmationDialog(m.t("Xóa các lịch đã chọn?","Delete selected schedules?","删除所选计划？"),isPresented:$showDelete){Button(m.t("Xóa","Delete","删除"),role:.destructive){m.removeTasks(marked);marked.removeAll()}}
         .confirmationDialog(m.t("Xóa nhật ký?","Clear history?","清空记录？"),isPresented:$showClear){Button(m.t("Xóa","Delete","删除"),role:.destructive){m.cfg.history=[];m.save()}}
         .confirmationDialog(m.t("Thay thế cấu hình hiện tại?","Replace current configuration?","替换当前配置？"),isPresented:$confirmImport){Button(m.t("Khôi phục","Restore","恢复"),role:.destructive){if let importedConfig{m.restore(importedConfig);marked.removeAll();editing=nil}}}
-    }
-    var footer:some View {
-        HStack(spacing:7){
-            Image(systemName:"info.circle")
-            Text(m.t("Đóng cửa sổ để chạy nền. Điều khiển nhanh từ thanh menu.","Runs in the background. Use the menu bar for quick control.","关闭窗口后继续运行，可通过菜单栏快速控制。"))
-        }.font(.system(size:12)).foregroundStyle(muted).frame(maxWidth:.infinity)
     }
     func dashboardContent(wide:Bool,width:CGFloat,height:CGFloat)->some View{
         VStack(alignment:.leading,spacing:10){
@@ -470,7 +463,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.6")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "32")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.7")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "33")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -982,7 +975,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.6","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.7","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
