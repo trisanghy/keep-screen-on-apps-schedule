@@ -36,7 +36,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     d.window.setContentSize(NSSize(width:850,height:850));d.window.center()
     await shot("01-idle")
     check("wide layout matches Windows breakpoint",Content.usesWideLayout(CGSize(width:1180,height:710)) && !Content.usesWideLayout(CGSize(width:1179,height:900)) && !Content.usesWideLayout(CGSize(width:1400,height:709)))
-    check("native titlebar does not overlap header",!d.window.titlebarAppearsTransparent && !d.window.styleMask.contains(.fullSizeContentView))
+    check("borderless titlebar retains native controls",d.window.titlebarAppearsTransparent && d.window.styleMask.contains(.fullSizeContentView) && d.window.standardWindowButton(.closeButton) != nil)
     d.window.setContentSize(NSSize(width:1440,height:900))
     await pause(0.4)
     d.hosting.layoutSubtreeIfNeeded()
@@ -70,7 +70,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     m.power=oldPower;m.cfg.tasks=oldTasks;m.cfg.lang=0;m.cfg.theme=0
     d.window.setContentSize(NSSize(width:850,height:850))
     await pause(0.3)
-    check("debug contains version",m.debugReport().contains("2.0.2"))
+    check("debug contains version",m.debugReport().contains("2.0.3"))
     let previousConfig=try! JSONDecoder().decode(Config.self,from:Data("{\"lang\":0,\"theme\":0,\"tasks\":[],\"history\":[]}".utf8))
     check("legacy config migration",previousConfig.accent==nil && Model.validateBackup(previousConfig))
     m.cfg.accent=2;m.cfg.zoom=110;m.cfg.sort=1
@@ -181,7 +181,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     m.tab=2
     for lang in 0...2 {m.cfg.lang=lang;m.save();check("language \(lang)",m.t("vi","en","zh")==["vi","en","zh"][lang]);await shot("31-language-\(lang)")}
     m.cfg.lang=0
-    for theme in 0...2 {m.cfg.theme=theme;m.save();check("theme \(theme)",m.cfg.theme==theme);await shot("32-theme-\(theme)")}
+    for theme in 0...7 {m.cfg.theme=theme;m.save();check("theme \(theme)",m.cfg.theme==theme);await shot("32-theme-\(theme)")}
     m.cfg.theme=1;m.tab=0;await shot("33-light-screen");m.tab=1;await shot("34-light-schedule")
     m.cfg.theme=0;m.tab=2;m.save()
     if let bytes=try? Data(contentsOf:m.url),let config=try? JSONDecoder().decode(Config.self,from:bytes){check("persistent settings and history",config.theme==0 && config.lang==0 && !config.history.isEmpty)}else{check("persistent settings",false)}

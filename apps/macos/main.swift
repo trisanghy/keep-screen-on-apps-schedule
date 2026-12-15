@@ -29,6 +29,7 @@ struct Config: Codable {
     var stats: ResultStats? = nil
     var durationMinutes: Int? = nil
     var keepUnlimited: Bool? = nil
+    var autoUpdate: Bool? = nil
 }
 final class Model: ObservableObject {
     @Published var cfg = Config()
@@ -51,6 +52,9 @@ final class Model: ObservableObject {
     @Published var started: Date?
     @Published var end: Date?
     @Published var error = ""
+    @Published var updateMessage = ""
+    @Published var updateBusy = false
+    private var updateTimer: Timer?
     @Published var login = false
     @Published var power = MacPowerSnapshot()
     @Published var powerBusy = false
@@ -192,6 +196,45 @@ final class Model: ObservableObject {
             p.arguments = task.action == 3 ? ["sleepnow"] : ["-e","tell application \"System Events\" to "+(task.action == 4 ? "restart" : "shut down")]
             p.terminationHandler = { [weak self] p in DispatchQueue.main.async { guard let self else { return }; self.log(task,p.terminationStatus == 0 ? self.t("Đã gửi yêu cầu","Requested","已发送请求") : "Error: \(p.terminationStatus)") } }
             do { try p.run() } catch { log(task,error.localizedDescription) }
+        }
+    }
+    private var idleForUpdate: Bool {
+        let limit=Date().addingTimeInterval(300)
+        return started == nil && pending == nil && manualTask == nil && !powerBusy && !cfg.tasks.contains{$0.at <= limit}
+    }
+    func beginUpdates(){
+        guard !capture,ProcessInfo.processInfo.environment["KSO_TEST_CONFIG"] == nil else{return}
+        updateTimer=Timer.scheduledTimer(withTimeInterval:3600,repeats:true){[weak self] _ in self?.checkUpdate(manual:false)}
+        DispatchQueue.main.asyncAfter(deadline:.now()+20){[weak self] in self?.checkUpdate(manual:false)}
+    }
+    func checkUpdate(manual:Bool){
+        guard !capture,!updateBusy,manual || (cfg.autoUpdate ?? true) else{return}
+        guard idleForUpdate else{if manual{updateMessage=t("Dừng giữ sáng và chờ tác vụ hoàn tất trước khi cập nhật.","Stop keep-awake and finish scheduled work before updating.","请结束亮屏和计划任务后更新。")};return}
+        guard let helper=Bundle.main.resourceURL?.appendingPathComponent("UPDATE_MAC.sh"),FileManager.default.fileExists(atPath:helper.path) else{updateMessage=t("Thiếu bộ cập nhật.","Updater missing.","缺少更新器。");return}
+        updateBusy=true;updateMessage=t("Đang kiểm tra…","Checking…","正在检查…")
+        let bundle=Bundle.main.bundleURL.path
+        let task=Process();let pipe=Pipe();task.executableURL=URL(fileURLWithPath:"/bin/bash")
+        task.arguments=[helper.path,"--prepare",bundle];task.standardOutput=pipe;task.standardError=pipe
+        DispatchQueue.global(qos:.utility).async{[weak self] in
+            var output="";var code:Int32=1
+            do{try task.run();let data=pipe.fileHandleForReading.readDataToEndOfFile();task.waitUntilExit();code=task.terminationStatus;output=String(data:data,encoding:.utf8) ?? ""}catch{output=error.localizedDescription}
+            let result=output;let status=code
+            DispatchQueue.main.async{
+                guard let self else{return}
+                self.updateBusy=false
+                let lines=result.split(separator:"\n").map(String.init)
+                guard status==0,let ready=lines.last(where:{$0.hasPrefix("KSO_READY=")}) else{
+                    self.updateMessage=lines.last ?? self.t("Không có bản mới.","No update available.","没有更新。");return
+                }
+                let stage=String(ready.dropFirst("KSO_READY=".count))
+                guard self.idleForUpdate,manual || (self.cfg.autoUpdate ?? true) else{try? FileManager.default.removeItem(atPath:stage);self.updateMessage=self.t("Hoãn cập nhật vì đang bận.","Update deferred until idle.","忙碌，已推迟更新。");return}
+                let p=Process();p.executableURL=URL(fileURLWithPath:"/bin/bash")
+                p.arguments=[stage+"/apply.sh","--apply",bundle,stage,String(ProcessInfo.processInfo.processIdentifier)]
+                let log=URL(fileURLWithPath:stage+"/apply.log")
+                FileManager.default.createFile(atPath:log.path,contents:nil)
+                if let handle=try? FileHandle(forWritingTo:log){p.standardOutput=handle;p.standardError=handle}
+                do{self.save();try p.run();NSApp.terminate(nil)}catch{self.updateMessage=error.localizedDescription}
+            }
         }
     }
     func setLogin(_ on: Bool) {
@@ -341,7 +384,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text("NATIVE  /  "+(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.2")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text("NATIVE  /  "+(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.3")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -644,12 +687,18 @@ struct Content: View {
                 HStack{Button(m.t("Xuất cấu hình","Export JSON","导出配置")){m.exportConfig()}.buttonStyle(CoffeeButton(dark:dark));Button(m.t("Nhập cấu hình","Import JSON","导入配置")){if let x=m.readBackup(){importedConfig=x;confirmImport=true}}.buttonStyle(CoffeeButton(dark:dark))}
             }}
     var licenseLink:some View{Link("MIT License",destination:URL(string:"https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/LICENSE")!).font(.caption).foregroundStyle(accent).frame(maxWidth:.infinity)}
-    var settings:some View{VStack(alignment:.leading,spacing:14){personalCard;backgroundCard;infoCard;advancedCard;licenseLink}}
+    var updateCard:some View{card {
+        section(m.t("Cập nhật","Updates","更新"),"arrow.triangle.2.circlepath")
+        Toggle(m.t("Tự động cập nhật khi rảnh","Automatically update when idle","空闲时自动更新"),isOn:Binding(get:{m.cfg.autoUpdate ?? true},set:{m.cfg.autoUpdate=$0;m.save()}))
+        Button(m.t("Kiểm tra và cập nhật","Check and update","检查并更新")){m.checkUpdate(manual:true)}.buttonStyle(CoffeeButton(prominent:true,dark:dark)).disabled(m.updateBusy)
+        if !m.updateMessage.isEmpty{Text(m.updateMessage).font(.caption).foregroundStyle(muted)}
+    }}
+    var settings:some View{VStack(alignment:.leading,spacing:14){personalCard;backgroundCard;updateCard;infoCard;advancedCard;licenseLink}}
     func wideSettings(width:CGFloat)->some View{
         let cols=dashboardColumns(width)
         return HStack(alignment:.top,spacing:16){
             VStack(spacing:14){personalCard;infoCard;advancedCard;licenseLink}.frame(width:cols.0,alignment:.top)
-            VStack(spacing:14){backgroundCard}.frame(width:cols.1,alignment:.top)
+            VStack(spacing:14){backgroundCard;updateCard}.frame(width:cols.1,alignment:.top)
         }
     }
 }
@@ -677,7 +726,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.2","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.3","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
@@ -887,6 +936,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
         statusTimer=timer
         model.reveal={[weak self] in self?.show()}
         show()
+        model.beginUpdates()
         if model.capture { DispatchQueue.main.asyncAfter(deadline:.now()+1){self.capture(0)} }
     }
     @objc func statusClicked(_ sender:NSStatusBarButton){

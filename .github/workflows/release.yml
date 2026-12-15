@@ -201,8 +201,8 @@ jobs:
             test -s "Keep-Screen-On-2.0.2-$arch-Setup.exe"
             test -s "Keep-Screen-On-2.0.2-$arch-Portable.zip"
           done
-          test -s Keep-Screen-On-2.0.2-mac-universal.dmg
-          test -s Keep-Screen-On-2.0.2-mac-universal.zip
+          test -s Keep-Screen-On-2.0.3-mac-universal.dmg
+          test -s Keep-Screen-On-2.0.3-mac-universal.zip
           test -s macos.json
           test -s windows.json
           test -s macos-visual.json
@@ -215,3 +215,32 @@ jobs:
           name: verified-native-preview-${{ github.sha }}
           path: release-files/*
           if-no-files-found: error
+
+  publish-macos-update:
+    needs: [macos]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-universal
+          path: mac-release
+      - name: Publish tested macOS update channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir publish-mac
+          find mac-release -type f \( -name 'Keep-Screen-On-2.0.3-mac-universal.zip' -o -name 'Keep-Screen-On-2.0.3-mac-universal.dmg' \) -exec cp {} publish-mac/ \;
+          cd publish-mac
+          test -s Keep-Screen-On-2.0.3-mac-universal.zip
+          test -s Keep-Screen-On-2.0.3-mac-universal.dmg
+          sha256sum * > SHA256SUMS.txt
+          if gh release view mac-v2.0.3 >/dev/null 2>&1; then
+            echo "Version already published; increment version before publishing changed bytes."
+          else
+            gh release create mac-v2.0.3 --target "$GITHUB_SHA" --title "macOS 2.0.3" --notes "Borderless appearance, eight themes and idle updates. Existing signing requirement checked before automatic replacement." --latest=false ./*
+          fi

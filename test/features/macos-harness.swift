@@ -21,7 +21,7 @@ for i in 0...2 {
 }
 check("distinct date display for VI EN ZH",dateStrings.count==3)
 m.cfg.lang=1
-for i in 0...2 {m.cfg.theme=i;check("theme state "+String(i),m.cfg.theme==i)}
+for i in 0...7 {m.cfg.theme=i;check("theme state "+String(i),m.cfg.theme==i)}
 for i in 0...2 {m.tab=i;check("tab state "+String(i),m.tab==i)}
 m.action=2;m.when=Date().addingTimeInterval(3600);m.repeatMode=0;m.add();check("add schedule",m.cfg.tasks.count==1);m.cfg.tasks.removeAll();m.save();check("delete schedule",m.cfg.tasks.isEmpty)
 for a in [2,3,4] {

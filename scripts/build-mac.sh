@@ -6,20 +6,20 @@ name="Keep Screen On - Apps Schedule.app"
 app="build/$name"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp apps/macos/Info.plist "$app/Contents/"
-cp assets/icon.icns LICENSE "$app/Contents/Resources/"
+cp assets/icon.icns LICENSE scripts/UPDATE_MAC.sh "$app/Contents/Resources/"
 for arch in arm64 x86_64; do
  swiftc -swift-version 5 -O -target "$arch-apple-macos13.0" apps/macos/main.swift -o "build/KeepScreenOn-$arch"
 done
 lipo -create build/KeepScreenOn-arm64 build/KeepScreenOn-x86_64 -output "$app/Contents/MacOS/KeepScreenOn"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
-ditto -c -k --sequesterRsrc --keepParent "$app" dist/Keep-Screen-On-2.0.2-mac-universal.zip
+ditto -c -k --sequesterRsrc --keepParent "$app" dist/Keep-Screen-On-2.0.3-mac-universal.zip
 mkdir -p build/dmg
 ditto "$app" "build/dmg/$name"
 ln -s /Applications build/dmg/Applications
 # DiskImages can temporarily report Resource busy on hosted macOS runners.
 # Retry only that transient error; never publish an unverified image.
-dmg=dist/Keep-Screen-On-2.0.2-mac-universal.dmg
+dmg=dist/Keep-Screen-On-2.0.3-mac-universal.dmg
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 for attempt in 1 2 3; do
