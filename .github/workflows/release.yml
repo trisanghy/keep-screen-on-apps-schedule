@@ -201,8 +201,8 @@ jobs:
             test -s "Keep-Screen-On-2.0.2-$arch-Setup.exe"
             test -s "Keep-Screen-On-2.0.2-$arch-Portable.zip"
           done
-          test -s Keep-Screen-On-2.0.7-mac-universal.dmg
-          test -s Keep-Screen-On-2.0.7-mac-universal.zip
+          test -s Keep-Screen-On-2.0.8-mac-universal.dmg
+          test -s Keep-Screen-On-2.0.8-mac-universal.zip
           test -s macos.json
           test -s windows.json
           test -s macos-visual.json
@@ -237,6 +237,9 @@ jobs:
           zip="$(find "$RUNNER_TEMP/kso-artifacts" -type f -name 'Keep-Screen-On-*-mac-universal.zip' -print -quit)"
           test -n "$zip"
           cp "$zip" "$out/mac-universal.zip"
+          dmg="$(find "$RUNNER_TEMP/kso-artifacts" -type f -name 'Keep-Screen-On-*-mac-universal.dmg' -print -quit)"
+          test -n "$dmg"
+          cp "$dmg" "$out/mac-universal.dmg"
           python3 - "$out" <<'PY'
           import hashlib,json,os,pathlib,plistlib,sys,zipfile
           root=pathlib.Path(sys.argv[1])
@@ -247,6 +250,10 @@ jobs:
           build=int(info['CFBundleVersion'])
           assert build==100000+int(os.environ['GITHUB_RUN_NUMBER'])
           assert p.stat().st_size<95*1024*1024
+          d=root/'mac-universal.dmg'
+          assert 0<d.stat().st_size<95*1024*1024
+          entry=dict(build=build,version=info['CFBundleShortVersionString'],source=os.environ['GITHUB_SHA'],file=f'builds/{build}.dmg',sha256=hashlib.sha256(d.read_bytes()).hexdigest())
+          (root/'entry.json').write_text(json.dumps(entry)+'\n')
           manifest=dict(schema=1,bundle=info['CFBundleIdentifier'],version=info['CFBundleShortVersionString'],build=build,source=os.environ['GITHUB_SHA'],file=p.name,sha256=hashlib.sha256(p.read_bytes()).hexdigest())
           (root/'latest.json').write_text(json.dumps(manifest,indent=2)+'\n')
           PY
@@ -266,6 +273,20 @@ jobs:
             git switch --orphan macos-builds
           fi
           cp "$out/latest.json" "$out/mac-universal.zip" .
-          git add latest.json mac-universal.zip
+          mkdir -p builds
+          build="$(jq -er .build "$out/entry.json")"
+          cp "$out/mac-universal.dmg" "builds/$build.dmg"
+          python3 - "$out/entry.json" <<'PY'
+          import json,pathlib,sys
+          p=pathlib.Path('catalog.json')
+          entry=json.loads(pathlib.Path(sys.argv[1]).read_text())
+          existing=json.loads(p.read_text())['builds'] if p.exists() else []
+          entries=sorted([entry]+[x for x in existing if x['build']!=entry['build']],key=lambda x:x['build'],reverse=True)[:20]
+          p.write_text(json.dumps(dict(schema=1,bundle='io.github.trisanghy.keepscreenon',builds=entries),indent=2)+'\n')
+          retained={x['file'] for x in entries}
+          for d in pathlib.Path('builds').glob('*.dmg'):
+              if str(d) not in retained:d.unlink()
+          PY
+          git add latest.json mac-universal.zip catalog.json builds/
           git commit -m "Publish tested macOS CI build $GITHUB_RUN_NUMBER ($GITHUB_SHA)"
           git push origin HEAD:refs/heads/macos-builds

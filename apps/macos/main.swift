@@ -68,6 +68,39 @@ final class Model: ObservableObject {
     @Published var error = ""
     @Published var updateMessage = ""
     @Published var updateBusy = false
+    struct UpdateBuild:Decodable,Identifiable {
+        let build:Int
+        let version:String
+        var id:Int{build}
+    }
+    @Published var updateBuilds:[UpdateBuild]=[]
+    @Published var selectedUpdateBuild=0
+    @Published var updateListBusy=false
+    var installedBuild:Int {Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 0}
+    var selectableBuilds:[UpdateBuild]{updateBuilds.filter{$0.build>installedBuild}.sorted{$0.build>$1.build}}
+    func refreshUpdateBuilds(){
+        guard !capture,!updateListBusy,!updateBusy,ProcessInfo.processInfo.environment["KSO_TEST_CONFIG"] == nil,
+            let helper=Bundle.main.resourceURL?.appendingPathComponent("UPDATE_MAC.sh") else{return}
+        updateListBusy=true
+        let bundle=Bundle.main.bundleURL.path
+        DispatchQueue.global(qos:.utility).async{[weak self] in
+            let p=Process();let pipe=Pipe();p.executableURL=URL(fileURLWithPath:"/bin/bash")
+            p.arguments=[helper.path,"--list",bundle];p.standardOutput=pipe;p.standardError=pipe
+            var data=Data();var status:Int32=1
+            do{try p.run();data=pipe.fileHandleForReading.readDataToEndOfFile();p.waitUntilExit();status=p.terminationStatus}catch{data=Data(error.localizedDescription.utf8)}
+            let builds=status==0 ? try? JSONDecoder().decode([UpdateBuild].self,from:data) : nil
+            let message=String(data:data,encoding:.utf8) ?? ""
+            DispatchQueue.main.async{
+                guard let self else{return}
+                self.updateListBusy=false
+                if let builds{
+                    self.updateBuilds=builds
+                    if !self.selectableBuilds.contains(where:{$0.build==self.selectedUpdateBuild}){self.selectedUpdateBuild=0}
+                    self.updateMessage=self.selectableBuilds.isEmpty ? self.t("Đã dùng bản mới nhất.","Already up to date.","已是最新版本。") : ""
+                }else{self.updateMessage=message.isEmpty ? self.t("Không đọc được danh sách DMG.","Unable to load DMG list.","无法读取 DMG 列表。") : message}
+            }
+        }
+    }
     private var updateTimer: Timer?
     @Published var login = false
     @Published var loginPermission: SMAppService.Status = .notRegistered
@@ -272,13 +305,13 @@ final class Model: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline:.now()+20){[weak self] in self?.checkUpdate(manual:false)}
     }
     func checkUpdate(manual:Bool){
-        guard !capture,!updateBusy,manual || (cfg.autoUpdate ?? true) else{return}
+        guard !capture,!updateBusy,!updateListBusy,manual || (cfg.autoUpdate ?? true) else{return}
         guard idleForUpdate else{if manual{updateMessage=t("Dừng giữ sáng và chờ tác vụ hoàn tất trước khi cập nhật.","Stop keep-awake and finish scheduled work before updating.","请结束亮屏和计划任务后更新。")};return}
         guard let helper=Bundle.main.resourceURL?.appendingPathComponent("UPDATE_MAC.sh"),FileManager.default.fileExists(atPath:helper.path) else{updateMessage=t("Thiếu bộ cập nhật.","Updater missing.","缺少更新器。");return}
         updateBusy=true;updateMessage=t("Đang kiểm tra…","Checking…","正在检查…")
         let bundle=Bundle.main.bundleURL.path
         let task=Process();let pipe=Pipe();task.executableURL=URL(fileURLWithPath:"/bin/bash")
-        task.arguments=[helper.path,"--prepare",bundle];task.standardOutput=pipe;task.standardError=pipe
+        task.arguments=[helper.path,"--prepare",bundle,manual && selectedUpdateBuild>0 ? String(selectedUpdateBuild) : "latest"];task.standardOutput=pipe;task.standardError=pipe
         DispatchQueue.global(qos:.utility).async{[weak self] in
             var output="";var code:Int32=1
             do{try task.run();let data=pipe.fileHandleForReading.readDataToEndOfFile();task.waitUntilExit();code=task.terminationStatus;output=String(data:data,encoding:.utf8) ?? ""}catch{output=error.localizedDescription}
@@ -406,7 +439,7 @@ struct Content: View {
         .environment(\.macAccent,accent)
         .environment(\.macSurface,palette.surface)
         .onAppear{m.refreshPower()}
-        .onChange(of:m.tab){tab in if tab==0{m.refreshPower()}else if tab==2{m.refreshLoginPermission()}}
+        .onChange(of:m.tab){tab in if tab==0{m.refreshPower()}else if tab==2{m.refreshLoginPermission();m.refreshUpdateBuilds()}}
         .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)){_ in
             if m.tab==2{m.refreshLoginPermission();if m.automationPermission != .unchecked{m.checkPermissions()}}
         }
@@ -463,7 +496,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.7")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "33")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.8")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "34")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -786,7 +819,19 @@ struct Content: View {
     var updateCard:some View{card {
         section(m.t("Cập nhật","Updates","更新"),"arrow.triangle.2.circlepath")
         Toggle(m.t("Tự động cập nhật khi rảnh","Automatically update when idle","空闲时自动更新"),isOn:Binding(get:{m.cfg.autoUpdate ?? true},set:{m.cfg.autoUpdate=$0;m.save()}))
-        Button(m.t("Kiểm tra và cập nhật","Check and update","检查并更新")){m.checkUpdate(manual:true)}.buttonStyle(CoffeeButton(prominent:true,dark:dark)).disabled(m.updateBusy)
+        HStack{
+            Text(m.t("Chọn bản cập nhật","Choose build","选择版本"))
+            Spacer(minLength:8)
+            Picker("",selection:$m.selectedUpdateBuild){
+                Text(m.t("DMG mới nhất","Latest DMG","最新 DMG")).tag(0)
+                ForEach(m.selectableBuilds){build in Text("\(build.version) / \(build.build)").tag(build.build)}
+            }.labelsHidden().frame(maxWidth:220).disabled(m.updateBusy || m.updateListBusy)
+        }
+        HStack(spacing:8){
+            Button(m.t("Kiểm tra bản mới","Check versions","检查版本")){m.refreshUpdateBuilds()}.buttonStyle(CoffeeButton(dark:dark)).disabled(m.updateBusy || m.updateListBusy)
+            Button(m.t("Cập nhật DMG","Update from DMG","从 DMG 更新")){m.checkUpdate(manual:true)}.buttonStyle(CoffeeButton(prominent:true,dark:dark)).disabled(m.updateBusy || m.updateListBusy)
+        }
+        Text(m.t("Tải bộ cài CI có sẵn, không build lại. Chỉ cài bản mới hơn và giữ định danh ký mã.","Download an existing CI DMG, without rebuilding. Only newer builds with a compatible signing identity are installed.","下载已有 CI DMG，无需重新编译。仅安装签名兼容的较新版本。")).font(.caption).foregroundStyle(muted)
         if !m.updateMessage.isEmpty{Text(m.updateMessage).font(.caption).foregroundStyle(muted)}
     }}
     var permissionsCard:some View{card {
@@ -975,7 +1020,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.7","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.8","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}

@@ -78,13 +78,15 @@ apply(){
   [[ "$(plist "$stage/new.app" CFBundleVersion)" -gt "$(plist "$target" CFBundleVersion)" ]] || die "Not a newer build"
   mv "$target" "$previous"
   if ! mv "$stage/new.app" "$target"; then mv "$previous" "$target"; open -a "$target" || true; die "Update rolled back"; fi
-  if ! codesign --verify --deep --strict "$target" || ! open -a "$target"; then mv "$target" "$stage/failed.app";mv "$previous" "$target";open -a "$target" || true;die "Update rolled back"; fi
+  if ! codesign --verify --deep --strict "$target" || ! open -a "$target" --args --show-window; then mv "$target" "$stage/failed.app";mv "$previous" "$target";open -a "$target" || true;die "Update rolled back"; fi
   rm -rf -- "$stage"
   echo "Updated. Settings and schedules preserved."
 }
 if [[ "${1:-}" == --apply ]]; then apply "$2" "$3" "$4"; exit; fi
 mode="${1:---manual}"
-[[ "$mode" == --prepare || "$mode" == --manual || "$mode" == --manual-allow-signature-change ]] || die "Unknown mode"
+[[ "$mode" == --prepare || "$mode" == --manual || "$mode" == --manual-allow-signature-change || "$mode" == --list ]] || die "Unknown mode"
+selected="${3:-latest}"
+[[ "$selected" == latest || "$selected" =~ ^[1-9][0-9]*$ ]] || die "Invalid selected build"
 target="${2:-}"
 if [[ -z "$target" ]]; then
   for p in "/Applications/$NAME" "$HOME/Applications/$NAME"; do if [[ -d "$p" ]]; then target="$p";break;fi;done
@@ -107,19 +109,42 @@ function run(argv){ObjC.import("Foundation");var r=JSON.parse(ObjC.unwrap($.NSSt
 ' "$stage/ref.json")"
 [[ "$pub" =~ ^[0-9a-f]{40}$ ]] || die "Invalid build publication"
 raw="https://raw.githubusercontent.com/$REPO/$pub"
-curl -fsSL --max-time 45 --retry 2 "$raw/latest.json" -o "$stage/latest.json"
+# The catalog and DMGs are pinned to the same immutable publication commit.
+curl -fsSL --max-time 45 --retry 2 "$raw/catalog.json" -o "$stage/catalog.json" || die "Chưa có danh sách DMG đã kiểm thử."
 info="$(/usr/bin/osascript -l JavaScript -e '
-function run(argv){ObjC.import("Foundation");var r=JSON.parse(ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError($(argv[0]),4,null)));if(r.schema!==1||r.bundle!=="io.github.trisanghy.keepscreenon"||r.file!=="mac-universal.zip"||!Number.isSafeInteger(r.build)||r.build<1||!/^\d+\.\d+\.\d+$/.test(r.version)||!/^[a-f0-9]{40}$/.test(r.source)||!/^[a-f0-9]{64}$/.test(r.sha256))throw Error("Invalid update manifest");return [r.build,r.version,r.sha256,r.source].join("|");}
-' "$stage/latest.json")"
-IFS='|' read -r expectedBuild version hash source <<< "$info"
+function run(argv){
+  ObjC.import("Foundation");
+  var r=JSON.parse(ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError($(argv[0]),4,null)));
+  if(r.schema!==1||r.bundle!=="io.github.trisanghy.keepscreenon"||!Array.isArray(r.builds))throw Error("Invalid DMG catalog");
+  var ids={};
+  for(var x of r.builds){
+    if(!Number.isSafeInteger(x.build)||x.build<1||ids[x.build]||!/^\d+\.\d+\.\d+$/.test(x.version)||!/^[a-f0-9]{40}$/.test(x.source)||!/^[a-f0-9]{64}$/.test(x.sha256)||x.file!=="builds/"+x.build+".dmg")throw Error("Invalid DMG entry");
+    ids[x.build]=true;
+  }
+  r.builds.sort(function(a,b){return b.build-a.build});
+  if(argv[1]==="--list")return JSON.stringify(r.builds);
+  var x=argv[2]==="latest"?r.builds[0]:r.builds.find(function(b){return String(b.build)===argv[2]});
+  if(!x)throw Error("Selected build unavailable");
+  return [x.build,x.version,x.sha256,x.source,x.file].join("|");
+}
+' "$stage/catalog.json" "$mode" "$selected")"
+if [[ "$mode" == --list ]]; then printf '%s\n' "$info";exit 0;fi
+IFS='|' read -r expectedBuild version hash source file <<< "$info"
 old="$(plist "$target" CFBundleVersion)"
-[[ "$old" =~ ^[0-9]+$ && "$expectedBuild" =~ ^[0-9]+$ && "$hash" =~ ^[a-f0-9]{64}$ ]] || die "Invalid build metadata"
-if ((expectedBuild<=old)); then echo "Đã có bản mới nhất ($old).";exit 0;fi
-echo "Downloading CI build $expectedBuild ($version)..."
-curl -fsSL --max-time 180 --retry 2 "$raw/mac-universal.zip" -o "$stage/mac-universal.zip"
-[[ "$(shasum -a 256 "$stage/mac-universal.zip" | awk '{print $1}')" == "$hash" ]] || die "Checksum mismatch"
-mkdir "$stage/unzip";ditto -x -k "$stage/mac-universal.zip" "$stage/unzip"
-mv "$stage/unzip/$NAME" "$stage/new.app"
+[[ "$old" =~ ^[0-9]+$ && "$expectedBuild" =~ ^[0-9]+$ && "$file" == "builds/$expectedBuild.dmg" && "$hash" =~ ^[a-f0-9]{64}$ ]] || die "Invalid build metadata"
+if ((expectedBuild<=old)); then echo "Bản đã chọn không mới hơn bản đang dùng ($old).";exit 0;fi
+echo "Downloading verified DMG $expectedBuild ($version)..."
+curl -fsSL --max-time 180 --retry 2 "$raw/$file" -o "$stage/update.dmg"
+[[ "$(shasum -a 256 "$stage/update.dmg" | awk '{print $1}')" == "$hash" ]] || die "Checksum mismatch"
+hdiutil verify "$stage/update.dmg"
+mkdir "$stage/mount"
+mounted=1
+trap 'if [[ "$mounted" == 1 ]]; then hdiutil detach "$stage/mount" >/dev/null 2>&1 || { echo "Không thể tháo DMG: $stage/mount" >&2; exit 1; }; fi; if [[ "$keep" == 0 ]]; then rm -rf -- "$stage"; fi' EXIT
+hdiutil attach "$stage/update.dmg" -readonly -nobrowse -mountpoint "$stage/mount" >/dev/null || { mounted=0;die "Không mở được DMG"; }
+valid "$stage/mount/$NAME" || die "Invalid DMG application"
+ditto "$stage/mount/$NAME" "$stage/new.app"
+hdiutil detach "$stage/mount" >/dev/null
+mounted=0
 valid "$stage/new.app" && codesign --verify --deep --strict "$stage/new.app" || die "Invalid update"
 [[ "$(plist "$stage/new.app" CFBundleShortVersionString)" == "$version" && "$(plist "$stage/new.app" CFBundleVersion)" == "$expectedBuild" ]] || die "Wrong build"
 old="$(plist "$target" CFBundleVersion)";new="$(plist "$stage/new.app" CFBundleVersion)"
