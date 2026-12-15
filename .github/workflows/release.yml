@@ -216,31 +216,56 @@ jobs:
           path: release-files/*
           if-no-files-found: error
 
-  publish-macos-update:
+  publish-macos-build:
     needs: [macos]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: macos-universal
-          path: mac-release
-      - name: Publish tested macOS update channel
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          path: ${{ runner.temp }}/kso-artifacts
+      - name: Publish tested CI build without GitHub Release
+        shell: bash
         run: |
           set -euo pipefail
-          mkdir publish-mac
-          find mac-release -type f \( -name 'Keep-Screen-On-2.0.3-mac-universal.zip' -o -name 'Keep-Screen-On-2.0.3-mac-universal.dmg' \) -exec cp {} publish-mac/ \;
-          cd publish-mac
-          test -s Keep-Screen-On-2.0.3-mac-universal.zip
-          test -s Keep-Screen-On-2.0.3-mac-universal.dmg
-          sha256sum * > SHA256SUMS.txt
-          if gh release view mac-v2.0.3 >/dev/null 2>&1; then
-            echo "Version already published; increment version before publishing changed bytes."
+          out="$RUNNER_TEMP/kso-publish"
+          mkdir -p "$out"
+          zip="$(find "$RUNNER_TEMP/kso-artifacts" -type f -name 'Keep-Screen-On-*-mac-universal.zip' -print -quit)"
+          test -n "$zip"
+          cp "$zip" "$out/mac-universal.zip"
+          python3 - "$out" <<'PY'
+          import hashlib,json,os,pathlib,plistlib,sys,zipfile
+          root=pathlib.Path(sys.argv[1])
+          p=root/'mac-universal.zip'
+          with zipfile.ZipFile(p) as z:
+              info=plistlib.loads(z.read('Keep Screen On - Apps Schedule.app/Contents/Info.plist'))
+          assert info['CFBundleIdentifier']=='io.github.trisanghy.keepscreenon'
+          build=int(info['CFBundleVersion'])
+          assert build==100000+int(os.environ['GITHUB_RUN_NUMBER'])
+          assert p.stat().st_size<95*1024*1024
+          manifest=dict(schema=1,bundle=info['CFBundleIdentifier'],version=info['CFBundleShortVersionString'],build=build,source=os.environ['GITHUB_SHA'],file=p.name,sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+          (root/'latest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin refs/heads/macos-builds; then
+            git fetch --depth=1 origin refs/heads/macos-builds
+            git switch --detach FETCH_HEAD
+            if [ -f latest.json ]; then
+              old="$(jq -er .build latest.json)"
+              new="$(jq -er .build "$out/latest.json")"
+              if ((old>=new)); then echo "A newer build is already published.";exit 0;fi
+            fi
           else
-            gh release create mac-v2.0.3 --target "$GITHUB_SHA" --title "macOS 2.0.3" --notes "Borderless appearance, eight themes and idle updates. Existing signing requirement checked before automatic replacement." --latest=false ./*
+            rc=$?
+            test "$rc" = 2
+            git switch --orphan macos-builds
           fi
+          cp "$out/latest.json" "$out/mac-universal.zip" .
+          git add latest.json mac-universal.zip
+          git commit -m "Publish tested macOS CI build $GITHUB_RUN_NUMBER ($GITHUB_SHA)"
+          git push origin HEAD:refs/heads/macos-builds

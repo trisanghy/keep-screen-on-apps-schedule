@@ -42,25 +42,28 @@ fi
 stage="$(mktemp -d "$(dirname "$target")/.kso-update.XXXXXX")"
 keep=0
 trap 'if [[ "$keep" == 0 ]]; then rm -rf -- "$stage"; fi' EXIT
-curl -fsSL --max-time 45 --retry 2 "https://api.github.com/repos/$REPO/releases?per_page=100" -o "$stage/releases.json"
+api="https://api.github.com/repos/$REPO"
+curl -fsSL --max-time 45 --retry 2 -H 'Cache-Control: no-cache' "$api/git/ref/heads/macos-builds" -o "$stage/ref.json" || die "Chưa có bản CI macOS mới đã kiểm thử."
+pub="$(/usr/bin/osascript -l JavaScript -e '
+function run(argv){ObjC.import("Foundation");var r=JSON.parse(ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError($(argv[0]),4,null)));if(r.ref!=="refs/heads/macos-builds"||r.object.type!=="commit")throw Error("Invalid update ref");return r.object.sha;}
+' "$stage/ref.json")"
+[[ "$pub" =~ ^[0-9a-f]{40}$ ]] || die "Invalid build publication"
+raw="https://raw.githubusercontent.com/$REPO/$pub"
+curl -fsSL --max-time 45 --retry 2 "$raw/latest.json" -o "$stage/latest.json"
 info="$(/usr/bin/osascript -l JavaScript -e '
-function run(argv){ObjC.import("Foundation");var r=JSON.parse(ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError($(argv[0]),4,null)));var a=r.filter(function(x){return !x.draft&&!x.prerelease&&/^mac-v\d+\.\d+\.\d+$/.test(x.tag_name)});a.sort(function(x,y){var p=x.tag_name.slice(5).split(".").map(Number),q=y.tag_name.slice(5).split(".").map(Number);return q[0]-p[0]||q[1]-p[1]||q[2]-p[2]});for(var x of a){var n="Keep-Screen-On-"+x.tag_name.slice(5)+"-mac-universal.zip";if(x.assets.some(y=>y.name===n)&&x.assets.some(y=>y.name==="SHA256SUMS.txt"))return x.tag_name+"|"+n;}return "";}
-' "$stage/releases.json")"
-[[ -n "$info" ]] || { echo "No verified macOS update published yet."; exit 0; }
-IFS='|' read -r tag zip <<< "$info"
-[[ "$tag" =~ ^mac-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Invalid release"
-version="$(echo "$tag" | cut -c6-)"
-[[ "$zip" == "Keep-Screen-On-$version-mac-universal.zip" ]] || die "Invalid asset"
-if [[ "$(plist "$target" CFBundleShortVersionString)" == "$version" ]]; then echo "Already up to date.";exit 0;fi
-base="https://github.com/$REPO/releases/download/$tag"
-curl -fsSL --max-time 180 --retry 2 "$base/$zip" -o "$stage/$zip"
-curl -fsSL --max-time 45 --retry 2 "$base/SHA256SUMS.txt" -o "$stage/SHA256SUMS.txt"
-hash="$(awk -v n="$zip" '$2==n{print $1;exit}' "$stage/SHA256SUMS.txt")"
-[[ "$hash" =~ ^[0-9a-fA-F]{64}$ && "$(shasum -a 256 "$stage/$zip" | awk '{print $1}')" == "$hash" ]] || die "Checksum mismatch"
-mkdir "$stage/unzip";ditto -x -k "$stage/$zip" "$stage/unzip"
+function run(argv){ObjC.import("Foundation");var r=JSON.parse(ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError($(argv[0]),4,null)));if(r.schema!==1||r.bundle!=="io.github.trisanghy.keepscreenon"||r.file!=="mac-universal.zip"||!Number.isSafeInteger(r.build)||r.build<1||!/^\d+\.\d+\.\d+$/.test(r.version)||!/^[a-f0-9]{40}$/.test(r.source)||!/^[a-f0-9]{64}$/.test(r.sha256))throw Error("Invalid update manifest");return [r.build,r.version,r.sha256,r.source].join("|");}
+' "$stage/latest.json")"
+IFS='|' read -r expectedBuild version hash source <<< "$info"
+old="$(plist "$target" CFBundleVersion)"
+[[ "$old" =~ ^[0-9]+$ && "$expectedBuild" =~ ^[0-9]+$ && "$hash" =~ ^[a-f0-9]{64}$ ]] || die "Invalid build metadata"
+if ((expectedBuild<=old)); then echo "Đã có bản mới nhất ($old).";exit 0;fi
+echo "Downloading CI build $expectedBuild ($version)..."
+curl -fsSL --max-time 180 --retry 2 "$raw/mac-universal.zip" -o "$stage/mac-universal.zip"
+[[ "$(shasum -a 256 "$stage/mac-universal.zip" | awk '{print $1}')" == "$hash" ]] || die "Checksum mismatch"
+mkdir "$stage/unzip";ditto -x -k "$stage/mac-universal.zip" "$stage/unzip"
 mv "$stage/unzip/$NAME" "$stage/new.app"
 valid "$stage/new.app" && codesign --verify --deep --strict "$stage/new.app" || die "Invalid update"
-[[ "$(plist "$stage/new.app" CFBundleShortVersionString)" == "$version" ]] || die "Wrong version"
+[[ "$(plist "$stage/new.app" CFBundleShortVersionString)" == "$version" && "$(plist "$stage/new.app" CFBundleVersion)" == "$expectedBuild" ]] || die "Wrong build"
 old="$(plist "$target" CFBundleVersion)";new="$(plist "$stage/new.app" CFBundleVersion)"
 [[ "$old" =~ ^[0-9]+$ && "$new" =~ ^[0-9]+$ ]] || die "Invalid build number"
 if ((new<=old)); then echo "Already up to date.";exit 0;fi
@@ -70,6 +73,21 @@ if ! same_identity "$target" "$stage/new.app"; then
 fi
 cp "$0" "$stage/apply.sh"
 if [[ "$mode" == --prepare ]]; then keep=1;echo "KSO_READY=$stage";exit 0;fi
-if pgrep -x KeepScreenOn >/dev/null; then die "Quit Keep Screen On with Cmd+Q first.";fi
+# Quit only the installed app whose bundle path was verified above.
+# Never kill unrelated copies or force terminate.
+pid="$(/usr/bin/osascript -l JavaScript -e '
+function run(argv){
+  ObjC.import("AppKit");
+  var a=$.NSRunningApplication.runningApplicationsWithBundleIdentifier($("io.github.trisanghy.keepscreenon"));
+  var n=Number(a.count);if(n===0)return "0";
+  if(n!==1)throw Error("More than one instance running; update cancelled.");
+  var x=a.objectAtIndex(0);
+  var expected=ObjC.unwrap($.NSURL.fileURLWithPath($(argv[0])).URLByResolvingSymlinksInPath.path);
+  var actual=ObjC.unwrap(x.bundleURL.URLByResolvingSymlinksInPath.path);
+  if(expected!==actual)throw Error("Running app is not the selected installed copy.");
+  if(!x.terminate)throw Error("Application did not accept quit.");
+  return String(x.processIdentifier);
+}' "$target")"
+[[ "$pid" =~ ^[0-9]+$ ]] || die "Cannot identify running app"
 keep=1
-apply "$target" "$stage" 0
+apply "$target" "$stage" "$pid"

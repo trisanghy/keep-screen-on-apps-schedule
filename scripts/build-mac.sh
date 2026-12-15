@@ -6,6 +6,11 @@ name="Keep Screen On - Apps Schedule.app"
 app="build/$name"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp apps/macos/Info.plist "$app/Contents/"
+# Each CI run has a monotonically increasing numeric build, even without a Release.
+if [[ "${GITHUB_RUN_NUMBER:-}" =~ ^[0-9]+$ ]]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $((100000+GITHUB_RUN_NUMBER))" "$app/Contents/Info.plist"
+fi
+bash -n scripts/UPDATE_MAC.sh
 cp assets/icon.icns LICENSE scripts/UPDATE_MAC.sh "$app/Contents/Resources/"
 for arch in arm64 x86_64; do
  swiftc -swift-version 5 -O -target "$arch-apple-macos13.0" apps/macos/main.swift -o "build/KeepScreenOn-$arch"
