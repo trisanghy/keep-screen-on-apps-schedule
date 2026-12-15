@@ -1,6 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <rect x="48" y="48" width="928" height="928" rx="216" fill="#20252B"/>
-  <rect x="230" y="275" width="564" height="374" rx="60" fill="none" stroke="#F4F6F8" stroke-width="50"/>
-  <path d="M512 649v104M410 753h204" fill="none" stroke="#F4F6F8" stroke-width="50" stroke-linecap="round"/>
-  <circle cx="691" cy="377" r="39" fill="#8BD9A6"/>
+  <rect x="48" y="48" width="928" height="928" rx="216" fill="#F2F6F5"/>
+  <path d="M512 647H280Q230 647 230 597V312Q230 262 280 262H744Q794 262 794 312V433" fill="none" stroke="#18252B" stroke-width="47" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M462 647V738M365 738H520" fill="none" stroke="#18252B" stroke-width="46" stroke-linecap="round"/>
+  <circle cx="512" cy="452" r="101" fill="#16824E"/>
+  <path d="m463 452 33 33 65-68" fill="none" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="584" y="533" width="270" height="263" rx="48" fill="#F2F6F5" stroke="#205749" stroke-width="35"/>
+  <path d="M585 615H853M650 516V571M788 516V571" fill="none" stroke="#205749" stroke-width="32" stroke-linecap="round"/>
+  <g fill="#16824E">
+    <circle cx="649" cy="668" r="14"/><circle cx="719" cy="668" r="14"/><circle cx="789" cy="668" r="14"/>
+    <circle cx="649" cy="733" r="14"/><circle cx="719" cy="733" r="14"/><circle cx="789" cy="733" r="14"/>
+  </g>
 </svg>

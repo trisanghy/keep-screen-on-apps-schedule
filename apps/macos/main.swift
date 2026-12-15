@@ -522,17 +522,14 @@ struct Content: View {
     }
     var header: some View {
         HStack(spacing:13) {
-            ZStack {
-                RoundedRectangle(cornerRadius:12).fill(KSOTheme.color(0x20252B))
-                Image(systemName:"display").font(.system(size:25,weight:.medium)).foregroundStyle(KSOTheme.color(0xF4F6F8))
-                Circle().fill(KSOTheme.color(0x8BD9A6)).frame(width:4,height:4).offset(x:7,y:-6)
-            }.frame(width:51,height:51).accessibilityHidden(true)
+            Image(nsImage:NSImage(contentsOf:Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/icon.icns")) ?? NSImage(systemSymbolName:"calendar.badge.checkmark",accessibilityDescription:nil) ?? NSImage(size:NSSize(width:51,height:51)))
+                .resizable().interpolation(.high).scaledToFit().frame(width:51,height:51).accessibilityHidden(true)
             VStack(alignment:.leading,spacing:4) {
                 Text("Keep Screen On").font(.system(size:24,weight:.bold))
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.10")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "36")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.11")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "37")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -1076,7 +1073,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.10","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.11","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
