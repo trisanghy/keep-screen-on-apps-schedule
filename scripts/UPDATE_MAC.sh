@@ -9,7 +9,7 @@ valid(){ [[ -d "$1" && ! -L "$1" && "$(plist "$1" CFBundleIdentifier)" == "$ID" 
 is_adhoc(){
   local details
   details="$(/usr/bin/codesign -dv --verbose=4 "$1" 2>&1)" || return 1
-  printf '%s\n' "$details" | grep '^Signature=adhoc
+  printf '%s\n' "$details" | grep -Fx 'Signature=adhoc' >/dev/null
 }
 requirement(){
   /usr/bin/codesign -d -r- "$1" 2>&1 | sed -n 's/^designated => //p'
