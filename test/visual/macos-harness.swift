@@ -70,7 +70,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     m.power=oldPower;m.cfg.tasks=oldTasks;m.cfg.lang=0;m.cfg.theme=0
     d.window.setContentSize(NSSize(width:850,height:850))
     await pause(0.3)
-    check("debug contains version",m.debugReport().contains("2.0.3"))
+    check("debug contains version",m.debugReport().contains("2.0.4"))
     let previousConfig=try! JSONDecoder().decode(Config.self,from:Data("{\"lang\":0,\"theme\":0,\"tasks\":[],\"history\":[]}".utf8))
     check("legacy config migration",previousConfig.accent==nil && Model.validateBackup(previousConfig))
     m.cfg.accent=2;m.cfg.zoom=110;m.cfg.sort=1
@@ -181,7 +181,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     m.tab=2
     for lang in 0...2 {m.cfg.lang=lang;m.save();check("language \(lang)",m.t("vi","en","zh")==["vi","en","zh"][lang]);await shot("31-language-\(lang)")}
     m.cfg.lang=0
-    for theme in 0...7 {m.cfg.theme=theme;m.save();check("theme \(theme)",m.cfg.theme==theme);await shot("32-theme-\(theme)")}
+    for theme in KSOTheme.legacyOrder.indices {m.cfg.theme=theme;m.save();check("theme \(theme)",m.cfg.theme==theme);await shot("32-theme-\(theme)")}
     m.cfg.theme=1;m.tab=0;await shot("33-light-screen");m.tab=1;await shot("34-light-schedule")
     m.cfg.theme=0;m.tab=2;m.save()
     if let bytes=try? Data(contentsOf:m.url),let config=try? JSONDecoder().decode(Config.self,from:bytes){check("persistent settings and history",config.theme==0 && config.lang==0 && !config.history.isEmpty)}else{check("persistent settings",false)}

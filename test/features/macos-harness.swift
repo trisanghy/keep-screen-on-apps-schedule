@@ -21,7 +21,15 @@ for i in 0...2 {
 }
 check("distinct date display for VI EN ZH",dateStrings.count==3)
 m.cfg.lang=1
-for i in 0...7 {m.cfg.theme=i;check("theme state "+String(i),m.cfg.theme==i)}
+check("20 OCP palettes",Set(KSOTheme.names).count==20 && Set(KSOTheme.names)==Set(KSOTheme.legacyOrder))
+for i in KSOTheme.legacyOrder.indices {m.cfg.theme=i;check("theme state "+String(i),m.themeName==KSOTheme.legacyOrder[i] && Model.validateBackup(m.cfg))}
+check("theme schemes",KSOTheme.scheme("System")==nil && KSOTheme.scheme("Ivory") == .light && KSOTheme.scheme("UE Violet") == .dark)
+m.selectTheme("Ocean");m.applyCustomAccent([0.2,0.4,0.6])
+check("custom accent",m.selectedAccent=="Custom" && m.cfg.customRGB==[0.2,0.4,0.6])
+m.applyCustomAccent([1,2,3]);check("reject invalid color",m.cfg.customRGB==[0.2,0.4,0.6])
+let customRoundtrip=try JSONDecoder().decode(Config.self,from:JSONEncoder().encode(m.cfg))
+check("custom color persists",customRoundtrip.customRGB==[0.2,0.4,0.6])
+m.selectTheme("Graphite");check("theme restores palette accent",m.selectedAccent=="Theme")
 for i in 0...2 {m.tab=i;check("tab state "+String(i),m.tab==i)}
 m.action=2;m.when=Date().addingTimeInterval(3600);m.repeatMode=0;m.add();check("add schedule",m.cfg.tasks.count==1);m.cfg.tasks.removeAll();m.save();check("delete schedule",m.cfg.tasks.isEmpty)
 for a in [2,3,4] {

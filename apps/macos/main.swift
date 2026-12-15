@@ -23,6 +23,8 @@ struct Config: Codable {
     var tasks: [TaskItem] = []
     var history: [String] = []
     var accent: Int? = nil
+    var accentName: String? = nil
+    var customRGB: [Double]? = nil
     var zoom: Int? = nil
     var sort: Int? = nil
     var notify: Bool? = nil
@@ -83,7 +85,7 @@ final class Model: ObservableObject {
             }
         } else { cfg.vietnameseDefaultV1 = true }
         if !(0...2).contains(cfg.lang) { cfg.lang = 0 }
-        if !(0...7).contains(cfg.theme) { cfg.theme = 0 }; cfg.tasks = cfg.tasks.filter { (0...4).contains($0.action) && (0...2).contains($0.repeatMode) }
+        if !KSOTheme.legacyOrder.indices.contains(cfg.theme) { cfg.theme = 0 }; cfg.tasks = cfg.tasks.filter { (0...4).contains($0.action) && (0...2).contains($0.repeatMode) }
         if let n=cfg.durationMinutes,(1...10080).contains(n){minutes=String(n)}
         unlimited=cfg.keepUnlimited ?? false
         if !capture { login = SMAppService.mainApp.status == .enabled; if migratedLanguage { save() } }
@@ -237,6 +239,21 @@ final class Model: ObservableObject {
             }
         }
     }
+    var themeName: String { KSOTheme.name(cfg.theme) }
+    var selectedAccent: String { cfg.accentName ?? cfg.accent.map{["Purple","Green","Blue","Pink","Orange"][min(4,max(0,$0))]} ?? "Theme" }
+    func selectTheme(_ name:String){
+        guard let index=KSOTheme.legacyOrder.firstIndex(of:name) else{return}
+        cfg.theme=index;cfg.accent=nil;cfg.accentName="Theme";save()
+    }
+    func selectAccent(_ name:String){
+        guard KSOTheme.accents.contains(name) else{return}
+        cfg.accent=nil;cfg.accentName=name;save()
+    }
+    func applyCustomAccent(_ rgb:[Double]){
+        guard KSOTheme.validRGB(rgb) else{return}
+        if cfg.customRGB==rgb && selectedAccent=="Custom"{return}
+        cfg.customRGB=rgb;cfg.accent=nil;cfg.accentName="Custom";save()
+    }
     func setLogin(_ on: Bool) {
         if capture { return }
         do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { self.error = error.localizedDescription }
@@ -249,18 +266,20 @@ struct CoffeeButton: ButtonStyle {
     var prominent: Bool = false
     var dark: Bool = true
     @Environment(\.macAccent) private var accent
+    @Environment(\.macSurface) private var surface
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        let normal = Color.primary.opacity(dark ? 0.065 : 0.045)
+        let normal = surface.opacity(0.82)
         let chosen = accent.opacity(dark ? 0.24 : 0.13)
         let fill = prominent ? accent : selected ? chosen : normal
         return configuration.label
             .font(.system(size:14,weight:.semibold))
-            .foregroundStyle(prominent ? Color.white : selected ? accent : Color.primary)
+            .foregroundStyle(prominent ? KSOTheme.contrastText(accent) : selected ? accent : Color.primary)
             .padding(.horizontal,12).frame(minHeight:40)
             .background(fill,in:RoundedRectangle(cornerRadius:14))
             .opacity(enabled ? (configuration.isPressed ? 0.72 : 1) : 0.45)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.easeOut(duration:0.13),value:configuration.isPressed)
     }
 }
 struct Content: View {
@@ -283,22 +302,14 @@ struct Content: View {
     @State private var confirmImport=false
     @State private var importedConfig: Config?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    var dark: Bool { m.cfg.theme == 2 ? systemScheme == .dark : ![1,7].contains(m.cfg.theme) }
-    var accent: Color { if let n=m.cfg.accent{return macAccent(n)};return [Color.blue,.blue,.blue,.teal,.orange,.indigo,.mint,.brown][min(7,max(0,m.cfg.theme))] }
+    var dark: Bool { KSOTheme.scheme(m.themeName).map{$0 == .dark} ?? (systemScheme == .dark) }
+    var palette: KSOTheme { KSOTheme.palette(m.themeName,light:!dark) }
+    var accent: Color { KSOTheme.accentColor(m.selectedAccent,rgb:m.cfg.customRGB,palette:palette) }
     var ink: Color { dark ? .white : Color.black.opacity(0.86) }
     var muted: Color { ink.opacity(0.65) }
-    var field: Color { dark ? Color.white.opacity(0.075) : Color.black.opacity(0.045) }
+    var field: Color { palette.surface }
     var edge: Color { ink.opacity(0.12) }
-    var background: Color {
-        switch m.cfg.theme {
-        case 3:return Color(red:0.055,green:0.15,blue:0.19)
-        case 4:return Color(red:0.19,green:0.105,blue:0.075)
-        case 5:return Color(red:0.10,green:0.09,blue:0.21)
-        case 6:return Color(red:0.055,green:0.145,blue:0.105)
-        case 7:return Color(red:0.96,green:0.935,blue:0.875)
-        default:return dark ? Color(red:0.075,green:0.08,blue:0.095) : Color(red:0.96,green:0.965,blue:0.975)
-        }
-    }
+    var background: Color { palette.canvas }
     var actionIcons: [String] { ["play.fill","stop.fill","power","moon.fill","arrow.clockwise"] }
     var tabs: [String] { [m.t("Màn hình","Screen","屏幕"),m.t("Lịch tác vụ","Schedules","计划任务"),m.t("Cài đặt","Settings","设置")] }
     static func usesWideLayout(_ size:CGSize)->Bool {size.width>=1180 && size.height>=710}
@@ -323,6 +334,7 @@ struct Content: View {
         .foregroundStyle(ink).background(background).tint(accent)
         .environment(\.colorScheme,dark ? .dark : .light)
         .environment(\.macAccent,accent)
+        .environment(\.macSurface,palette.surface)
         .onAppear{m.refreshPower()}
         .onChange(of:m.tab){tab in if tab==0{m.refreshPower()}}
         .onReceive(Timer.publish(every:15,on:.main,in:.common).autoconnect()){_ in if m.tab==0{m.refreshPower()}}
@@ -376,7 +388,7 @@ struct Content: View {
     }
     var header: some View {
         HStack(spacing:13) {
-            Image(systemName:"display").font(.system(size:25,weight:.semibold)).foregroundStyle(.white)
+            Image(systemName:"display").font(.system(size:25,weight:.semibold)).foregroundStyle(KSOTheme.contrastText(accent))
                 .frame(width:51,height:51)
                 .background(accent,in:RoundedRectangle(cornerRadius:15))
             VStack(alignment:.leading,spacing:4) {
@@ -384,7 +396,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.3")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "29")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.4")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "29")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -661,11 +673,15 @@ struct Content: View {
                     selector(["Tiếng Việt","English","简体中文"],Binding(get:{m.cfg.lang},set:{m.cfg.lang=$0;m.save()})).frame(width:175)
                 }
                 Divider().overlay(edge.opacity(0.3))
-                HStack {
-                    section(m.t("Giao diện","Appearance","外观"),"moon",m.t("Sáng, tối hoặc theo macOS.","Light, dark, or match macOS.","浅色、深色或跟随系统。"))
+                section(m.t("Giao diện","Appearance","外观"),"moon",m.t("20 bảng màu như Open Clipboard Pro.","20 Open Clipboard Pro palettes.","20 种 Open Clipboard Pro 配色。"))
+                KSOThemeGrid(m:m,systemLight:systemScheme == .light)
+                Divider().overlay(edge.opacity(0.3))
+                HStack{
+                    Text(m.t("Màu nhấn","Custom accent","自定义强调色"))
                     Spacer()
-                    selector(["Graphite","Snow",m.t("Theo hệ thống","System","系统"),"Ocean","Sunset","Midnight","Forest","Sand"],Binding(get:{m.cfg.theme},set:{m.cfg.theme=$0;m.cfg.accent=nil;m.save()})).frame(width:175)
+                    selector([m.t("Theo theme","Theme","主题"),m.t("Tím","Purple","紫色"),m.t("Xanh dương","Blue","蓝色"),m.t("Xanh lá","Green","绿色"),m.t("Hồng","Pink","粉色"),m.t("Cam","Orange","橙色"),m.t("Tự chọn","Custom","自定义")],Binding(get:{KSOTheme.accents.firstIndex(of:m.selectedAccent) ?? 0},set:{m.selectAccent(KSOTheme.accents[$0])})).frame(width:175)
                 }
+                KSOSmoothAccentPicker(m:m,current:accent,title:m.t("Vòng màu tự do","Custom color","自定义颜色"))
             }}
     var backgroundCard:some View{card {
                 section(m.t("Chạy nền","Background behavior","后台运行"),"bolt.horizontal.circle",m.t("Quản lý cách tiện ích hoạt động.","Manage background operation.","管理后台行为。"))
@@ -681,7 +697,6 @@ struct Content: View {
             }}
     var advancedCard:some View{card {
                 section(m.t("Cài đặt nâng cao","Advanced settings","高级设置"),"gearshape.2")
-                HStack{Text(m.t("Màu nhấn","Accent","强调色"));Spacer();ForEach(0..<5){i in Button{m.cfg.accent=i;m.save()}label:{Circle().fill(macAccent(i)).frame(width:25,height:25).overlay(Circle().strokeBorder(ink,lineWidth:(m.cfg.accent ?? 0)==i ? 3 : 0))}.buttonStyle(.plain)}}
                 HStack{Text(m.t("Kích thước cửa sổ","Window size","窗口大小"));Spacer();selector(["90%","100%","110%","125%"],Binding(get:{[90,100,110,125].firstIndex(of:m.cfg.zoom ?? 100) ?? 1},set:{m.cfg.zoom=[90,100,110,125][$0];m.save()})).frame(width:150)}
                 Toggle(m.t("Thông báo kết quả","Result notifications","结果通知"),isOn:Binding(get:{m.cfg.notify ?? false},set:{m.setNotify($0)}))
                 HStack{Button(m.t("Xuất cấu hình","Export JSON","导出配置")){m.exportConfig()}.buttonStyle(CoffeeButton(dark:dark));Button(m.t("Nhập cấu hình","Import JSON","导入配置")){if let x=m.readBackup(){importedConfig=x;confirmImport=true}}.buttonStyle(CoffeeButton(dark:dark))}
@@ -704,9 +719,134 @@ struct Content: View {
 }
 
 
-func macAccent(_ n:Int)->Color{[Color(red:0.56,green:0.29,blue:0.94),.teal,.blue,.pink,.orange][min(4,max(0,n))]}
-private struct MacAccentKey:EnvironmentKey{static let defaultValue=macAccent(0)}
-extension EnvironmentValues{var macAccent:Color{get{self[MacAccentKey.self]}set{self[MacAccentKey.self]=newValue}}}
+struct KSOTheme {
+    let canvas: Color
+    let surface: Color
+    let accent: Color
+    static let names = ["System","Light","Dark","AMOLED","Graphite","Ocean","Forest","Lavender","Rose","Amber","UE Violet","Midnight","Tropical","Cyber","Cherry","Mocha","Sand","Ivory","Glacier","Sage"]
+    static let lightNames = ["Light","Sand","Ivory","Glacier","Sage"]
+    static func color(_ h: UInt32) -> Color {
+        Color(red: Double((h >> 16) & 255)/255, green: Double((h >> 8) & 255)/255, blue: Double(h & 255)/255)
+    }
+    static func palette(_ name: String, light: Bool = false) -> KSOTheme {
+        let key = name == "System" ? (light ? "Light" : "Dark") : name
+        let v: (UInt32, UInt32, UInt32)
+        switch key {
+        case "Light": v = (0xF3F5F8, 0xFFFFFF, 0x6254BD)
+        case "Dark": v = (0x15171E, 0x242833, 0xBA9CFF)
+        case "AMOLED": v = (0x000000, 0x101115, 0xB8AEFF)
+        case "Graphite": v = (0x1C2024, 0x30363D, 0xBAC7D7)
+        case "Ocean": v = (0x102735, 0x163B4C, 0x62DDEB)
+        case "Forest": v = (0x142820, 0x213B2B, 0x8BD9A6)
+        case "Lavender": v = (0x26213A, 0x3B3156, 0xD4BCFF)
+        case "Rose": v = (0x311E2C, 0x4C2D40, 0xFF9FCD)
+        case "Amber": v = (0x2D241B, 0x493829, 0xFFCA79)
+        case "UE Violet": v = (0x211638, 0x39235C, 0xC39AFF)
+        case "Midnight": v = (0x10192F, 0x1C2C49, 0x83B3FF)
+        case "Tropical": v = (0x132F30, 0x22504B, 0x6EE7C1)
+        case "Cyber": v = (0x19192A, 0x30234A, 0xFA91E8)
+        case "Cherry": v = (0x351923, 0x502631, 0xFF9399)
+        case "Mocha": v = (0x2F2521, 0x4A3930, 0xE9B99D)
+        case "Sand": v = (0xF4EADF, 0xFFF9EF, 0x93603B)
+        case "Ivory": v = (0xF6F3E9, 0xFFFCF5, 0x7D6943)
+        case "Glacier": v = (0xE9F3F8, 0xFAFDFF, 0x216C91)
+        case "Sage": v = (0xE6EFE6, 0xF6FCF4, 0x42764F)
+        default: v = (0x15171E, 0x242833, 0xBA9CFF)
+        }
+        return KSOTheme(canvas: color(v.0), surface: color(v.1), accent: color(v.2))
+    }
+    static func scheme(_ name: String) -> ColorScheme? {
+        name == "System" ? nil : (lightNames.contains(name) ? .light : .dark)
+    }
+}
+
+extension KSOTheme {
+    // Keep existing numeric IDs stable for saved settings and JSON backups.
+    static let legacyOrder = ["Graphite","Light","System","Ocean","Amber","Midnight","Forest","Sand","Dark","AMOLED","Lavender","Rose","UE Violet","Tropical","Cyber","Cherry","Mocha","Ivory","Glacier","Sage"]
+    static let accents = ["Theme","Purple","Blue","Green","Pink","Orange","Custom"]
+    static func name(_ index:Int)->String{legacyOrder.indices.contains(index) ? legacyOrder[index] : "Graphite"}
+    static func validRGB(_ rgb:[Double])->Bool{rgb.count==3 && rgb.allSatisfy{$0.isFinite && (0...1).contains($0)}}
+    static func accentColor(_ name:String,rgb:[Double]?,palette:KSOTheme)->Color{
+        if name=="Custom",let rgb,validRGB(rgb){return Color(red:rgb[0],green:rgb[1],blue:rgb[2])}
+        switch name{
+        case "Purple":return Color(red:0.737,green:0.486,blue:1)
+        case "Blue":return .blue
+        case "Green":return .green
+        case "Pink":return .pink
+        case "Orange":return .orange
+        default:return palette.accent
+        }
+    }
+    static func contrastText(_ color:Color)->Color{
+        guard let c=NSColor(color).usingColorSpace(.sRGB) else{return .white}
+        func linear(_ v:CGFloat)->Double{let n=Double(v);return n<=0.04045 ? n/12.92 : pow((n+0.055)/1.055,2.4)}
+        let l=0.2126*linear(c.redComponent)+0.7152*linear(c.greenComponent)+0.0722*linear(c.blueComponent)
+        return l>0.179 ? .black : .white
+    }
+}
+struct KSOThemeGrid:View{
+    @ObservedObject var m:Model
+    let systemLight:Bool
+    var body:some View{
+        LazyVGrid(columns:[GridItem(.adaptive(minimum:104),spacing:8)],spacing:8){
+            ForEach(KSOTheme.names,id:\.self){name in
+                let p=KSOTheme.palette(name,light:systemLight)
+                Button{m.selectTheme(name)}label:{
+                    VStack(alignment:.leading,spacing:6){
+                        HStack(spacing:5){
+                            Circle().fill(p.canvas).frame(width:18,height:18)
+                            Circle().fill(p.surface).overlay(Circle().strokeBorder(p.accent.opacity(0.3))).frame(width:18,height:18)
+                            Circle().fill(p.accent).frame(width:18,height:18)
+                            Spacer(minLength:0)
+                            if m.themeName==name{Image(systemName:"checkmark.circle.fill").foregroundStyle(p.accent)}
+                        }
+                        Text(name=="System" ? m.t("Hệ thống","System","系统") : name).font(.caption.weight(.medium))
+                            .foregroundStyle(KSOTheme.lightNames.contains(name) || (name=="System" && systemLight) ? Color.black : Color.white)
+                            .lineLimit(1)
+                    }.padding(9).frame(maxWidth:.infinity,alignment:.leading)
+                    .background(p.surface,in:RoundedRectangle(cornerRadius:10))
+                }.buttonStyle(.plain).accessibilityLabel(name)
+            }
+        }
+    }
+}
+struct KSOSmoothAccentPicker:View{
+    let m:Model
+    let current:Color
+    let title:String
+    @State private var draft:Color
+    @State private var pending:[Double]?=nil
+    @State private var commitTask:Task<Void,Never>?=nil
+    init(m:Model,current:Color,title:String){self.m=m;self.current=current;self.title=title;_draft=State(initialValue:current)}
+    private func commit(){
+        commitTask?.cancel();commitTask=nil
+        guard let rgb=pending else{return}
+        pending=nil;m.applyCustomAccent(rgb)
+    }
+    var body:some View{
+        ColorPicker(title,selection:Binding(get:{draft},set:{color in
+            guard let c=NSColor(color).usingColorSpace(.sRGB) else{return}
+            let rgb=[Double(c.redComponent),Double(c.greenComponent),Double(c.blueComponent)].map{min(1,max(0,$0))}
+            guard rgb != pending else{return}
+            draft=color;pending=rgb
+            commitTask?.cancel()
+            commitTask=Task{@MainActor in
+                try? await Task.sleep(nanoseconds:150_000_000)
+                guard !Task.isCancelled else{return}
+                commit()
+            }
+        }),supportsOpacity:false)
+        .onAppear{NSColorPanel.shared.mode = .wheel}
+        .onChange(of:current){color in if pending==nil && draft != color{draft=color}}
+        .onDisappear{commit()}
+    }
+}
+private struct MacAccentKey:EnvironmentKey{static let defaultValue=KSOTheme.palette("Graphite").accent}
+private struct MacSurfaceKey:EnvironmentKey{static let defaultValue=KSOTheme.palette("Graphite").surface}
+extension EnvironmentValues{
+    var macAccent:Color{get{self[MacAccentKey.self]}set{self[MacAccentKey.self]=newValue}}
+    var macSurface:Color{get{self[MacSurfaceKey.self]}set{self[MacSurfaceKey.self]=newValue}}
+}
 struct AppEntry:Identifiable{var id:String{path};let name:String;let path:String;let running:Bool}
 struct MacPowerSnapshot:Equatable{
     var batteryDisplay:Int?;var acDisplay:Int?;var batterySleep:Int?;var acSleep:Int?
@@ -726,7 +866,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.3","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.4","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
@@ -737,7 +877,7 @@ extension Model{
         UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound]){[weak self] granted,_ in DispatchQueue.main.async{guard let self else{return};self.cfg.notify=granted;self.save();if !granted{self.error=self.t("Chưa cấp quyền thông báo","Notification permission denied","通知权限未授予")}}}
     }
     func exportConfig(){let p=NSSavePanel();p.nameFieldStringValue="keep-screen-on-backup.json";guard p.runModal() == .OK,let u=p.url else{return};do{try JSONEncoder().encode(cfg).write(to:u,options:.atomic)}catch{self.error=error.localizedDescription}}
-    static func validateBackup(_ x:Config)->Bool{(0...2).contains(x.lang) && (0...7).contains(x.theme) && x.tasks.count<=200 && Set(x.tasks.map{$0.id}).count==x.tasks.count && x.tasks.allSatisfy{(0...4).contains($0.action) && (0...2).contains($0.repeatMode) && ($0.action>=2 || ($0.path.hasPrefix("/") && $0.path.hasSuffix(".app")))}}
+    static func validateBackup(_ x:Config)->Bool{(0...2).contains(x.lang) && KSOTheme.legacyOrder.indices.contains(x.theme) && (x.customRGB.map{KSOTheme.validRGB($0)} ?? true) && x.tasks.count<=200 && Set(x.tasks.map{$0.id}).count==x.tasks.count && x.tasks.allSatisfy{(0...4).contains($0.action) && (0...2).contains($0.repeatMode) && ($0.action>=2 || ($0.path.hasPrefix("/") && $0.path.hasSuffix(".app")))}}
     func readBackup()->Config?{let p=NSOpenPanel();p.canChooseDirectories=false;p.allowsMultipleSelection=false;guard p.runModal() == .OK,let u=p.url else{return nil};do{let d=try Data(contentsOf:u);guard d.count<=4*1024*1024 else{throw CocoaError(.fileReadTooLarge)};let x=try JSONDecoder().decode(Config.self,from:d);guard Self.validateBackup(x) else{throw CocoaError(.fileReadCorruptFile)};return x}catch{self.error=error.localizedDescription;return nil}}
     func restore(_ x:Config){do{try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true);try JSONEncoder().encode(cfg).write(to:url.appendingPathExtension("before-import.json"),options:.atomic);cfg=x;minutes=String(min(10080,max(1,x.durationMinutes ?? 60)));unlimited=x.keepUnlimited ?? false;cfg.tasks.removeAll{$0.at<=Date()};cfg.history=Array(cfg.history.prefix(100));manualTask=nil;pending=nil;save();updateWarning(Date(),revealWindow:false)}catch{self.error=error.localizedDescription}}
     func scanApps(){
@@ -914,7 +1054,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
         window=NSWindow(contentRect:NSRect(x:0,y:0,width:790,height:755),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
         window.title="Keep Screen On – Apps Schedule";window.titlebarAppearsTransparent=true;window.titleVisibility = .hidden;window.styleMask.insert(.fullSizeContentView);window.isMovableByWindowBackground=true;window.collectionBehavior.insert(.fullScreenPrimary);window.contentView=hosting;window.delegate=self;window.minSize=NSSize(width:680,height:680);window.center()
         themeObservation=model.$cfg.map{$0.theme}.removeDuplicates().sink { [weak self] theme in
-            self?.window.appearance = theme == 2 ? nil : NSAppearance(named:[1,7].contains(theme) ? .aqua : .darkAqua)
+            self?.window.appearance = KSOTheme.scheme(KSOTheme.name(theme)).flatMap{NSAppearance(named:$0 == .light ? .aqua : .darkAqua)}
         }
         zoomObservation=model.$cfg.map{$0.zoom ?? 100}.removeDuplicates().sink{[weak self] n in
             guard let self else{return};let factor=CGFloat(min(125,max(90,n)))/100
