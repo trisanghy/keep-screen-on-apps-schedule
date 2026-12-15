@@ -43,7 +43,12 @@ stage="$(mktemp -d "$(dirname "$target")/.kso-update.XXXXXX")"
 keep=0
 trap 'if [[ "$keep" == 0 ]]; then rm -rf -- "$stage"; fi' EXIT
 api="https://api.github.com/repos/$REPO"
-curl -fsSL --max-time 45 --retry 2 -H 'Cache-Control: no-cache' "$api/git/ref/heads/macos-builds" -o "$stage/ref.json" || die "Chưa có bản CI macOS mới đã kiểm thử."
+http="$(curl -sSL --max-time 45 --retry 2 -H 'Cache-Control: no-cache' "$api/git/ref/heads/macos-builds" -o "$stage/ref.json" -w '%{http_code}')" || die "Không kết nối được GitHub. Giữ nguyên ứng dụng hiện tại."
+case "$http" in
+  200) ;;
+  404) echo "Chưa có bản CI macOS mới đã kiểm thử. Giữ nguyên ứng dụng hiện tại."; exit 0 ;;
+  *) die "GitHub API HTTP $http. Giữ nguyên ứng dụng hiện tại." ;;
+esac
 pub="$(/usr/bin/osascript -l JavaScript -e '
 function run(argv){ObjC.import("Foundation");var r=JSON.parse(ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError($(argv[0]),4,null)));if(r.ref!=="refs/heads/macos-builds"||r.object.type!=="commit")throw Error("Invalid update ref");return r.object.sha;}
 ' "$stage/ref.json")"
@@ -71,8 +76,11 @@ if ! same_identity "$target" "$stage/new.app"; then
   [[ "$mode" == --manual-allow-signature-change ]] || die "Signing identity changed. Update blocked to protect macOS permissions."
   touch "$stage/manual-signature-override"
 fi
-cp "$0" "$stage/apply.sh"
-if [[ "$mode" == --prepare ]]; then keep=1;echo "KSO_READY=$stage";exit 0;fi
+if [[ "$mode" == --prepare ]]; then
+  [[ -f "$0" ]] || die "Prepare mode requires the bundled updater file."
+  cp "$0" "$stage/apply.sh"
+  keep=1;echo "KSO_READY=$stage";exit 0
+fi
 # Quit only the installed app whose bundle path was verified above.
 # Never kill unrelated copies or force terminate.
 pid="$(/usr/bin/osascript -l JavaScript -e '
