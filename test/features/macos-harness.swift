@@ -1,6 +1,10 @@
 var commands: [[String]] = []
 func recordPower(_ args: [String]) { commands.append(args) }
 func check(_ name:String,_ ok:Bool){if !ok{print("FAIL "+name);exit(2)};print("PASS "+name)}
+check("automation granted",AutomationPermission.from(0) == .granted)
+check("automation needs consent",AutomationPermission.from(-1744) == .needsConsent)
+check("automation denied",AutomationPermission.from(-1743) == .denied)
+check("automation unknown",AutomationPermission.from(-600) == .unavailable)
 let app=NSApplication.shared
 app.setActivationPolicy(.regular)
 let m=Model();m.timer?.invalidate();m.cfg=Config();m.cfg.lang=1

@@ -34,6 +34,17 @@ struct Config: Codable {
     var autoUpdate: Bool? = nil
     var hideAtLogin: Bool? = nil
 }
+enum AutomationPermission: Equatable {
+    case unchecked, granted, needsConsent, denied, unavailable
+    static func from(_ status:OSStatus)->Self{
+        switch status {
+        case noErr:return .granted
+        case OSStatus(errAEEventWouldRequireUserConsent):return .needsConsent
+        case OSStatus(errAEEventNotPermitted):return .denied
+        default:return .unavailable
+        }
+    }
+}
 final class Model: ObservableObject {
     @Published var cfg = Config()
     @Published var tab = 0
@@ -59,6 +70,60 @@ final class Model: ObservableObject {
     @Published var updateBusy = false
     private var updateTimer: Timer?
     @Published var login = false
+    @Published var loginPermission: SMAppService.Status = .notRegistered
+    @Published var automationPermission: AutomationPermission = .unchecked
+    @Published var permissionBusy = false
+    func refreshLoginPermission(){
+        loginPermission=SMAppService.mainApp.status
+        login=loginPermission == .enabled
+    }
+    func openAutomationSettings(){
+        if let url=URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"){NSWorkspace.shared.open(url)}
+    }
+    func checkPermissions(request:Bool=false){
+        guard !capture,!permissionBusy,ProcessInfo.processInfo.environment["KSO_TEST_CONFIG"] == nil else{return}
+        refreshLoginPermission()
+        permissionBusy=true
+        let probe:()->Void = { [weak self] in
+            DispatchQueue.global(qos:.userInitiated).async {
+                let target=NSAppleEventDescriptor(bundleIdentifier:"com.apple.systemevents")
+                let result=AutomationPermission.from(AEDeterminePermissionToAutomateTarget(target.aeDesc,typeWildCard,typeWildCard,request))
+                DispatchQueue.main.async {
+                    guard let self else{return}
+                    self.automationPermission=result;self.permissionBusy=false
+                    if request && result != .granted {self.openAutomationSettings()}
+                }
+            }
+        }
+        if NSRunningApplication.runningApplications(withBundleIdentifier:"com.apple.systemevents").isEmpty {
+            guard let url=NSWorkspace.shared.urlForApplication(withBundleIdentifier:"com.apple.systemevents") else{automationPermission = .unavailable;permissionBusy=false;return}
+            let config=NSWorkspace.OpenConfiguration();config.activates=false
+            NSWorkspace.shared.openApplication(at:url,configuration:config){[weak self] app,error in
+                DispatchQueue.main.async{
+                    guard let self else{return}
+                    guard app != nil,error == nil else{self.automationPermission = .unavailable;self.permissionBusy=false;return}
+                    probe()
+                }
+            }
+        }else{probe()}
+    }
+    var automationText:String{
+        switch automationPermission{
+        case .unchecked:return t("Chưa kiểm tra","Not checked","尚未检查")
+        case .granted:return t("Đã cấp quyền","Granted","已授权")
+        case .needsConsent:return t("Chưa cấp quyền","Needs permission","需要授权")
+        case .denied:return t("Quyền bị từ chối","Denied","已拒绝")
+        case .unavailable:return t("Chưa xác định được","Unable to determine","无法确定")
+        }
+    }
+    var loginPermissionText:String{
+        switch loginPermission{
+        case .enabled:return t("Đã bật","Enabled","已启用")
+        case .requiresApproval:return t("Cần cho phép trong macOS","Needs approval in macOS","需要系统批准")
+        case .notRegistered:return t("Chưa bật (tùy chọn)","Not enabled (optional)","未启用（可选）")
+        default:return t("Chưa xác định được","Unable to determine","无法确定")
+        }
+    }
     @Published var power = MacPowerSnapshot()
     @Published var powerBusy = false
     @Published var powerMessage = ""
@@ -89,7 +154,7 @@ final class Model: ObservableObject {
         if !KSOTheme.legacyOrder.indices.contains(cfg.theme) { cfg.theme = 0 }; cfg.tasks = cfg.tasks.filter { (0...4).contains($0.action) && (0...2).contains($0.repeatMode) }
         if let n=cfg.durationMinutes,(1...10080).contains(n){minutes=String(n)}
         unlimited=cfg.keepUnlimited ?? false
-        if !capture { login = SMAppService.mainApp.status == .enabled; if migratedLanguage { save() } }
+        if !capture { refreshLoginPermission(); if migratedLanguage { save() } }
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
     }
     func t(_ vi: String, _ en: String, _ zh: String) -> String { [vi,en,zh][cfg.lang] }
@@ -262,7 +327,7 @@ final class Model: ObservableObject {
     func setLogin(_ on: Bool) {
         if capture { return }
         do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { self.error = error.localizedDescription }
-        login = SMAppService.mainApp.status == .enabled
+        refreshLoginPermission()
     }
 }
 
@@ -342,7 +407,10 @@ struct Content: View {
         .environment(\.macAccent,accent)
         .environment(\.macSurface,palette.surface)
         .onAppear{m.refreshPower()}
-        .onChange(of:m.tab){tab in if tab==0{m.refreshPower()}}
+        .onChange(of:m.tab){tab in if tab==0{m.refreshPower()}else if tab==2{m.refreshLoginPermission()}}
+        .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)){_ in
+            if m.tab==2{m.refreshLoginPermission();if m.automationPermission != .unchecked{m.checkPermissions()}}
+        }
         .onReceive(Timer.publish(every:15,on:.main,in:.common).autoconnect()){_ in if m.tab==0{m.refreshPower()}}
         .sheet(isPresented:$showPicker){appPicker}
         .sheet(isPresented:$showPower){powerEditor}
@@ -402,7 +470,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.5")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "31")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.6")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "32")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -728,12 +796,40 @@ struct Content: View {
         Button(m.t("Kiểm tra và cập nhật","Check and update","检查并更新")){m.checkUpdate(manual:true)}.buttonStyle(CoffeeButton(prominent:true,dark:dark)).disabled(m.updateBusy)
         if !m.updateMessage.isEmpty{Text(m.updateMessage).font(.caption).foregroundStyle(muted)}
     }}
-    var settings:some View{VStack(alignment:.leading,spacing:14){personalCard;backgroundCard;updateCard;infoCard;advancedCard;licenseLink}}
+    var permissionsCard:some View{card {
+        section(m.t("Quyền macOS","macOS permissions","macOS 权限"),"lock.shield",m.t("Kiểm tra và cấp quyền cần thiết cho tác vụ.","Check and grant permissions needed for scheduled actions.","检查和授予计划任务所需权限。"))
+        HStack{
+            VStack(alignment:.leading,spacing:4){
+                Text(m.t("Tự động hóa – System Events","Automation – System Events","自动化 – System Events")).font(.system(size:14,weight:.semibold))
+                Text(m.t("Tắt máy và khởi động lại theo lịch.","Scheduled shutdown and restart.","计划关机与重启。")).font(.caption).foregroundStyle(muted)
+            }
+            Spacer(minLength:8)
+            Label(m.automationText,systemImage:m.automationPermission == .granted ? "checkmark.circle.fill" : "info.circle")
+                .font(.caption.weight(.medium)).foregroundStyle(m.automationPermission == .granted ? Color.green : muted)
+        }
+        Divider().overlay(edge.opacity(0.3))
+        HStack{
+            VStack(alignment:.leading,spacing:4){
+                Text(m.t("Khởi động khi đăng nhập","Launch at login","登录时启动")).font(.system(size:14,weight:.semibold))
+                Text(m.loginPermissionText).font(.caption).foregroundStyle(m.loginPermission == .requiresApproval ? Color.orange : muted)
+            }
+            Spacer(minLength:8)
+            Button(m.t("Mở cài đặt","Open settings","打开设置")){SMAppService.openSystemSettingsLoginItems()}.buttonStyle(CoffeeButton(dark:dark))
+        }
+        Text(m.t("Thay đổi cấu hình nguồn có thể yêu cầu mật khẩu quản trị riêng. Không cần quyền Trợ năng hoặc ghi màn hình.","Power settings may require separate administrator authorization. Accessibility and screen recording are not required.","修改电源设置可能需要单独的管理员授权；无需辅助功能或屏幕录制权限。")).font(.caption).foregroundStyle(muted)
+        HStack(spacing:8){
+            Button{m.checkPermissions()}label:{Label(m.permissionBusy ? m.t("Đang kiểm tra…","Checking…","正在检查…") : m.t("Kiểm tra quyền","Check permissions","检查权限"),systemImage:"arrow.clockwise").frame(maxWidth:.infinity)}
+                .buttonStyle(CoffeeButton(dark:dark)).disabled(m.permissionBusy)
+            Button{m.checkPermissions(request:true)}label:{Label(m.t("Cấp quyền","Grant permission","授予权限"),systemImage:"lock.open").frame(maxWidth:.infinity)}
+                .buttonStyle(CoffeeButton(prominent:true,dark:dark)).disabled(m.permissionBusy)
+        }
+    }}
+    var settings:some View{VStack(alignment:.leading,spacing:14){personalCard;backgroundCard;permissionsCard;updateCard;infoCard;advancedCard;licenseLink}}
     func wideSettings(width:CGFloat)->some View{
         let cols=dashboardColumns(width)
         return HStack(alignment:.top,spacing:16){
             VStack(spacing:14){personalCard;infoCard;advancedCard;licenseLink}.frame(width:cols.0,alignment:.top)
-            VStack(spacing:14){backgroundCard;updateCard}.frame(width:cols.1,alignment:.top)
+            VStack(spacing:14){backgroundCard;permissionsCard;updateCard}.frame(width:cols.1,alignment:.top)
         }
     }
 }
@@ -886,7 +982,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.5","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.6","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}

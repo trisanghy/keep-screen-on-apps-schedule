@@ -201,8 +201,8 @@ jobs:
             test -s "Keep-Screen-On-2.0.2-$arch-Setup.exe"
             test -s "Keep-Screen-On-2.0.2-$arch-Portable.zip"
           done
-          test -s Keep-Screen-On-2.0.5-mac-universal.dmg
-          test -s Keep-Screen-On-2.0.5-mac-universal.zip
+          test -s Keep-Screen-On-2.0.6-mac-universal.dmg
+          test -s Keep-Screen-On-2.0.6-mac-universal.zip
           test -s macos.json
           test -s windows.json
           test -s macos-visual.json
