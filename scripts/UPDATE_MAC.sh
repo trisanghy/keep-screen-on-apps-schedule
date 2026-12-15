@@ -30,7 +30,7 @@ prepare_signing(){
   if same_identity "$old" "$new"; then return 0; fi
   if is_adhoc "$old"; then
     if [[ "$mode" == --prepare ]]; then
-      die "Bản đang dùng chữ ký ad-hoc. Cần cập nhật thủ công một lần hoặc chuyển sang chứng chỉ ký cố định."
+      die "KSO_SIGNING_CONSENT_REQUIRED"
     fi
     identity="$(printenv KSO_SIGN_IDENTITY || true)"
     if [[ -z "$identity" ]]; then
@@ -84,9 +84,10 @@ apply(){
 }
 if [[ "${1:-}" == --apply ]]; then apply "$2" "$3" "$4"; exit; fi
 mode="${1:---manual}"
-[[ "$mode" == --prepare || "$mode" == --manual || "$mode" == --manual-allow-signature-change || "$mode" == --list ]] || die "Unknown mode"
+[[ "$mode" == --prepare || "$mode" == --prepare-confirmed || "$mode" == --manual || "$mode" == --manual-allow-signature-change || "$mode" == --list ]] || die "Unknown mode"
 selected="${3:-latest}"
 [[ "$selected" == latest || "$selected" =~ ^[1-9][0-9]*$ ]] || die "Invalid selected build"
+if [[ "$mode" == --prepare-confirmed && "$selected" == latest ]]; then die "A specific confirmed build is required.";fi
 target="${2:-}"
 if [[ -z "$target" ]]; then
   for p in "/Applications/$NAME" "$HOME/Applications/$NAME"; do if [[ -d "$p" ]]; then target="$p";break;fi;done
@@ -132,7 +133,7 @@ if [[ "$mode" == --list ]]; then printf '%s\n' "$info";exit 0;fi
 IFS='|' read -r expectedBuild version hash source file <<< "$info"
 old="$(plist "$target" CFBundleVersion)"
 [[ "$old" =~ ^[0-9]+$ && "$expectedBuild" =~ ^[0-9]+$ && "$file" == "builds/$expectedBuild.dmg" && "$hash" =~ ^[a-f0-9]{64}$ ]] || die "Invalid build metadata"
-if ((expectedBuild<=old)); then echo "Bản đã chọn không mới hơn bản đang dùng ($old).";exit 0;fi
+if ((expectedBuild<=old)); then echo "Đã dùng bản mới nhất ($old).";echo "KSO_UP_TO_DATE";exit 0;fi
 echo "Downloading verified DMG $expectedBuild ($version)..."
 curl -fsSL --max-time 180 --retry 2 "$raw/$file" -o "$stage/update.dmg"
 [[ "$(shasum -a 256 "$stage/update.dmg" | awk '{print $1}')" == "$hash" ]] || die "Checksum mismatch"
@@ -149,9 +150,9 @@ valid "$stage/new.app" && codesign --verify --deep --strict "$stage/new.app" || 
 [[ "$(plist "$stage/new.app" CFBundleShortVersionString)" == "$version" && "$(plist "$stage/new.app" CFBundleVersion)" == "$expectedBuild" ]] || die "Wrong build"
 old="$(plist "$target" CFBundleVersion)";new="$(plist "$stage/new.app" CFBundleVersion)"
 [[ "$old" =~ ^[0-9]+$ && "$new" =~ ^[0-9]+$ ]] || die "Invalid build number"
-if ((new<=old)); then echo "Already up to date.";exit 0;fi
+if ((new<=old)); then echo "Đã dùng bản mới nhất ($old).";echo "KSO_UP_TO_DATE";exit 0;fi
 prepare_signing "$target" "$stage/new.app" "$stage" "$mode"
-if [[ "$mode" == --prepare ]]; then
+if [[ "$mode" == --prepare || "$mode" == --prepare-confirmed ]]; then
   [[ -f "$0" ]] || die "Prepare mode requires the bundled updater file."
   cp "$0" "$stage/apply.sh"
   keep=1;echo "KSO_READY=$stage";exit 0
