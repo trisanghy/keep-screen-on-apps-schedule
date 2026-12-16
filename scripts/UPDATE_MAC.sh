@@ -112,15 +112,24 @@ keep=0
 trap 'if [[ "$keep" == 0 ]]; then rm -rf -- "$stage"; fi' EXIT
 api="https://api.github.com/repos/$REPO"
 if [[ "$mode" != --list ]]; then echo "KSO_PROGRESS=checking"; fi
-http="$(curl -sSL --max-time 45 --retry 2 -H 'Cache-Control: no-cache' "$api/git/ref/heads/macos-builds" -o "$stage/ref.json" -w '%{http_code}')" || die "Không kết nối được GitHub. Giữ nguyên ứng dụng hiện tại."
-case "$http" in
-  200) ;;
-  404) if [[ "$mode" == --list ]]; then echo "[]";else echo "Chưa có bản CI macOS mới đã kiểm thử. Giữ nguyên ứng dụng hiện tại.";fi; exit 0 ;;
-  *) die "GitHub API HTTP $http. Giữ nguyên ứng dụng hiện tại." ;;
-esac
-pub="$(/usr/bin/osascript -l JavaScript -e '
+pub=""
+http="$(curl -sSL --max-time 15 -H 'Cache-Control: no-cache' "$api/git/ref/heads/macos-builds" -o "$stage/ref.json" -w '%{http_code}')" || http=000
+if [[ "$http" == 200 ]]; then
+  pub="$(/usr/bin/osascript -l JavaScript -e '
 function run(argv){ObjC.import("Foundation");var r=JSON.parse(ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError($(argv[0]),4,null)));if(r.ref!=="refs/heads/macos-builds"||r.object.type!=="commit")throw Error("Invalid update ref");return r.object.sha;}
-' "$stage/ref.json")"
+' "$stage/ref.json")" || die "Invalid update ref"
+elif [[ "$http" == 403 || "$http" == 429 || "$http" == 000 ]]; then
+  # Resolve the same public branch using Git transport, not a rate-limited REST API.
+  # Keep the catalog and DMG pinned to that immutable commit.
+  if /usr/bin/xcode-select -p >/dev/null 2>&1; then
+    pub="$(GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null /usr/bin/git -c credential.helper= -c http.followRedirects=false -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=15 ls-remote --exit-code --heads "https://github.com/$REPO.git" refs/heads/macos-builds | awk '$2=="refs/heads/macos-builds"{print $1}')" || pub=""
+  fi
+  [[ "$pub" =~ ^[0-9a-f]{40}$ ]] || die "GitHub API HTTP $http; không thể xác minh nhánh tải xuống. Giữ nguyên ứng dụng hiện tại."
+elif [[ "$http" == 404 ]]; then
+  if [[ "$mode" == --list ]]; then echo "[]";else echo "Chưa có bản CI macOS mới đã kiểm thử. Giữ nguyên ứng dụng hiện tại.";fi; exit 0
+else
+  die "GitHub API HTTP $http. Giữ nguyên ứng dụng hiện tại."
+fi
 [[ "$pub" =~ ^[0-9a-f]{40}$ ]] || die "Invalid build publication"
 raw="https://raw.githubusercontent.com/$REPO/$pub"
 # The catalog and DMGs are pinned to the same immutable publication commit.
