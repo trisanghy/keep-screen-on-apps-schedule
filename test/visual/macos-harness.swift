@@ -47,6 +47,10 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     await shot("01-idle")
     check("wide layout matches Windows breakpoint",Content.usesWideLayout(CGSize(width:1180,height:710)) && !Content.usesWideLayout(CGSize(width:1179,height:900)) && !Content.usesWideLayout(CGSize(width:1400,height:709)))
     check("borderless titlebar retains native controls",d.window.titlebarAppearsTransparent && d.window.styleMask.contains(.fullSizeContentView) && d.window.standardWindowButton(.closeButton) != nil)
+    if let zoom=d.window.standardWindowButton(.zoomButton),let parent=zoom.superview{
+        let right=parent.convert(zoom.frame,to:nil).maxX
+        check("compact header clears native window controls",22+Content.headerControlReserve>=right+8 && Content.headerTop<=8 && Content.headerHeight<=44,"native controls right edge: \(right)")
+    }else{check("compact header retains zoom control",false)}
     d.window.setContentSize(NSSize(width:1440,height:900))
     await pause(0.4)
     d.hosting.layoutSubtreeIfNeeded()
@@ -80,7 +84,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     m.power=oldPower;m.cfg.tasks=oldTasks;m.cfg.lang=0;m.cfg.theme=0
     d.window.setContentSize(NSSize(width:850,height:850))
     await pause(0.3)
-    check("debug contains version",m.debugReport().contains("2.0.15"))
+    check("debug contains version",m.debugReport().contains("2.0.16"))
     let previousConfig=try! JSONDecoder().decode(Config.self,from:Data("{\"lang\":0,\"theme\":0,\"tasks\":[],\"history\":[]}".utf8))
     check("legacy config migration",previousConfig.accent==nil && Model.validateBackup(previousConfig))
     m.cfg.accent=2;m.cfg.zoom=110;m.cfg.sort=1

@@ -524,22 +524,26 @@ struct Content: View {
     var actionIcons: [String] { ["play.fill","stop.fill","power","moon.fill","arrow.clockwise"] }
     var tabs: [String] { [m.t("Màn hình","Screen","屏幕"),m.t("Lịch tác vụ","Schedules","计划任务"),m.t("Cài đặt","Settings","设置")] }
     static func usesWideLayout(_ size:CGSize)->Bool {size.width>=1180 && size.height>=710}
+    static let headerTop:CGFloat=6
+    static let headerControlReserve:CGFloat=76
+    static let headerHeight:CGFloat=42
     var body: some View {
         GeometryReader { g in
             let wide=Self.usesWideLayout(g.size)
-            VStack(alignment:.leading,spacing:15) {
-                header
+            VStack(alignment:.leading,spacing:10) {
+                header.padding(.leading,Self.headerControlReserve).frame(height:Self.headerHeight)
                 if wide {
                     HStack(alignment:.top,spacing:16){
                         wideNavigation.frame(width:196)
-                        dashboardContent(wide:true,width:max(0,g.size.width-256),height:max(0,g.size.height-98))
+                        dashboardContent(wide:true,width:max(0,g.size.width-256),height:max(0,g.size.height-58))
                     }.frame(maxHeight:.infinity,alignment:.top)
                 }else{
                     navigation
-                    dashboardContent(wide:false,width:max(0,g.size.width-44),height:max(0,g.size.height-138))
+                    dashboardContent(wide:false,width:max(0,g.size.width-44),height:max(0,g.size.height-108))
                 }
-            }.padding(.horizontal,22).padding(.top,42).frame(width:g.size.width,height:g.size.height,alignment:.topLeading)
+            }.padding(.horizontal,22).padding(.top,Self.headerTop).frame(width:g.size.width,height:g.size.height,alignment:.topLeading)
         }
+        .ignoresSafeArea(.container,edges:.top)
         .frame(minWidth:660,minHeight:650)
         .foregroundStyle(ink).background(background).tint(accent)
         .environment(\.colorScheme,dark ? .dark : .light)
@@ -600,13 +604,13 @@ struct Content: View {
     var header: some View {
         HStack(spacing:13) {
             Image(nsImage:NSImage(contentsOf:Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/icon.icns")) ?? NSImage(systemSymbolName:"calendar.badge.checkmark",accessibilityDescription:nil) ?? NSImage(size:NSSize(width:51,height:51)))
-                .resizable().interpolation(.high).scaledToFit().frame(width:51,height:51).accessibilityHidden(true)
+                .resizable().interpolation(.high).scaledToFit().frame(width:40,height:40).accessibilityHidden(true)
             VStack(alignment:.leading,spacing:4) {
-                Text("Keep Screen On").font(.system(size:24,weight:.bold))
+                Text("Keep Screen On").font(.system(size:21,weight:.bold))
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.15")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "41")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.16")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "42")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -1165,7 +1169,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.15","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.16","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
