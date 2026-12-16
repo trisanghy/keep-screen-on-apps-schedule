@@ -111,6 +111,7 @@ fi
 keep=0
 trap 'if [[ "$keep" == 0 ]]; then rm -rf -- "$stage"; fi' EXIT
 api="https://api.github.com/repos/$REPO"
+if [[ "$mode" != --list ]]; then echo "KSO_PROGRESS=checking"; fi
 http="$(curl -sSL --max-time 45 --retry 2 -H 'Cache-Control: no-cache' "$api/git/ref/heads/macos-builds" -o "$stage/ref.json" -w '%{http_code}')" || die "Không kết nối được GitHub. Giữ nguyên ứng dụng hiện tại."
 case "$http" in
   200) ;;
@@ -147,9 +148,12 @@ old="$(plist "$target" CFBundleVersion)"
 [[ "$old" =~ ^[0-9]+$ && "$expectedBuild" =~ ^[0-9]+$ && "$file" == "builds/$expectedBuild.dmg" && "$hash" =~ ^[a-f0-9]{64}$ ]] || die "Invalid build metadata"
 if ((expectedBuild<=old)); then echo "Đã dùng bản mới nhất ($old).";echo "KSO_UP_TO_DATE";exit 0;fi
 echo "Downloading verified DMG $expectedBuild ($version)..."
-curl -fsSL --max-time 180 --retry 2 "$raw/$file" -o "$stage/update.dmg"
+echo "KSO_PROGRESS=downloading"
+curl -fL --progress-bar --show-error --connect-timeout 20 --max-time 180 --retry 2 "$raw/$file" -o "$stage/update.dmg"
+echo "KSO_PROGRESS=verifying"
 [[ "$(shasum -a 256 "$stage/update.dmg" | awk '{print $1}')" == "$hash" ]] || die "Checksum mismatch"
 hdiutil verify "$stage/update.dmg"
+echo "KSO_PROGRESS=mounting"
 mkdir "$stage/mount"
 mounted=1
 trap 'if [[ "$mounted" == 1 ]]; then hdiutil detach "$stage/mount" >/dev/null 2>&1 || { echo "Không thể tháo DMG: $stage/mount" >&2; exit 1; }; fi; if [[ "$keep" == 0 ]]; then rm -rf -- "$stage"; fi' EXIT
@@ -163,6 +167,7 @@ valid "$stage/new.app" && codesign --verify --deep --strict "$stage/new.app" || 
 old="$(plist "$target" CFBundleVersion)";new="$(plist "$stage/new.app" CFBundleVersion)"
 [[ "$old" =~ ^[0-9]+$ && "$new" =~ ^[0-9]+$ ]] || die "Invalid build number"
 if ((new<=old)); then echo "Đã dùng bản mới nhất ($old).";echo "KSO_UP_TO_DATE";exit 0;fi
+echo "KSO_PROGRESS=signing"
 prepare_signing "$target" "$stage/new.app" "$stage" "$mode"
 # Staged app is independent of the mounted image; discard the verified download.
 rm -f -- "$stage/update.dmg"
@@ -170,7 +175,7 @@ rm -f -- "$stage/update.dmg"
 if [[ "$mode" == --prepare || "$mode" == --prepare-confirmed ]]; then
   [[ -f "$0" ]] || die "Prepare mode requires the bundled updater file."
   cp "$0" "$stage/apply.sh"
-  keep=1;echo "KSO_READY=$stage";exit 0
+  keep=1;echo "KSO_PROGRESS=ready";echo "KSO_READY=$stage";exit 0
 fi
 # Quit only the installed app whose bundle path was verified above.
 # Never kill unrelated copies or force terminate.

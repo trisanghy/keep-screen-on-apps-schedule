@@ -68,6 +68,8 @@ final class Model: ObservableObject {
     @Published var error = ""
     @Published var updateMessage = ""
     @Published var updateBusy = false
+    @Published var updateFraction:Double?
+    private(set) var manualUpdatePriority=false
     struct UpdateBuild:Decodable,Identifiable {
         let build:Int
         let version:String
@@ -113,11 +115,16 @@ final class Model: ObservableObject {
     var selectedUpdate:UpdateBuild? {selectedUpdateBuild==0 ? latestUpdate : selectableBuilds.first{$0.build==selectedUpdateBuild}}
     var canInstallUpdate:Bool {updateCatalogLoaded && (selectedUpdate?.build ?? 0)>installedBuild && !updateBusy && !updateListBusy}
     var updateStatusText:String{
-        if updateBusy{return t("Đang chuẩn bị cập nhật…","Preparing update…","正在准备更新…")}
+        if updateBusy{return updateMessage.isEmpty ? t("Đang chuẩn bị cập nhật…","Preparing update…","正在准备更新…") : updateMessage}
         if updateListBusy{return t("Đang kiểm tra…","Checking…","正在检查…")}
         if !updateCatalogLoaded{return t("Chưa kiểm tra phiên bản","Versions not checked","尚未检查版本")}
         guard let latest=latestUpdate else{return t("Chưa có DMG","No DMG available","暂无 DMG")}
         return latest.build>installedBuild ? t("Có bản cập nhật","Update available","有可用更新") : t("Đã dùng DMG mới nhất","Latest DMG installed","已安装最新 DMG")
+    }
+    func cancelUpdateMigration(){
+        consentBuild=nil;showUpdateConsent=false
+        finishManualUpdatePriority()
+        updateMessage=t("Đã hủy cập nhật.","Update cancelled.","已取消更新。")
     }
     func confirmUpdateMigration(){
         guard let build=consentBuild else{return}
@@ -317,6 +324,7 @@ final class Model: ObservableObject {
         now = date
         if let end, now >= end { stop() }
         if capture { return }
+        if manualUpdatePriority{skipDueUpdateTasks(at:date);return}
         if let task=manualTask,date>=manualDeadline {manualTask=nil;run(task)}
         for task in cfg.tasks.filter({ $0.at <= date }) {
             guard consume(task, at:date) else { continue }
@@ -344,6 +352,42 @@ final class Model: ObservableObject {
             do { try p.run() } catch { log(task,error.localizedDescription) }
         }
     }
+    // Explicit manual install takes precedence over scheduled/queued actions.
+    // Preserve future schedules and advance recurring occurrences through consume().
+    func beginManualUpdatePriority(at date:Date=Date()){
+        guard !manualUpdatePriority else{return}
+        manualUpdatePriority=true
+        let queued=manualTask
+        let warning=pending
+        let warningIsManual=queued?.id==warning?.id && pendingUntil==manualDeadline
+        manualTask=nil;pending=nil
+        if let queued{log(queued,t("Đã hủy","Cancelled","已取消"))}
+        if let warning,!warningIsManual,consume(warning,at:warning.at){log(warning,t("Đã hủy","Cancelled","已取消"))}
+        skipDueUpdateTasks(at:date)
+    }
+    private func skipDueUpdateTasks(at date:Date){
+        for task in cfg.tasks.filter({$0.at<=date}){
+            if consume(task,at:date){log(task,t("Đã hủy","Cancelled","已取消"))}
+        }
+    }
+    func finishManualUpdatePriority(at date:Date=Date()){
+        guard manualUpdatePriority else{return}
+        skipDueUpdateTasks(at:date)
+        manualUpdatePriority=false
+        updateWarning(date,revealWindow:false)
+    }
+    private func receiveUpdatePhase(_ phase:String){
+        updateFraction=nil
+        switch phase{
+        case "checking":updateMessage=t("Đang kiểm tra bản cập nhật…","Checking update…","正在检查更新…")
+        case "downloading":updateMessage=t("Đang tải DMG…","Downloading DMG…","正在下载 DMG…")
+        case "verifying":updateMessage=t("Đang xác minh DMG…","Verifying DMG…","正在验证 DMG…")
+        case "mounting":updateMessage=t("Đang mở và sao chép ứng dụng…","Opening and copying app…","正在打开并复制应用…")
+        case "signing":updateMessage=t("Đang kiểm tra chữ ký…","Checking signature…","正在检查签名…")
+        case "ready":updateMessage=t("Đang chuẩn bị cài đặt…","Preparing installation…","正在准备安装…")
+        default:break
+        }
+    }
     private var idleForUpdate: Bool {
         let limit=Date().addingTimeInterval(300)
         return started == nil && pending == nil && manualTask == nil && !powerBusy && !cfg.tasks.contains{$0.at <= limit}
@@ -354,24 +398,55 @@ final class Model: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline:.now()+20){[weak self] in self?.checkUpdate(manual:false)}
     }
     func checkUpdate(manual:Bool,confirmedBuild:Int?=nil){
-        guard !capture,!updateBusy,!updateListBusy,manual || (cfg.autoUpdate ?? true) else{return}
-        if manual && confirmedBuild==nil && updateCatalogLoaded && !canInstallUpdate {refreshUpdateBuilds();return}
-        guard idleForUpdate else{if manual{updateMessage=t("Dừng giữ sáng và chờ tác vụ hoàn tất trước khi cập nhật.","Stop keep-awake and finish scheduled work before updating.","请结束亮屏和计划任务后更新。")};return}
-        guard let helper=Bundle.main.resourceURL?.appendingPathComponent("UPDATE_MAC.sh"),FileManager.default.fileExists(atPath:helper.path) else{updateMessage=t("Thiếu bộ cập nhật.","Updater missing.","缺少更新器。");return}
-        updateBusy=true;updateMessage=t("Đang tải và xác minh DMG…","Downloading and verifying DMG…","正在下载并验证 DMG…")
+        guard !capture,!updateBusy,!updateListBusy,!showUpdateConsent,manual || (!manualUpdatePriority && (cfg.autoUpdate ?? true)) else{return}
+        if manual && confirmedBuild==nil && (!updateCatalogLoaded || !canInstallUpdate) {refreshUpdateBuilds();return}
+        guard manual || idleForUpdate else{return}
+        guard let helper=Bundle.main.resourceURL?.appendingPathComponent("UPDATE_MAC.sh"),FileManager.default.fileExists(atPath:helper.path) else{finishManualUpdatePriority();updateMessage=t("Thiếu bộ cập nhật.","Updater missing.","缺少更新器。");return}
+        if manual{beginManualUpdatePriority()}
+        updateBusy=true;receiveUpdatePhase("checking")
         let bundle=Bundle.main.bundleURL.path
         let task=Process();let pipe=Pipe();task.executableURL=URL(fileURLWithPath:"/bin/bash")
         let chosen=confirmedBuild ?? (manual ? selectedUpdate?.build : nil)
         task.arguments=[helper.path,confirmedBuild==nil ? "--prepare" : "--prepare-confirmed",bundle,chosen.map{String($0)} ?? "latest"];task.standardOutput=pipe;task.standardError=pipe
         DispatchQueue.global(qos:.utility).async{[weak self] in
             var output="";var code:Int32=1
-            do{try task.run();let data=pipe.fileHandleForReading.readDataToEndOfFile();task.waitUntilExit();code=task.terminationStatus;output=String(data:data,encoding:.utf8) ?? ""}catch{output=error.localizedDescription}
+            do{
+                try task.run()
+                var all=Data(),line=Data(),lastPercent = -1
+                func emit(_ bytes:Data){
+                    let text=String(decoding:bytes,as:UTF8.self).trimmingCharacters(in:.whitespacesAndNewlines)
+                    if text.hasPrefix("KSO_PROGRESS="){
+                        let phase=String(text.dropFirst("KSO_PROGRESS=".count))
+                        lastPercent = -1
+                        DispatchQueue.main.async{self?.receiveUpdatePhase(phase)}
+                    }else if let token=text.split(whereSeparator:{$0.isWhitespace}).last,token.hasSuffix("%"),
+                        let percent=Double(token.dropLast()),percent.isFinite,(0...100).contains(percent){
+                        let rounded=Int(percent)
+                        if rounded != lastPercent{
+                            lastPercent=rounded
+                            DispatchQueue.main.async{self?.updateFraction=percent/100}
+                        }
+                    }
+                }
+                while true{
+                    let chunk=pipe.fileHandleForReading.availableData
+                    if chunk.isEmpty{break}
+                    all.append(chunk)
+                    for byte in chunk{
+                        if byte==10 || byte==13{if !line.isEmpty{emit(line);line.removeAll(keepingCapacity:true)}}
+                        else{line.append(byte)}
+                    }
+                }
+                if !line.isEmpty{emit(line)}
+                task.waitUntilExit();code=task.terminationStatus;output=String(decoding:all,as:UTF8.self)
+            }catch{output=error.localizedDescription}
             let result=output;let status=code
             DispatchQueue.main.async{
                 guard let self else{return}
-                self.updateBusy=false
-                let lines=result.split(separator:"\n").map(String.init)
+                self.updateFraction=nil
+                let lines=result.split(whereSeparator:{$0.isNewline}).map(String.init)
                 guard status==0,let ready=lines.last(where:{$0.hasPrefix("KSO_READY=")}) else{
+                    self.updateBusy=false
                     if lines.contains("KSO_SIGNING_CONSENT_REQUIRED"){
                         if manual,confirmedBuild==nil {
                             let build=chosen ?? lines.compactMap { $0.hasPrefix("KSO_CONSENT_BUILD=") ? Int($0.dropFirst("KSO_CONSENT_BUILD=".count)) : nil }.last
@@ -382,16 +457,19 @@ final class Model: ObservableObject {
                         self.updateMessage=""
                         if self.tab==2 || !self.updateCatalogLoaded{self.refreshUpdateBuilds()}
                     }else{self.updateMessage=lines.last ?? self.t("Không có bản mới.","No update available.","没有更新。")}
+                    if !self.showUpdateConsent{self.finishManualUpdatePriority()}
                     return
                 }
                 let stage=String(ready.dropFirst("KSO_READY=".count))
-                guard self.idleForUpdate,manual || (self.cfg.autoUpdate ?? true) else{try? FileManager.default.removeItem(atPath:stage);self.updateMessage=self.t("Hoãn cập nhật vì đang bận.","Update deferred until idle.","忙碌，已推迟更新。");return}
+                guard manual || (self.idleForUpdate && (self.cfg.autoUpdate ?? true)) else{self.updateBusy=false;try? FileManager.default.removeItem(atPath:stage);self.updateMessage=self.t("Hoãn cập nhật vì đang bận.","Update deferred until idle.","忙碌，已推迟更新。");return}
+                self.updateMessage=self.t("Đang cài đặt và khởi động lại…","Installing and relaunching…","正在安装并重新启动…")
+                if manual{self.skipDueUpdateTasks(at:Date())}
                 let p=Process();p.executableURL=URL(fileURLWithPath:"/bin/bash")
                 p.arguments=[stage+"/apply.sh","--apply",bundle,stage,String(ProcessInfo.processInfo.processIdentifier)]
                 let log=URL(fileURLWithPath:stage+"/apply.log")
                 FileManager.default.createFile(atPath:log.path,contents:nil)
                 if let handle=try? FileHandle(forWritingTo:log){p.standardOutput=handle;p.standardError=handle}
-                do{self.save();try p.run();NSApp.terminate(nil)}catch{self.updateMessage=error.localizedDescription}
+                do{self.save();try p.run();self.stop();NSApp.terminate(nil)}catch{self.updateBusy=false;self.finishManualUpdatePriority();self.updateMessage=error.localizedDescription}
             }
         }
     }
@@ -556,7 +634,7 @@ struct Content: View {
         }
         .onReceive(Timer.publish(every:15,on:.main,in:.common).autoconnect()){_ in if m.tab==0{m.refreshPower()}}
         .alert(m.t("Chữ ký ứng dụng đã thay đổi","App signature changed","应用签名已更改"),isPresented:$m.showUpdateConsent){
-            Button(m.t("Hủy","Cancel","取消"),role:.cancel){}
+            Button(m.t("Hủy","Cancel","取消"),role:.cancel){m.cancelUpdateMigration()}
             Button(m.t("Cập nhật và cấp lại quyền nếu cần","Update and regrant permissions if needed","更新并在需要时重新授权")){m.confirmUpdateMigration()}
         } message:{Text(m.t("Bản đang cài dùng chữ ký ad-hoc. Chỉ tiếp tục nếu đồng ý macOS có thể yêu cầu cấp lại quyền. Cấu hình và lịch tác vụ được giữ nguyên.","The installed app uses an ad-hoc signature. Continue only if you accept that macOS may request permissions again. Settings and schedules are retained.","当前应用使用临时签名。继续后 macOS 可能要求重新授权。设置和计划任务保持不变。"))}
         .sheet(isPresented:$showPicker){appPicker}
@@ -610,7 +688,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.16")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "42")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.17")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "42")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -979,9 +1057,15 @@ struct Content: View {
         }label:{
             Label(m.updateBusy ? m.t("Đang cập nhật…","Updating…","正在更新…") : m.updateListBusy ? m.t("Đang kiểm tra…","Checking…","正在检查…") : m.canInstallUpdate ? m.t("Cài đặt bản mới","Install update","安装更新") : m.t("Kiểm tra cập nhật","Check for updates","检查更新"),systemImage:m.canInstallUpdate ? "arrow.down.circle" : "arrow.clockwise").frame(maxWidth:.infinity)
         }.buttonStyle(CoffeeButton(prominent:m.canInstallUpdate,dark:dark)).disabled(m.updateBusy || m.updateListBusy)
+        if m.updateBusy{
+            if let fraction=m.updateFraction{
+                HStack{ProgressView(value:fraction);Text("\(Int(fraction*100))%").font(.caption.monospacedDigit())}
+            }else{ProgressView().controlSize(.small)}
+        }else if !m.updateMessage.isEmpty{
+            Text(m.updateMessage).font(.callout).foregroundStyle(.primary).fixedSize(horizontal:false,vertical:true)
+        }
         Divider().overlay(edge.opacity(0.3))
         Toggle(m.t("Tự động cập nhật khi rảnh","Automatically update when idle","空闲时自动更新"),isOn:Binding(get:{m.cfg.autoUpdate ?? true},set:{m.cfg.autoUpdate=$0;m.save();if $0 {m.checkUpdate(manual:false)}})).toggleStyle(.switch)
-        if !m.updateMessage.isEmpty{Text(m.updateMessage).font(.caption).foregroundStyle(muted).fixedSize(horizontal:false,vertical:true)}
     }}
     var permissionsCard:some View{card {
         section(m.t("Quyền macOS","macOS permissions","macOS 权限"),"lock.shield",m.t("Kiểm tra và cấp quyền cần thiết cho tác vụ.","Check and grant permissions needed for scheduled actions.","检查和授予计划任务所需权限。"))
@@ -1169,11 +1253,11 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.16","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.17","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
-    func runNow(_ a:TaskItem){guard pending==nil,manualTask==nil else{error=t("Đang có tác vụ chờ","Another action is pending","已有等待任务");return};if a.action==0{run(a)}else{manualTask=a;manualDeadline=Date().addingTimeInterval(60);updateWarning(Date(),revealWindow:true)}}
+    func runNow(_ a:TaskItem){guard !manualUpdatePriority else{error=t("Đang ưu tiên cập nhật.","Update has priority.","正在优先更新。");return};guard pending==nil,manualTask==nil else{error=t("Đang có tác vụ chờ","Another action is pending","已有等待任务");return};if a.action==0{run(a)}else{manualTask=a;manualDeadline=Date().addingTimeInterval(60);updateWarning(Date(),revealWindow:true)}}
     func removeTasks(_ ids:Set<UUID>){cfg.tasks.removeAll{ids.contains($0.id)};save();updateWarning(Date(),revealWindow:false)}
     func exportConfig(){let p=NSSavePanel();p.nameFieldStringValue="keep-screen-on-backup.json";guard p.runModal() == .OK,let u=p.url else{return};do{try JSONEncoder().encode(cfg).write(to:u,options:.atomic)}catch{self.error=error.localizedDescription}}
     static func validateBackup(_ x:Config)->Bool{(0...2).contains(x.lang) && KSOTheme.legacyOrder.indices.contains(x.theme) && (x.customRGB.map{KSOTheme.validRGB($0)} ?? true) && x.tasks.count<=200 && Set(x.tasks.map{$0.id}).count==x.tasks.count && x.tasks.allSatisfy{(0...4).contains($0.action) && (0...2).contains($0.repeatMode) && ($0.action>=2 || ($0.path.hasPrefix("/") && $0.path.hasSuffix(".app")))}}

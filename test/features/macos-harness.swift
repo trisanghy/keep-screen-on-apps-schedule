@@ -56,6 +56,21 @@ for a in [2,3,4] {
 }
 let n=commands.count;m.cfg.tasks=[TaskItem(action:2,path:"",at:Date().addingTimeInterval(-120),repeatMode:0)];m.tick();check("missed task",m.pending==nil && m.cfg.tasks.isEmpty && commands.count==n)
 for mode in [1,2]{m.cfg.tasks=[TaskItem(action:2,path:"",at:Date().addingTimeInterval(30),repeatMode:mode)];m.tick();let due=m.cfg.tasks[0].at;m.cancel();check("recurrence "+String(mode),m.cfg.tasks.count==1 && m.cfg.tasks[0].at>due);m.cfg.tasks=[]}
+// Manual update priority must bypass queued work without issuing power commands.
+let priorityStart=Date(), beforePriority=commands.count
+let recurring=TaskItem(action:2,path:"",at:priorityStart.addingTimeInterval(20),repeatMode:1)
+let later=TaskItem(action:3,path:"",at:priorityStart.addingTimeInterval(600),repeatMode:0)
+m.cfg.tasks=[recurring,later];m.tick(at:priorityStart)
+check("manual update precondition queued schedule",m.pending?.id==recurring.id)
+m.start(0);m.beginManualUpdatePriority(at:priorityStart)
+check("manual update bypasses active and queued work",m.manualUpdatePriority && m.pending==nil && commands.count==beforePriority)
+check("manual update preserves recurring and future schedules",m.cfg.tasks.count==2 && m.cfg.tasks.contains{$0.id==recurring.id && $0.at>recurring.at} && m.cfg.tasks.contains{$0.id==later.id && $0.at==later.at})
+let during=TaskItem(action:4,path:"",at:priorityStart.addingTimeInterval(40),repeatMode:0)
+m.cfg.tasks.append(during);m.tick(at:priorityStart.addingTimeInterval(41))
+check("manual update skips due work without dispatch",commands.count==beforePriority && !m.cfg.tasks.contains{$0.id==during.id})
+m.finishManualUpdatePriority(at:priorityStart.addingTimeInterval(42))
+check("scheduler resumes after update",!m.manualUpdatePriority && m.cfg.tasks.contains{$0.id==later.id})
+m.stop();m.cfg.tasks=[]
 m.cfg.lang=1;m.cfg.theme=1;m.save()
 let restored=try JSONDecoder().decode(Config.self,from:Data(contentsOf:m.url))
 check("persist settings and history",restored.lang==1 && restored.theme==1 && !restored.history.isEmpty)
