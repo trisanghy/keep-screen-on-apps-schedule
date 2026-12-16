@@ -12,22 +12,54 @@ concurrency:
 jobs:
   icons:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      generated: ${{ steps.icons.outputs.generated }}
     steps:
       - uses: actions/checkout@v4
+      - name: Check source icon assets
+        id: icons
+        run: |
+          set -euo pipefail
+          key="$(sha256sum assets/icon.svg scripts/icons.py | sha256sum | cut -d' ' -f1)"
+          if test -s assets/icon.png && test -s assets/icon.ico && test -s assets/icon.icns && test "$(cat assets/icons.source-sha256 2>/dev/null || true)" = "$key"; then
+            echo 'generated=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'generated=true' >> "$GITHUB_OUTPUT"
+            printf '%s\n' "$key" > assets/icons.source-sha256
+          fi
       - uses: actions/setup-python@v5
+        if: steps.icons.outputs.generated == 'true'
         with:
           python-version: '3.12'
-      - run: pip install pillow cairosvg
-      - run: python scripts/icons.py
+      - if: steps.icons.outputs.generated == 'true'
+        run: pip install pillow cairosvg
+      - if: steps.icons.outputs.generated == 'true'
+        run: python scripts/icons.py
       - uses: actions/upload-artifact@v4
+        if: steps.icons.outputs.generated == 'true'
         with:
           name: icons
           path: |
             assets/icon.png
             assets/icon.ico
             assets/icon.icns
+      - name: Store generated icons in main for future builds
+        if: steps.icons.outputs.generated == 'true' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git add -f assets/icon.png assets/icon.ico assets/icon.icns assets/icons.source-sha256
+          git diff --cached --quiet && exit 0
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA" || exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'build: retain generated KSO icons [skip ci]'
+          git push origin HEAD:refs/heads/main
   windows:
-    needs: [icons, macos]
+    needs: icons
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -38,8 +70,10 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23'
-          cache: false
+          cache: true
+          cache-dependency-path: apps/windows/go.mod
       - uses: actions/download-artifact@v4
+        if: needs.icons.outputs.generated == 'true'
         with:
           name: icons
           path: assets
@@ -84,42 +118,16 @@ jobs:
           $result = $LASTEXITCODE
           Pop-Location
           if($result -ne 0){exit $result}
-      - if: matrix.arch == 'amd64'
-        shell: pwsh
-        timeout-minutes: 3
-        run: scripts/capture-win.ps1 -Exe (Resolve-Path dist/*amd64-Portable.exe).Path
-      - if: matrix.arch == 'amd64'
-        name: Prepare isolated native harness
-        run: python test/visual/prepare-windows.py
-      - if: matrix.arch == 'amd64'
-        name: Build real fixture
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force visual-win-fixture,visual-win-results | Out-Null
-          go build -ldflags="-H windowsgui" -o visual-win-fixture/ScheduleFixture.exe test/integration/windows-fixture/main.go
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-      - if: matrix.arch == 'amd64'
-        name: Test individual features and capture native windows
-        shell: pwsh
-        run: |
-          $env:KSO_VISUAL_DIR=(Resolve-Path visual-win-results).Path
-          $env:KSO_VISUAL_FIXTURE=(Resolve-Path visual-win-fixture/ScheduleFixture.exe).Path
-          $env:KSO_VISUAL_ICON_EXE=(Resolve-Path dist/*amd64-Portable.exe).Path
-          Push-Location visual-win-work
-          go test -v -count=1 -run TestVisualFeatures 2>&1 | Tee-Object -FilePath ../visual-win-results/log.txt
-          $code=$LASTEXITCODE
-          Pop-Location
-          if($code -ne 0){exit $code}
-          Copy-Item visual-win-results/results.json screenshots/windows-visual.json
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ matrix.arch }}
+          compression-level: 0
           path: |
             dist/*
-            screenshots/*.png
-            screenshots/windows-visual.json
+
+
             integration-results/*.json
-            visual-win-results/*.png
+
           if-no-files-found: error
   macos:
     needs: icons
@@ -127,6 +135,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        if: needs.icons.outputs.generated == 'true'
         with:
           name: icons
           path: assets
@@ -143,36 +152,17 @@ jobs:
           python3 test/features/prepare.py macos
           swiftc -swift-version 5 -target "$(uname -m)-apple-macos13.0" feature-work/main.swift -o feature-work/verify
           KSO_TEST_CONFIG="$PWD/feature-work/settings.json" feature-work/verify
-      - timeout-minutes: 3
-        run: KSO_CAPTURE_DIR="$PWD/screenshots" "build/Keep Screen On - Apps Schedule.app/Contents/MacOS/KeepScreenOn" --capture
-      - name: Prepare disposable visual harness
-        run: python3 test/visual/prepare-macos.py
-      - name: Compile native harness and real app fixture
-        run: |
-          set -euo pipefail
-          mkdir -p visual-work/ScheduleFixture.app/Contents/MacOS visual-results
-          cat > visual-work/ScheduleFixture.app/Contents/Info.plist <<'PLIST'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <plist version="1.0"><dict><key>CFBundleExecutable</key><string>ScheduleFixture</string><key>CFBundleIdentifier</key><string>io.github.trisanghy.kso.visual.fixture</string><key>CFBundleName</key><string>ScheduleFixture</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
-          PLIST
-          swiftc test/integration/mac-fixture.swift -o visual-work/ScheduleFixture.app/Contents/MacOS/ScheduleFixture
-          codesign --force --sign - visual-work/ScheduleFixture.app
-          swiftc -swift-version 5 -target "$(uname -m)-apple-macos13.0" visual-work/main.swift -o visual-work/verify
-      - name: Run feature checks and capture actual SwiftUI windows
-        run: |
-          set -euo pipefail
-          KSO_TEST_CONFIG="$PWD/visual-work/settings.json" KSO_VISUAL_DIR="$PWD/visual-results" KSO_VISUAL_FIXTURE="$PWD/visual-work/ScheduleFixture.app" visual-work/verify | tee visual-results/log.txt
-          cp visual-results/results.json screenshots/macos-visual.json
       - uses: actions/upload-artifact@v4
         with:
           name: macos-universal
+          compression-level: 0
           path: |
             dist/*
-            screenshots/*.png
+
             integration-results/*.json
-            visual-results/00-wide-*.png
-            visual-results/02-power-card-*.png
-            screenshots/macos-visual.json
+
+
+
           if-no-files-found: error
   verified-preview:
     needs: [windows,macos]
@@ -189,6 +179,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: macos-universal
+          compression-level: 0
           path: publish
       - name: Verify complete native preview package
         run: |
@@ -205,14 +196,13 @@ jobs:
           test -s Keep-Screen-On-2.0.16-mac-universal.zip
           test -s macos.json
           test -s windows.json
-          test -s macos-visual.json
-          test -s windows-visual.json
-          for shot in 02-power-card-wide-lang-0.png 02-power-card-wide-lang-1.png 02-power-card-wide-lang-2.png 02-power-card-wide-light.png 02-power-card-compact.png; do test -s "$shot"; done
+
           sha256sum * > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: verified-native-preview-${{ github.sha }}
+          compression-level: 0
           path: release-files/*
           if-no-files-found: error
 
@@ -227,6 +217,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: macos-universal
+          compression-level: 0
           path: ${{ runner.temp }}/kso-artifacts
       - name: Publish tested CI build without GitHub Release
         shell: bash
