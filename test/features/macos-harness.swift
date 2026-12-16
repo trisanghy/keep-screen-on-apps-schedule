@@ -50,6 +50,20 @@ check("capture opens window",!Model.startsHidden(arguments:["--capture"],loginEv
 m.setHideAtLogin(false)
 let loginRoundtrip=try JSONDecoder().decode(Config.self,from:JSONEncoder().encode(m.cfg))
 check("persist login window preference",loginRoundtrip.hideAtLogin==false)
+check("old settings keep window visible after start",!m.hideAfterStart)
+var hideRequests=0
+m.hideWindowAfterStart={hideRequests+=1}
+m.start(1);check("disabled hide preference",m.started != nil && hideRequests==0);m.stop()
+m.setHideAfterStart(true)
+let hideRoundtrip=try JSONDecoder().decode(Config.self,from:JSONEncoder().encode(m.cfg))
+check("persist hide after start preference",hideRoundtrip.hideAfterStart==true)
+m.minutes="invalid";m.unlimited=false;m.start()
+check("invalid start leaves window visible",m.started==nil && hideRequests==0)
+m.minutes="15";m.start()
+check("successful start hides window without stopping assertion",m.started != nil && m.assertion != 0 && hideRequests==1)
+m.startPreset(30);check("preset also hides window",m.started != nil && hideRequests==2)
+m.startPreset(0);check("unlimited also hides window",m.started != nil && m.end==nil && hideRequests==3)
+m.stop();m.setHideAfterStart(false);m.hideWindowAfterStart=nil
 for i in 0...2 {m.tab=i;check("tab state "+String(i),m.tab==i)}
 m.action=2;m.when=Date().addingTimeInterval(3600);m.repeatMode=0;m.add();check("add schedule",m.cfg.tasks.count==1);m.cfg.tasks.removeAll();m.save();check("delete schedule",m.cfg.tasks.isEmpty)
 for a in [2,3,4] {

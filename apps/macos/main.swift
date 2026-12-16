@@ -33,6 +33,7 @@ struct Config: Codable {
     var keepUnlimited: Bool? = nil
     var autoUpdate: Bool? = nil
     var hideAtLogin: Bool? = nil
+    var hideAfterStart: Bool? = nil
 }
 enum AutomationPermission: Equatable {
     case unchecked, granted, needsConsent, denied, unavailable
@@ -226,6 +227,7 @@ final class Model: ObservableObject {
     var trace: [String] = []
     private var assertion: IOPMAssertionID = 0
     var reveal: (() -> Void)?
+    var hideWindowAfterStart: (() -> Void)?
     var capture = CommandLine.arguments.contains("--capture")
     var timer: Timer?
     var url: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/KeepScreenOnNative/settings.json") }
@@ -277,6 +279,7 @@ final class Model: ObservableObject {
         let result = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), "Keep Screen On" as CFString, &assertion)
         if result != kIOReturnSuccess { assertion = 0; error = "IOKit error: \(result)"; return }
         started = Date(); end = duration == 0 ? nil : Date().addingTimeInterval(Double(duration)*60)
+        if hideAfterStart && !capture { hideWindowAfterStart?() }
     }
     func stop() { if assertion != 0 { IOPMAssertionRelease(assertion); assertion = 0 }; started = nil; end = nil }
     var clock: String {
@@ -484,6 +487,8 @@ final class Model: ObservableObject {
     }
     var hideAtLogin: Bool { cfg.hideAtLogin ?? true }
     func setHideAtLogin(_ enabled:Bool){cfg.hideAtLogin=enabled;save()}
+    var hideAfterStart: Bool { cfg.hideAfterStart ?? false }
+    func setHideAfterStart(_ enabled:Bool){cfg.hideAfterStart=enabled;save()}
     static func startsHidden(arguments:[String],loginEvent:Bool,hasLaunchEvent:Bool,loginEnabled:Bool,hideAtLogin:Bool)->Bool{
         if arguments.contains("--capture") || arguments.contains("--temporary"){return false}
         if arguments.contains("--start-hidden"){return true}
@@ -697,7 +702,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.20")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "42")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.22")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "44")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -1007,6 +1012,12 @@ struct Content: View {
                     Toggle("",isOn:Binding(get:{m.hideAtLogin},set:{m.setHideAtLogin($0)})).toggleStyle(.switch).labelsHidden().tint(accent)
                         .accessibilityLabel(m.t("Ẩn cửa sổ khi đăng nhập","Hide window at login","登录时隐藏窗口")).disabled(!m.login)
                 }
+                HStack{
+                    section(m.t("Ẩn cửa sổ sau khi bắt đầu","Hide window after starting","开始后隐藏窗口"),"eye.slash",m.t("Tự ẩn cửa sổ khi bắt đầu giữ sáng; ứng dụng vẫn chạy nền.","Hide the window when keeping the screen on starts; the app keeps running.","开始保持亮屏后自动隐藏窗口，应用继续在后台运行。"))
+                    Spacer()
+                    Toggle("",isOn:Binding(get:{m.hideAfterStart},set:{m.setHideAfterStart($0)})).toggleStyle(.switch).labelsHidden().tint(accent)
+                        .accessibilityLabel(m.t("Ẩn cửa sổ sau khi bắt đầu","Hide window after starting","开始后隐藏窗口"))
+                }
             }}
     var infoCard:some View{card {
                 HStack(alignment:.top,spacing:10){Image(systemName:"info.circle").font(.title3);Text(m.t("Cấu hình chỉ lưu trên máy Mac. Lịch tác vụ yêu cầu ứng dụng tiếp tục chạy nền.","Settings stay on your Mac. Schedules require the app to keep running.","设置仅保存在本机，任务需要应用保持后台运行。")).font(.callout)}
@@ -1262,7 +1273,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: "+(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.20"),"OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: "+(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.22"),"OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
@@ -1464,6 +1475,12 @@ final class Delegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
         RunLoop.main.add(timer,forMode:.common)
         statusTimer=timer
         model.reveal={[weak self] in self?.show()}
+        model.hideWindowAfterStart={[weak self] in
+            guard let self else{return}
+            // Hide only the main window; retain the assertion, scheduler and menu bar.
+            self.window.orderOut(nil)
+            self.refreshStatus()
+        }
         if !hidden {show()}
         model.beginUpdates()
         if model.capture { DispatchQueue.main.asyncAfter(deadline:.now()+1){self.capture(0)} }
