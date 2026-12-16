@@ -82,8 +82,7 @@ jobs:
         run: |
           go test
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          go install github.com/tc-hib/go-winres@v0.3.3
-          go-winres simply --icon ../../assets/icon.png --arch ${{ matrix.arch }}
+          ../../scripts/prepare-win-resource.ps1 -Arch ${{ matrix.arch }}
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
           $env:GOARCH = "${{ matrix.arch }}"
           $env:CGO_ENABLED = "0"
@@ -129,6 +128,12 @@ jobs:
             integration-results/*.json
 
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-resource-${{ matrix.arch }}
+          path: assets/build-reuse/windows-${{ matrix.arch }}/
+          if-no-files-found: error
+          retention-days: 3
   macos:
     needs: icons
     runs-on: macos-15
@@ -301,3 +306,42 @@ jobs:
             payload="$(base64 -w0 "$out/pointer.json")"
             GH_TOKEN="${{ github.token }}" gh api --method PUT "repos/$repo/contents/$path" -f branch="$branch" -f sha="$blob" -f message="Publish verified macOS catalog $build" -f content="$payload" >/dev/null
           fi
+
+  retain-windows-resources:
+    needs: windows
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: source-resource-amd64
+          path: assets/build-reuse/windows-amd64
+      - uses: actions/download-artifact@v4
+        with:
+          name: source-resource-arm64
+          path: assets/build-reuse/windows-arm64
+      - name: Persist exact generated Windows resource objects
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet "$GITHUB_SHA" HEAD -- assets/icon.svg scripts/icons.py scripts/prepare-win-resource.ps1 .github/workflows/release.yml; then exit 0; fi
+          python3 - <<'PY'
+          import hashlib,json,pathlib
+          root=pathlib.Path('assets')
+          icon=hashlib.sha256((root/'icon.png').read_bytes()).hexdigest()
+          for arch in ('amd64','arm64'):
+              d=root/'build-reuse'/('windows-'+arch)
+              m=json.loads((d/'manifest.json').read_text(encoding='utf-8-sig'))
+              assert m['key']==icon+':go-winres-v0.3.3:'+arch
+              assert hashlib.sha256((d/'resource.syso').read_bytes()).hexdigest()==m['sha256']
+          PY
+          git add -f assets/build-reuse/windows-amd64 assets/build-reuse/windows-arm64
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'build: retain verified Windows resources [skip ci]'
+          git push origin HEAD:main
