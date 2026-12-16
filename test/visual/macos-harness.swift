@@ -49,7 +49,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     check("borderless titlebar retains native controls",d.window.titlebarAppearsTransparent && d.window.styleMask.contains(.fullSizeContentView) && d.window.standardWindowButton(.closeButton) != nil)
     if let zoom=d.window.standardWindowButton(.zoomButton),let parent=zoom.superview{
         let right=parent.convert(zoom.frame,to:nil).maxX
-        check("compact header clears native window controls",22+Content.headerControlReserve>=right+8 && Content.headerTop>=10 && Content.headerTop<=14 && Content.headerHeight<=44,"native controls right edge: \(right)")
+        check("compact header clears native window controls",22+Content.headerControlReserve>=right+8 && Content.headerTop==18 && Content.headerHeight<=44,"native controls right edge: \(right)")
     }else{check("compact header retains zoom control",false)}
     d.window.setContentSize(NSSize(width:1440,height:900))
     await pause(0.4)
