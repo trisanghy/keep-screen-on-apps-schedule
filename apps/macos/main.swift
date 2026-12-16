@@ -448,9 +448,40 @@ struct CoffeeButton: ButtonStyle {
 }
 // Keep scrolling native, but remove the permanent legacy scrollbar gutter and
 // soften both viewport edges. Internal padding keeps first/last rows fully legible.
+// App-local AppKit fallback: SwiftUI can leave a legacy scroller track on macOS.
+final class KSONativeScrollChrome: NSView {
+    private static let pendingWindows = NSHashTable<NSWindow>.weakObjects()
+    static func strip(in view:NSView) {
+        if let scroll = view as? NSScrollView {
+            if scroll.scrollerStyle != .overlay { scroll.scrollerStyle = .overlay }
+            if scroll.hasVerticalScroller { scroll.hasVerticalScroller = false }
+            if scroll.hasHorizontalScroller { scroll.hasHorizontalScroller = false }
+            if !scroll.autohidesScrollers { scroll.autohidesScrollers = true }
+            if scroll.borderType != .noBorder { scroll.borderType = .noBorder }
+        }
+        for child in view.subviews { strip(in:child) }
+    }
+    func refresh() {
+        guard let window, !Self.pendingWindows.contains(window) else { return }
+        Self.pendingWindows.add(window)
+        DispatchQueue.main.async { [weak window] in
+            guard let window else { return }
+            if let root = window.contentView { Self.strip(in:root) }
+            Self.pendingWindows.remove(window)
+        }
+    }
+    override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); refresh() }
+    override func layout() { super.layout(); refresh() }
+    override func hitTest(_ point:NSPoint)->NSView? { nil }
+}
+struct KSOScrollChromeProbe: NSViewRepresentable {
+    func makeNSView(context:Context)->KSONativeScrollChrome { KSONativeScrollChrome(frame:.zero) }
+    func updateNSView(_ view:KSONativeScrollChrome, context:Context) { view.refresh() }
+}
 private extension View {
     func softScrollEdges(_ fade:CGFloat=12)->some View{
         self.scrollIndicators(.hidden)
+            .background(KSOScrollChromeProbe().allowsHitTesting(false))
             .clipShape(RoundedRectangle(cornerRadius:12,style:.continuous))
             .mask {
                 VStack(spacing:0){
@@ -575,7 +606,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.14")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "39")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.15")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "41")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -1134,7 +1165,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.14","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.15","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
@@ -1289,7 +1320,7 @@ extension Content{
         if m.appsLoading{ProgressView(m.t("Đang quét ứng dụng…","Scanning applications…","正在扫描应用…")).frame(maxWidth:.infinity)}
         List(m.apps.filter{(!runningOnly || $0.running) && (appSearch.isEmpty || ($0.name+" "+$0.path).localizedCaseInsensitiveContains(appSearch))}){a in
             Button{m.appPath=a.path;showPicker=false}label:{HStack{Image(nsImage:NSWorkspace.shared.icon(forFile:a.path)).resizable().frame(width:30,height:30);VStack(alignment:.leading){Text(a.name);Text(a.path).font(.caption).lineLimit(1)};Spacer();if a.running{Circle().fill(.green).frame(width:6,height:6)}}}.buttonStyle(.plain)
-        }.scrollIndicators(.hidden).clipShape(RoundedRectangle(cornerRadius:12,style:.continuous))
+        }.scrollIndicators(.hidden).background(KSOScrollChromeProbe().allowsHitTesting(false)).clipShape(RoundedRectangle(cornerRadius:12,style:.continuous))
         HStack{Button(m.t("Duyệt thủ công","Browse manually","手动浏览")){m.selectApp();showPicker=false};Spacer();Button(m.t("Hủy","Cancel","取消")){showPicker=false}}
     }.padding(22).frame(width:660,height:520)}
 }

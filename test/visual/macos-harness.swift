@@ -31,6 +31,16 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
 }
 @MainActor func suite() async {
     let d=visualDelegate,m=d.model
+    let scrollFixture=NSScrollView(frame:NSRect(x:0,y:0,width:240,height:150))
+    scrollFixture.scrollerStyle = .legacy
+    scrollFixture.hasVerticalScroller=true;scrollFixture.hasHorizontalScroller=true
+    scrollFixture.borderType = .bezelBorder
+    let document=NSView(frame:NSRect(x:0,y:0,width:400,height:800))
+    scrollFixture.documentView=document
+    KSONativeScrollChrome.strip(in:scrollFixture)
+    scrollFixture.contentView.scroll(to:NSPoint(x:0,y:100))
+    scrollFixture.reflectScrolledClipView(scrollFixture.contentView)
+    check("native scroll chrome removed, scrolling retained",scrollFixture.scrollerStyle == .overlay && !scrollFixture.hasVerticalScroller && !scrollFixture.hasHorizontalScroller && scrollFixture.borderType == .noBorder && scrollFixture.contentView.bounds.origin.y>0)
     m.timer?.invalidate()
     m.cfg=Config();m.cfg.lang=0;m.cfg.theme=0;m.tab=0
     d.window.setContentSize(NSSize(width:850,height:850));d.window.center()
@@ -70,7 +80,7 @@ func check(_ name:String,_ ok:Bool,_ detail:String=""){record(name,ok ? "PASS":"
     m.power=oldPower;m.cfg.tasks=oldTasks;m.cfg.lang=0;m.cfg.theme=0
     d.window.setContentSize(NSSize(width:850,height:850))
     await pause(0.3)
-    check("debug contains version",m.debugReport().contains("2.0.13"))
+    check("debug contains version",m.debugReport().contains("2.0.15"))
     let previousConfig=try! JSONDecoder().decode(Config.self,from:Data("{\"lang\":0,\"theme\":0,\"tasks\":[],\"history\":[]}".utf8))
     check("legacy config migration",previousConfig.accent==nil && Model.validateBackup(previousConfig))
     m.cfg.accent=2;m.cfg.zoom=110;m.cfg.sort=1
