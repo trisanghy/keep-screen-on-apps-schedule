@@ -259,3 +259,31 @@ Các nhóm chưa kiểm thử trực tiếp: ngủ/tắt/khởi động lại v�
 Windows: chạy `go test` trong `apps/windows`. CI tạo resource icon và build portable/installer cho hai kiến trúc. Legacy: xem `docs/legacy/prepare.py` và `.github/workflows/windows-legacy.yml`. macOS: Xcode Command Line Tools, Python với Pillow/CairoSVG để tạo icon (`python scripts/icons.py`), rồi `bash scripts/build-mac.sh`. [Workflow](.github/workflows/release.yml) · [Mã nguồn Windows](apps/windows) · [Mã nguồn Mac](apps/macos).
 
 Dự án phát hành theo [MIT License](LICENSE). Xem [Changelog](CHANGELOG.md), [Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases) và [Issues](https://github.com/trisanghy/keep-screen-on-apps-schedule/issues). Lịch sử Electron: [v1.0.0-beta.1](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/tag/v1.0.0-beta.1).
+
+## Cài đặt Stable mới nhất — macOS / Windows
+
+Chỉ cài bản phát hành Stable công khai; không chọn Lab, Preview hoặc artifact CI. Các trình cài kiểm tra SHA-256 trước khi thay thế ứng dụng. Thoát ứng dụng trước khi cài.
+
+**macOS · Apple Silicon / Intel**
+
+```bash
+/bin/bash -c 'set -e; p=$(mktemp); trap "rm -f \"$p\"" EXIT; curl -fsSL https://raw.githubusercontent.com/trisanghy/keep-screen-on-apps-schedule/main/scripts/INSTALL_MAC_STABLE.sh -o "$p"; /bin/bash "$p"'
+```
+
+**Windows · x64 / ARM64 (CMD / PowerShell)**
+
+```powershell
+powershell.exe -NoProfile -Command "& ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/trisanghy/keep-screen-on-apps-schedule/main/scripts/INSTALL_WINDOWS_STABLE.ps1').Content))"
+```
+
+[GitHub Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases)
+
+## Hệ sinh thái Trisanghy
+
+- [Open Media Player](https://github.com/trisanghy/open-media-player) — Trình phát nhạc và quản lý thư viện
+- [Open IPTV Pro](https://github.com/trisanghy/open-iptv-pro) — Xem truyền hình trực tuyến
+- [Keep Screen On](https://github.com/trisanghy/keep-screen-on-apps-schedule) — Quản lý màn hình và lịch trình
+- [UE BOOM Control](https://github.com/trisanghy/ue-boom-control) — Quản lý và điều khiển loa
+- [Open Clipboard Pro](https://github.com/trisanghy/open-clipboard-pro) — Lịch sử và đồng bộ clipboard
+
+[Danh mục lệnh cài Stable dùng chung](https://github.com/trisanghy/open-clipboard-pro/blob/main/docs/ecosystem-credits.json)
