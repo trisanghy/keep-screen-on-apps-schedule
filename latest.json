@@ -2,8 +2,8 @@
   "schema": 1,
   "bundle": "io.github.trisanghy.keepscreenon",
   "version": "2.0.22",
-  "build": 100086,
-  "source": "c3c932b0e9fbcd0eabeff1dc409f9f393f226d56",
+  "build": 100088,
+  "source": "d61d878aa13f131b727ff8d5d0cab9671800d0ce",
   "file": "mac-universal.zip",
-  "sha256": "8eed901e4f6865c1e71d886dce06379b82154d4d5398d51aa30e5bfd517c6b87"
+  "sha256": "41cfa33cbd0a0b9ea2f6795f6a1f9f4c5aaf0f81a45f140dee85fbae3e4ae3f6"
 }
