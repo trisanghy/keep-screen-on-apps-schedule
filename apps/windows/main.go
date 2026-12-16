@@ -168,22 +168,28 @@ func ecosystemMenu(){
  m:=call(u,"CreatePopupMenu");if m==0{return};defer call(u,"DestroyMenu",m)
  call(u,"AppendMenuW",m,1,0,w("Developed by Trisanghy"))
  call(u,"AppendMenuW",m,0,1900,w("MIT License"))
+ call(u,"AppendMenuW",m,0,1950,w("GitHub"))
+ call(u,"AppendMenuW",m,0,1951,w(tx("Trang chủ","Homepage","主页")))
  for i,a:=range ecosystemEntries{
   sub:=call(u,"CreatePopupMenu");if sub==0{continue}
   for j,c:=range []string{a.mac,a.win}{
    platform:=[]string{"macOS","Windows"}[j]
    flags:=H(0);label:=platform+" · "+tx("Sao chép lệnh Stable","Copy Stable command","复制稳定版安装命令")
    if c==""{flags=1;label=platform+" · "+tx("Chưa phát hành","Not released","尚未发布")}
-   call(u,"AppendMenuW",sub,flags,H(1901+i*3+j),w(label))
+   call(u,"AppendMenuW",sub,flags,H(1901+i*5+j),w(label))
   }
-  call(u,"AppendMenuW",sub,0,H(1903+i*3),w("GitHub Releases"))
+  call(u,"AppendMenuW",sub,0,H(1903+i*5),w("GitHub Releases"))
+  call(u,"AppendMenuW",sub,0,H(1904+i*5),w("GitHub"))
+  call(u,"AppendMenuW",sub,0,H(1905+i*5),w(tx("Trang chủ","Homepage","主页")))
   call(u,"AppendMenuW",m,0x10,sub,w(a.name))
  }
  var r Rect;call(u,"GetWindowRect",controls[62],ptr(&r))
  id:=int(call(u,"TrackPopupMenu",m,0x100|0x80|2,H(r.Left),H(r.Bottom+3),0,hwnd,0))
  if id==1900{call(sh,"ShellExecuteW",hwnd,w("open"),w("https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/LICENSE"),0,0,1);return}
- if id<1901||id>=1916{return}
- a:=ecosystemEntries[(id-1901)/3];j:=(id-1901)%3
+ if id==1950||id==1951{url:="https://github.com/trisanghy";if id==1951{url="https://trisanghy.github.io/"};call(sh,"ShellExecuteW",hwnd,w("open"),w(url),0,0,1);return}
+ if id<1901||id>=1926{return}
+ a:=ecosystemEntries[(id-1901)/5];j:=(id-1901)%5
  if j==2{call(sh,"ShellExecuteW",hwnd,w("open"),w("https://github.com/trisanghy/"+a.repo+"/releases"),0,0,1);return}
+ if j==3||j==4{url:="https://github.com/trisanghy/"+a.repo;if j==4{homes:=map[string]string{"open-media-player":"/#du-an","open-iptv-pro":"/projects/open-iptv-pro/","keep-screen-on-apps-schedule":"/projects/open-awake/","ue-boom-control":"/ue/","open-clipboard-pro":"/projects/open-clipboard-pro/"};url="https://trisanghy.github.io"+homes[a.repo]};call(sh,"ShellExecuteW",hwnd,w("open"),w(url),0,0,1);return}
  if ecosystemCopy([]string{a.mac,a.win}[j]){message(tx("Đã sao chép lệnh","Command copied","已复制命令"))}else{message(tx("Không sao chép được","Copy failed","复制失败"))}
 }
