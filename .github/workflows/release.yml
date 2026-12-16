@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: native-release
+  group: native-release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   icons:
@@ -98,6 +98,13 @@ jobs:
           & $nsis "/DEXE=$exe" "/DOUT=$out" scripts/installer.nsi
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
           Compress-Archive -Path $exe,LICENSE -DestinationPath "dist/Keep-Screen-On-2.0.2-${{ matrix.arch }}-Portable.zip"
+      - name: Upload early Windows installer (pending functional tests)
+        uses: actions/upload-artifact@v4
+        with:
+          name: early-kso-win-${{ matrix.arch }}
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
       - if: matrix.arch == 'amd64'
         shell: pwsh
         name: Test scheduled open and close on new binary
@@ -145,6 +152,13 @@ jobs:
           name: icons
           path: assets
       - run: bash scripts/build-mac.sh
+      - name: Upload early macOS installer (pending functional tests)
+        uses: actions/upload-artifact@v4
+        with:
+          name: early-kso-mac
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
       - name: Test scheduled open and close on new bundle
         timeout-minutes: 4
         run: |
