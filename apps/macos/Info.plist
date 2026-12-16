@@ -7,8 +7,8 @@
 <key>CFBundleName</key><string>Keep Screen On - Apps Schedule</string>
 <key>CFBundleDisplayName</key><string>Keep Screen On - Apps Schedule</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>2.0.12</string>
-<key>CFBundleVersion</key><string>38</string>
+<key>CFBundleShortVersionString</key><string>2.0.13</string>
+<key>CFBundleVersion</key><string>39</string>
 <key>CFBundleIconFile</key><string>icon.icns</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSHighResolutionCapable</key><true/>

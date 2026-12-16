@@ -445,6 +445,21 @@ struct CoffeeButton: ButtonStyle {
             .animation(.easeOut(duration:0.13),value:configuration.isPressed)
     }
 }
+// Keep scrolling native, but remove the permanent legacy scrollbar gutter and
+// soften both viewport edges. Internal padding keeps first/last rows fully legible.
+private extension View {
+    func softScrollEdges(_ fade:CGFloat=12)->some View{
+        self.scrollIndicators(.hidden)
+            .clipShape(RoundedRectangle(cornerRadius:12,style:.continuous))
+            .mask {
+                VStack(spacing:0){
+                    LinearGradient(colors:[Color.clear,Color.black],startPoint:.top,endPoint:.bottom).frame(height:fade)
+                    Rectangle().fill(Color.black)
+                    LinearGradient(colors:[Color.black,Color.clear],startPoint:.top,endPoint:.bottom).frame(height:fade)
+                }.allowsHitTesting(false)
+            }
+    }
+}
 struct Content: View {
     @ObservedObject var m: Model
     @Environment(\.colorScheme) private var systemScheme
@@ -485,13 +500,13 @@ struct Content: View {
                 if wide {
                     HStack(alignment:.top,spacing:16){
                         wideNavigation.frame(width:196)
-                        dashboardContent(wide:true,width:max(0,g.size.width-256),height:max(0,g.size.height-120))
+                        dashboardContent(wide:true,width:max(0,g.size.width-256),height:max(0,g.size.height-98))
                     }.frame(maxHeight:.infinity,alignment:.top)
                 }else{
                     navigation
-                    dashboardContent(wide:false,width:max(0,g.size.width-44),height:max(0,g.size.height-160))
+                    dashboardContent(wide:false,width:max(0,g.size.width-44),height:max(0,g.size.height-138))
                 }
-            }.padding(22).padding(.top,20).frame(width:g.size.width,height:g.size.height,alignment:.topLeading)
+            }.padding(.horizontal,22).padding(.top,42).frame(width:g.size.width,height:g.size.height,alignment:.topLeading)
         }
         .frame(minWidth:660,minHeight:650)
         .foregroundStyle(ink).background(background).tint(accent)
@@ -534,8 +549,8 @@ struct Content: View {
                         HStack {Image(systemName:"exclamationmark.circle");Text(m.error).font(.callout);Spacer();Button{m.error=""}label:{Image(systemName:"xmark")}.buttonStyle(.plain)}
                             .foregroundStyle(dark ? Color.orange : Color(red:0.65,green:0.21,blue:0.1)).padding(12).background(field,in:RoundedRectangle(cornerRadius:10))
                     }
-                }.padding(2).frame(maxWidth:.infinity,alignment:.topLeading)
-            }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.top)
+                }.padding(.horizontal,2).padding(.vertical,12).frame(maxWidth:.infinity,alignment:.topLeading)
+            }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.top).softScrollEdges()
         }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
     }
     var wideNavigation:some View{
@@ -559,7 +574,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.12")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "38")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.13")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "39")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -812,7 +827,7 @@ struct Content: View {
                         Button(m.t("Xóa","Delete","删除"),role:.destructive){m.removeTasks(Set([a.id]));marked.remove(a.id);if editing==a.id{editing=nil}}
                     } label:{Image(systemName:"ellipsis").frame(width:24,height:25)}.menuStyle(.borderlessButton).menuIndicator(.hidden)
                 }.padding(9).background(field,in:RoundedRectangle(cornerRadius:11))
-            }} }.frame(minHeight:fill ? max(170,maxListHeight) : 170,maxHeight:max(170,maxListHeight))
+            }}.padding(.vertical,10) }.frame(minHeight:fill ? max(170,maxListHeight) : 170,maxHeight:max(170,maxListHeight)).softScrollEdges(10)
         }
     }
     var history:some View{historyPanel(maxListHeight:340,fill:false)}
@@ -823,7 +838,7 @@ struct Content: View {
             ScrollView { LazyVStack(spacing:5) { ForEach(Array(m.cfg.history.enumerated()),id:\.offset){entry in
                 HStack(spacing:8){Image(systemName:"clock").foregroundStyle(muted);Text(entry.element).font(.system(size:12)).fixedSize(horizontal:false,vertical:true);Spacer(minLength:0)}
                     .padding(9).frame(maxWidth:.infinity,alignment:.leading).background(field,in:RoundedRectangle(cornerRadius:10))
-            }} }.frame(minHeight:fill ? max(190,maxListHeight) : 190,maxHeight:max(190,maxListHeight))
+            }}.padding(.vertical,10) }.frame(minHeight:fill ? max(190,maxListHeight) : 190,maxHeight:max(190,maxListHeight)).softScrollEdges(10)
             Button {m.copyDebug();copied=true} label:{Label(copied ? m.t("Đã sao chép","Copied","已复制") : m.t("Sao chép debug","Copy debug","复制调试"),systemImage:"doc.on.doc").frame(maxWidth:.infinity)}.buttonStyle(CoffeeButton(dark:dark))
         }
     }
@@ -1107,7 +1122,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.12","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.13","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}
@@ -1262,7 +1277,7 @@ extension Content{
         if m.appsLoading{ProgressView(m.t("Đang quét ứng dụng…","Scanning applications…","正在扫描应用…")).frame(maxWidth:.infinity)}
         List(m.apps.filter{(!runningOnly || $0.running) && (appSearch.isEmpty || ($0.name+" "+$0.path).localizedCaseInsensitiveContains(appSearch))}){a in
             Button{m.appPath=a.path;showPicker=false}label:{HStack{Image(nsImage:NSWorkspace.shared.icon(forFile:a.path)).resizable().frame(width:30,height:30);VStack(alignment:.leading){Text(a.name);Text(a.path).font(.caption).lineLimit(1)};Spacer();if a.running{Circle().fill(.green).frame(width:6,height:6)}}}.buttonStyle(.plain)
-        }
+        }.scrollIndicators(.hidden).clipShape(RoundedRectangle(cornerRadius:12,style:.continuous))
         HStack{Button(m.t("Duyệt thủ công","Browse manually","手动浏览")){m.selectApp();showPicker=false};Spacer();Button(m.t("Hủy","Cancel","取消")){showPicker=false}}
     }.padding(22).frame(width:660,height:520)}
 }
