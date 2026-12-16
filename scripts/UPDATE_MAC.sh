@@ -119,9 +119,15 @@ if [[ "$http" == 200 ]]; then
 function run(argv){ObjC.import("Foundation");var r=JSON.parse(ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError($(argv[0]),4,null)));if(r.ref!=="refs/heads/macos-builds"||r.object.type!=="commit")throw Error("Invalid update ref");return r.object.sha;}
 ' "$stage/ref.json")" || die "Invalid update ref"
 elif [[ "$http" == 403 || "$http" == 429 || "$http" == 000 ]]; then
-  # Resolve the same public branch using Git transport, not a rate-limited REST API.
-  # Keep the catalog and DMG pinned to that immutable commit.
-  if /usr/bin/xcode-select -p >/dev/null 2>&1; then
+  # The tested-build publisher maintains a static pointer to the immutable catalog.
+  # It does not require Git, an API token, or Command Line Tools on the Mac.
+  if curl -fsSL --connect-timeout 8 --max-time 20 --proto '=https' --proto-redir '=https' "https://raw.githubusercontent.com/$REPO/updates/kso-verified/verified-catalog.json" -o "$stage/pointer.json"; then
+    pub="$(/usr/bin/osascript -l JavaScript -e '
+function run(argv){ObjC.import("Foundation");var r=JSON.parse(ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError($(argv[0]),4,null)));if(r.schema!==1||!Number.isSafeInteger(r.build)||r.build<1||!/^[0-9a-f]{40}$/.test(r.publication))throw Error("Invalid catalog pointer");return r.publication;}
+' "$stage/pointer.json")" || pub=""
+  fi
+  # Git transport is a second fallback where the tools are already installed.
+  if [[ ! "$pub" =~ ^[0-9a-f]{40}$ ]] && /usr/bin/xcode-select -p >/dev/null 2>&1; then
     pub="$(GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null /usr/bin/git -c credential.helper= -c http.followRedirects=false -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=15 ls-remote --exit-code --heads "https://github.com/$REPO.git" refs/heads/macos-builds | awk '$2=="refs/heads/macos-builds"{print $1}')" || pub=""
   fi
   [[ "$pub" =~ ^[0-9a-f]{40}$ ]] || die "GitHub API HTTP $http; không thể xác minh nhánh tải xuống. Giữ nguyên ứng dụng hiện tại."

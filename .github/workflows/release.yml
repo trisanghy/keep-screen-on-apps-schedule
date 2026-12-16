@@ -290,3 +290,23 @@ jobs:
           git add latest.json mac-universal.zip catalog.json builds/
           git commit -m "Publish tested macOS CI build $GITHUB_RUN_NUMBER ($GITHUB_SHA)"
           git push origin HEAD:refs/heads/macos-builds
+          # The catalog is now available at this immutable commit.
+          # Publish a tiny public pointer for clients without GitHub API quota.
+          publication="$(git rev-parse HEAD)"
+          repo="$GITHUB_REPOSITORY"
+          branch=updates/kso-verified
+          path=verified-catalog.json
+          GH_TOKEN="${{ github.token }}" gh api "repos/$repo/contents/$path?ref=$branch" > "$out/pointer-current.json"
+          python3 - "$out" "$publication" "$build" <<'PY'
+          import base64,json,pathlib,sys
+          root=pathlib.Path(sys.argv[1])
+          old=json.loads(base64.b64decode(json.loads((root/'pointer-current.json').read_text())['content']))
+          build=int(sys.argv[3])
+          if old['build']<=build:
+              (root/'pointer.json').write_text(json.dumps(dict(schema=1,publication=sys.argv[2],build=build))+'\n')
+          PY
+          if [[ -f "$out/pointer.json" ]]; then
+            blob="$(jq -r .sha "$out/pointer-current.json")"
+            payload="$(base64 -w0 "$out/pointer.json")"
+            GH_TOKEN="${{ github.token }}" gh api --method PUT "repos/$repo/contents/$path" -f branch="$branch" -f sha="$blob" -f message="Publish verified macOS catalog $build" -f content="$payload" >/dev/null
+          fi
