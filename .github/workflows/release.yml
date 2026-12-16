@@ -8,7 +8,8 @@ permissions:
   contents: read
 concurrency:
   group: native-release-${{ github.ref }}
-  cancel-in-progress: false
+  # Only the newest source revision needs a new installer.
+  cancel-in-progress: true
 jobs:
   icons:
     runs-on: ubuntu-latest
@@ -58,89 +59,6 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'build: retain generated KSO icons [skip ci]'
           git push origin HEAD:refs/heads/main
-  windows:
-    needs: icons
-    runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [amd64, arm64]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.23'
-          cache: true
-          cache-dependency-path: apps/windows/go.mod
-      - uses: actions/download-artifact@v4
-        if: needs.icons.outputs.generated == 'true'
-        with:
-          name: icons
-          path: assets
-      - shell: pwsh
-        working-directory: apps/windows
-        run: |
-          go test
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          ../../scripts/prepare-win-resource.ps1 -Arch ${{ matrix.arch }}
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          $env:GOARCH = "${{ matrix.arch }}"
-          $env:CGO_ENABLED = "0"
-          New-Item -ItemType Directory -Force ../../dist | Out-Null
-          go build -trimpath -ldflags="-s -w -H windowsgui" -o ../../dist/Keep-Screen-On-2.0.2-${{ matrix.arch }}-Portable.exe .
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-      - shell: pwsh
-        run: |
-          $nsis = "C:\Program Files (x86)\NSIS\makensis.exe"
-          if(-not (Test-Path $nsis)){choco install nsis -y --no-progress}
-          $exe = (Resolve-Path "dist/Keep-Screen-On-2.0.2-${{ matrix.arch }}-Portable.exe").Path
-          $out = Join-Path (Get-Location) "dist/Keep-Screen-On-2.0.2-${{ matrix.arch }}-Setup.exe"
-          & $nsis "/DEXE=$exe" "/DOUT=$out" scripts/installer.nsi
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          Compress-Archive -Path $exe,LICENSE -DestinationPath "dist/Keep-Screen-On-2.0.2-${{ matrix.arch }}-Portable.zip"
-      - name: Upload early Windows installer (pending functional tests)
-        uses: actions/upload-artifact@v4
-        with:
-          name: early-kso-win-${{ matrix.arch }}
-          path: dist/*
-          compression-level: 0
-          if-no-files-found: error
-      - if: matrix.arch == 'amd64'
-        shell: pwsh
-        name: Test scheduled open and close on new binary
-        timeout-minutes: 4
-        run: |
-          New-Item -ItemType Directory -Force download | Out-Null
-          Copy-Item dist/*amd64-Portable.exe download/
-          ./test/integration/windows.ps1
-      - if: matrix.arch == 'amd64'
-        name: Verify rounded controls and native power routing
-        shell: pwsh
-        run: |
-          python test/features/prepare.py windows
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          Push-Location feature-work/windows
-          go test -v -count=1
-          $result = $LASTEXITCODE
-          Pop-Location
-          if($result -ne 0){exit $result}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows-${{ matrix.arch }}
-          compression-level: 0
-          path: |
-            dist/*
-
-
-            integration-results/*.json
-
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: source-resource-${{ matrix.arch }}
-          path: assets/build-reuse/windows-${{ matrix.arch }}/
-          if-no-files-found: error
-          retention-days: 3
   macos:
     needs: icons
     runs-on: macos-15
@@ -152,7 +70,7 @@ jobs:
           name: icons
           path: assets
       - run: bash scripts/build-mac.sh
-      - name: Upload early macOS installer (pending functional tests)
+      - name: Upload macOS DMG and ZIP immediately after package verification
         uses: actions/upload-artifact@v4
         with:
           name: early-kso-mac
@@ -183,48 +101,6 @@ jobs:
 
 
           if-no-files-found: error
-  verified-preview:
-    needs: [windows,macos]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: windows-*
-          path: publish
-          merge-multiple: true
-      - uses: actions/download-artifact@v4
-        with:
-          name: macos-universal
-          compression-level: 0
-          path: publish
-      - name: Verify complete native preview package
-        run: |
-          set -euo pipefail
-          mkdir -p release-files
-          find publish -type f -exec cp {} release-files/ \;
-          cd release-files
-          for arch in amd64 arm64; do
-            test -s "Keep-Screen-On-2.0.2-$arch-Portable.exe"
-            test -s "Keep-Screen-On-2.0.2-$arch-Setup.exe"
-            test -s "Keep-Screen-On-2.0.2-$arch-Portable.zip"
-          done
-          test -s Keep-Screen-On-2.0.16-mac-universal.dmg
-          test -s Keep-Screen-On-2.0.16-mac-universal.zip
-          test -s macos.json
-          test -s windows.json
-
-          sha256sum * > SHA256SUMS.txt
-          sha256sum -c SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: verified-native-preview-${{ github.sha }}
-          compression-level: 0
-          path: release-files/*
-          if-no-files-found: error
-
   publish-macos-build:
     needs: [macos]
     if: github.ref == 'refs/heads/main'
@@ -320,6 +196,134 @@ jobs:
             payload="$(base64 -w0 "$out/pointer.json")"
             GH_TOKEN="${{ github.token }}" gh api --method PUT "repos/$repo/contents/$path" -f branch="$branch" -f sha="$blob" -f message="Publish verified macOS catalog $build" -f content="$payload" >/dev/null
           fi
+
+  windows:
+    # Give macOS packaging and the in-app update catalog priority.
+    # A Mac failure must not permanently prevent Windows from building.
+    needs: [icons, publish-macos-build]
+    if: ${{ always() && !cancelled() && needs.icons.result == 'success' }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: true
+          cache-dependency-path: apps/windows/go.mod
+      - uses: actions/download-artifact@v4
+        if: needs.icons.outputs.generated == 'true'
+        with:
+          name: icons
+          path: assets
+      - shell: pwsh
+        working-directory: apps/windows
+        run: |
+          go test
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          ../../scripts/prepare-win-resource.ps1 -Arch ${{ matrix.arch }}
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          $env:GOARCH = "${{ matrix.arch }}"
+          $env:CGO_ENABLED = "0"
+          New-Item -ItemType Directory -Force ../../dist | Out-Null
+          go build -trimpath -ldflags="-s -w -H windowsgui" -o ../../dist/Keep-Screen-On-2.0.2-${{ matrix.arch }}-Portable.exe .
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+      - shell: pwsh
+        run: |
+          $nsis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if(-not (Test-Path $nsis)){choco install nsis -y --no-progress}
+          $exe = (Resolve-Path "dist/Keep-Screen-On-2.0.2-${{ matrix.arch }}-Portable.exe").Path
+          $out = Join-Path (Get-Location) "dist/Keep-Screen-On-2.0.2-${{ matrix.arch }}-Setup.exe"
+          & $nsis "/DEXE=$exe" "/DOUT=$out" scripts/installer.nsi
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          Compress-Archive -Path $exe,LICENSE -DestinationPath "dist/Keep-Screen-On-2.0.2-${{ matrix.arch }}-Portable.zip"
+      - name: Upload early Windows installer (pending functional tests)
+        uses: actions/upload-artifact@v4
+        with:
+          name: early-kso-win-${{ matrix.arch }}
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
+      - if: matrix.arch == 'amd64'
+        shell: pwsh
+        name: Test scheduled open and close on new binary
+        timeout-minutes: 4
+        run: |
+          New-Item -ItemType Directory -Force download | Out-Null
+          Copy-Item dist/*amd64-Portable.exe download/
+          ./test/integration/windows.ps1
+      - if: matrix.arch == 'amd64'
+        name: Verify rounded controls and native power routing
+        shell: pwsh
+        run: |
+          python test/features/prepare.py windows
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          Push-Location feature-work/windows
+          go test -v -count=1
+          $result = $LASTEXITCODE
+          Pop-Location
+          if($result -ne 0){exit $result}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}
+          compression-level: 0
+          path: |
+            dist/*
+
+
+            integration-results/*.json
+
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-resource-${{ matrix.arch }}
+          path: assets/build-reuse/windows-${{ matrix.arch }}/
+          if-no-files-found: error
+          retention-days: 3
+  verified-preview:
+    needs: [windows,macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: windows-*
+          path: publish
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-universal
+          compression-level: 0
+          path: publish
+      - name: Verify complete native preview package
+        run: |
+          set -euo pipefail
+          mkdir -p release-files
+          find publish -type f -exec cp {} release-files/ \;
+          cd release-files
+          for arch in amd64 arm64; do
+            test -s "Keep-Screen-On-2.0.2-$arch-Portable.exe"
+            test -s "Keep-Screen-On-2.0.2-$arch-Setup.exe"
+            test -s "Keep-Screen-On-2.0.2-$arch-Portable.zip"
+          done
+          test -s Keep-Screen-On-2.0.16-mac-universal.dmg
+          test -s Keep-Screen-On-2.0.16-mac-universal.zip
+          test -s macos.json
+          test -s windows.json
+
+          sha256sum * > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-native-preview-${{ github.sha }}
+          compression-level: 0
+          path: release-files/*
+          if-no-files-found: error
 
   retain-windows-resources:
     needs: windows
