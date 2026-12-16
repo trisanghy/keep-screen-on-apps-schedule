@@ -30,9 +30,17 @@ prepare_signing(){
   if same_identity "$old" "$new"; then return 0; fi
   if is_adhoc "$old"; then
     if [[ "$mode" == --prepare ]]; then
+      echo "KSO_CONSENT_BUILD=$(plist "$new" CFBundleVersion)"
       die "KSO_SIGNING_CONSENT_REQUIRED"
     fi
     identity="$(printenv KSO_SIGN_IDENTITY || true)"
+    if [[ -z "$identity" ]]; then
+      # Reuse a unique existing Apple identity; never create or trust a new certificate.
+      identities="$(/usr/bin/security find-identity -v -p codesigning)" || die "Không đọc được chứng chỉ ký mã."
+      local candidates
+      candidates="$(printf '%s\n' "$identities" | awk '/"(Apple Development|Developer ID Application|Apple Distribution|Mac Developer): / && length($2)==40 {print toupper($2)}' | sort -u)"
+      if [[ "$(printf '%s\n' "$candidates" | awk 'NF{n++} END{print n+0}')" == 1 ]]; then identity="$candidates"; fi
+    fi
     if [[ -z "$identity" ]]; then
       is_adhoc "$new" || die "Bản CI có chữ ký khác loại; không tự thay thế."
       echo "Cập nhật bản ad-hoc đã xác minh. macOS có thể yêu cầu cấp lại quyền."
@@ -156,6 +164,9 @@ old="$(plist "$target" CFBundleVersion)";new="$(plist "$stage/new.app" CFBundleV
 [[ "$old" =~ ^[0-9]+$ && "$new" =~ ^[0-9]+$ ]] || die "Invalid build number"
 if ((new<=old)); then echo "Đã dùng bản mới nhất ($old).";echo "KSO_UP_TO_DATE";exit 0;fi
 prepare_signing "$target" "$stage/new.app" "$stage" "$mode"
+# Staged app is independent of the mounted image; discard the verified download.
+rm -f -- "$stage/update.dmg"
+[[ ! -e "$stage/update.dmg" ]] || die "Cannot remove staged DMG"
 if [[ "$mode" == --prepare || "$mode" == --prepare-confirmed ]]; then
   [[ -f "$0" ]] || die "Prepare mode requires the bundled updater file."
   cp "$0" "$stage/apply.sh"
