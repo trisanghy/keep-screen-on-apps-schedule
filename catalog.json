@@ -3,6 +3,13 @@
   "bundle": "io.github.trisanghy.keepscreenon",
   "builds": [
     {
+      "build": 100066,
+      "version": "2.0.16",
+      "source": "f477f59e25ea9a2bf0ad7d1bc9e4640178b9d4b3",
+      "file": "builds/100066.dmg",
+      "sha256": "0cc44b1d0cec3c08077d0583b53189f1b3d8f5826df7717a907984f57c4164bc"
+    },
+    {
       "build": 100065,
       "version": "2.0.15",
       "source": "b5b8ae4620a48d2f5bc457264cc949f35c09d5d9",
