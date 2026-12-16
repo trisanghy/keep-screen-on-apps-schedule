@@ -12,6 +12,13 @@ m.minutes="188";m.start()
 check("custom duration and actual IOKit assertion",m.started != nil && m.end != nil && abs(m.end!.timeIntervalSince(m.started!)-11280)<1)
 m.stop();check("stop releases active state",m.started==nil && m.end==nil)
 m.start(0);check("unlimited",m.started != nil && m.end==nil);m.stop()
+for n in [15,30,60,120] {
+ m.startPreset(n)
+ check("instant preset "+String(n),m.started != nil && m.end != nil && !m.unlimited && m.minutes==String(n) && abs(m.end!.timeIntervalSince(m.started!)-Double(n*60))<1)
+}
+m.startPreset(0);check("instant unlimited replaces timed session",m.started != nil && m.end==nil && m.unlimited)
+m.startPreset(15);check("instant timed replaces unlimited",m.started != nil && m.end != nil && !m.unlimited)
+m.stop()
 m.start(1);m.end=Date().addingTimeInterval(-1);m.tick();check("timer expiry",m.started==nil)
 for i in 0...2 {m.cfg.lang=i;check("language "+String(i),m.actions.count==5 && m.t("vi","en","zh")==["vi","en","zh"][i])}
 let dateFixture=Date(timeIntervalSince1970:1796202000)
