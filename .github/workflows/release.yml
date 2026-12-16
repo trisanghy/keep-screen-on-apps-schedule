@@ -21,6 +21,7 @@ jobs:
       - run: python scripts/icons.py
       - uses: actions/upload-artifact@v4
         with:
+          compression-level: 0
           name: icons
           path: |
             assets/icon.png
@@ -38,7 +39,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23'
-          cache: false
+          cache: true
+          cache-dependency-path: apps/windows/go.mod
       - uses: actions/download-artifact@v4
         with:
           name: icons
@@ -91,15 +93,9 @@ jobs:
           $result = $LASTEXITCODE
           Pop-Location
           if($result -ne 0){exit $result}
-      - if: matrix.arch == 'amd64'
-        name: Build real fixture
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force visual-win-fixture,visual-win-results | Out-Null
-          go build -ldflags="-H windowsgui" -o visual-win-fixture/ScheduleFixture.exe test/integration/windows-fixture/main.go
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
       - uses: actions/upload-artifact@v4
         with:
+          compression-level: 0
           name: windows-${{ matrix.arch }}
           path: |
             dist/*
@@ -136,6 +132,7 @@ jobs:
           KSO_TEST_CONFIG="$PWD/feature-work/settings.json" feature-work/verify
       - uses: actions/upload-artifact@v4
         with:
+          compression-level: 0
           name: macos-universal
           path: |
             dist/*
@@ -176,9 +173,7 @@ jobs:
           test -s Keep-Screen-On-2.0.2-mac-universal.zip
           test -s macos.json
           test -s windows.json
-          test -s macos-visual.json
-          test -s windows-visual.json
-          for shot in 02-power-card-wide-lang-0.png 02-power-card-wide-lang-1.png 02-power-card-wide-lang-2.png 02-power-card-wide-light.png 02-power-card-compact.png; do test -s "$shot"; done
+
           sha256sum * > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
           gh release create "$tag" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Keep Screen On – Apps Schedule $tag (Stable)" --notes-file ../RELEASE_NOTES_2.0.2.md

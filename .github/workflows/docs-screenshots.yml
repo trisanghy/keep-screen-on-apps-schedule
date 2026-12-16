@@ -1,9 +1,5 @@
 name: Refresh Stable Windows README screenshots
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/docs-screenshots.yml'
   workflow_dispatch:
 permissions:
   contents: write
