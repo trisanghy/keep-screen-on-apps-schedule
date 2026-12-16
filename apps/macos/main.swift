@@ -77,6 +77,35 @@ final class Model: ObservableObject {
     @Published var selectedUpdateBuild=0
     @Published var updateListBusy=false
     @Published var updateCatalogLoaded=false
+    struct UpdateCI:Decodable{
+        let run_number:Int
+        let status:String
+        let conclusion:String?
+        var build:Int{100000+run_number}
+    }
+    struct UpdateCIResponse:Decodable{let workflow_runs:[UpdateCI]}
+    @Published var latestCI:UpdateCI?
+    var pendingCIText:String?{
+        guard updateCatalogLoaded,let ci=latestCI,ci.build>(latestUpdate?.build ?? 0) else{return nil}
+        if ci.status != "completed"{
+            return t("CI đang tạo bản mới. Chưa có DMG để cài.","CI is preparing a newer build. No DMG yet.","CI 正在生成新版，DMG 尚未就绪。")
+        }
+        if ci.conclusion != "success"{
+            return t("CI bản mới chưa thành công. Đang giữ bản đã kiểm thử.","The newer CI build did not succeed. Keeping the verified version.","新版 CI 未成功，保留已验证版本。")
+        }
+        return t("Bản mới chưa xuất hiện trong danh sách DMG.","The newer build is not in the DMG catalog yet.","新版尚未出现在 DMG 列表。")
+    }
+    private func refreshCIStatus(){
+        guard let url=URL(string:"https://api.github.com/repos/trisanghy/keep-screen-on-apps-schedule/actions/workflows/release.yml/runs?branch=main&per_page=1") else{return}
+        var request=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:12)
+        request.setValue("application/vnd.github+json",forHTTPHeaderField:"Accept")
+        request.setValue("no-cache",forHTTPHeaderField:"Cache-Control")
+        URLSession.shared.dataTask(with:request){[weak self] data,response,_ in
+            guard let data,let http=response as? HTTPURLResponse,http.statusCode==200,
+                let ci=try? JSONDecoder().decode(UpdateCIResponse.self,from:data) else{return}
+            DispatchQueue.main.async{self?.latestCI=ci.workflow_runs.first}
+        }.resume()
+    }
     @Published var showUpdateConsent=false
     private var consentBuild:Int?
     var installedVersion:String {Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"}
@@ -88,7 +117,7 @@ final class Model: ObservableObject {
         if updateListBusy{return t("Đang kiểm tra…","Checking…","正在检查…")}
         if !updateCatalogLoaded{return t("Chưa kiểm tra phiên bản","Versions not checked","尚未检查版本")}
         guard let latest=latestUpdate else{return t("Chưa có DMG","No DMG available","暂无 DMG")}
-        return latest.build>installedBuild ? t("Có bản cập nhật","Update available","有可用更新") : t("Đã dùng bản mới nhất","Up to date","已是最新版本")
+        return latest.build>installedBuild ? t("Có bản cập nhật","Update available","有可用更新") : t("Đã dùng DMG mới nhất","Latest DMG installed","已安装最新 DMG")
     }
     func confirmUpdateMigration(){
         guard let build=consentBuild else{return}
@@ -100,7 +129,8 @@ final class Model: ObservableObject {
     func refreshUpdateBuilds(){
         guard !capture,!updateListBusy,!updateBusy,ProcessInfo.processInfo.environment["KSO_TEST_CONFIG"] == nil,
             let helper=Bundle.main.resourceURL?.appendingPathComponent("UPDATE_MAC.sh") else{return}
-        updateListBusy=true;updateMessage=""
+        updateListBusy=true;updateMessage="";latestCI=nil
+        refreshCIStatus()
         let bundle=Bundle.main.bundleURL.path
         DispatchQueue.global(qos:.utility).async{[weak self] in
             let p=Process();let pipe=Pipe();p.executableURL=URL(fileURLWithPath:"/bin/bash")
@@ -328,7 +358,7 @@ final class Model: ObservableObject {
         if manual && confirmedBuild==nil && !canInstallUpdate {refreshUpdateBuilds();return}
         guard idleForUpdate else{if manual{updateMessage=t("Dừng giữ sáng và chờ tác vụ hoàn tất trước khi cập nhật.","Stop keep-awake and finish scheduled work before updating.","请结束亮屏和计划任务后更新。")};return}
         guard let helper=Bundle.main.resourceURL?.appendingPathComponent("UPDATE_MAC.sh"),FileManager.default.fileExists(atPath:helper.path) else{updateMessage=t("Thiếu bộ cập nhật.","Updater missing.","缺少更新器。");return}
-        updateBusy=true;updateMessage=t("Đang kiểm tra…","Checking…","正在检查…")
+        updateBusy=true;updateMessage=t("Đang tải và xác minh DMG…","Downloading and verifying DMG…","正在下载并验证 DMG…")
         let bundle=Bundle.main.bundleURL.path
         let task=Process();let pipe=Pipe();task.executableURL=URL(fileURLWithPath:"/bin/bash")
         let chosen=confirmedBuild ?? (manual ? selectedUpdate?.build : nil)
@@ -349,7 +379,7 @@ final class Model: ObservableObject {
                         self.updateMessage=self.t("Chữ ký ad-hoc: cần xác nhận cập nhật thủ công; macOS có thể yêu cầu cấp lại quyền.","Ad-hoc signature: manual confirmation required; macOS may ask for permissions again.","临时签名：需手动确认更新，macOS 可能要求重新授权。")
                     }else if lines.contains("KSO_UP_TO_DATE"){
                         self.updateMessage=""
-                        if !self.updateCatalogLoaded{self.refreshUpdateBuilds()}
+                        if self.tab==2 || !self.updateCatalogLoaded{self.refreshUpdateBuilds()}
                     }else{self.updateMessage=lines.last ?? self.t("Không có bản mới.","No update available.","没有更新。")}
                     return
                 }
@@ -529,7 +559,7 @@ struct Content: View {
                 Text("APPS SCHEDULE").font(.system(size:10,weight:.semibold)).tracking(2.2).foregroundStyle(muted)
             }
             Spacer()
-            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.11")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "37")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
+            Text((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.12")+"  /  "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "38")).font(.system(size:10,weight:.semibold,design:.monospaced)).foregroundStyle(muted)
         }
     }
     var navigation: some View {
@@ -850,40 +880,44 @@ struct Content: View {
             }}
     var licenseLink:some View{Link("MIT License",destination:URL(string:"https://github.com/trisanghy/keep-screen-on-apps-schedule/blob/main/LICENSE")!).font(.caption).foregroundStyle(accent).frame(maxWidth:.infinity)}
     var updateCard:some View{card {
-        HStack{
-            section(m.t("Cập nhật","Updates","更新"),"arrow.triangle.2.circlepath")
-            Spacer(minLength:4)
-            Button{m.refreshUpdateBuilds()}label:{Image(systemName:"arrow.clockwise").font(.system(size:14,weight:.semibold))}
-                .buttonStyle(CoffeeButton(dark:dark)).disabled(m.updateBusy || m.updateListBusy)
-                .help(m.t("Kiểm tra bản mới","Check for updates","检查更新"))
-        }
-        VStack(alignment:.leading,spacing:8){
-            HStack{
-                Text(m.t("Đang dùng","Installed","当前版本")).foregroundStyle(muted)
-                Spacer()
-                Text("\(m.installedVersion) · \(m.installedBuild)").font(.system(.callout,design:.monospaced).weight(.medium))
-            }
-            HStack{
-                Text(m.t("Mới nhất","Latest","最新版本")).foregroundStyle(muted)
-                Spacer()
-                Text(m.updateCatalogLoaded ? (m.latestUpdate.map{"\($0.version) · \($0.build)"} ?? "—") : "—").font(.system(.callout,design:.monospaced).weight(.medium))
-            }
-            HStack(spacing:6){
-                if m.updateBusy || m.updateListBusy{ProgressView().controlSize(.small)}
-                else{Image(systemName:m.updateCatalogLoaded && m.selectableBuilds.isEmpty && m.latestUpdate != nil ? "checkmark.circle.fill" : "info.circle")}
-                Text(m.updateStatusText).font(.caption.weight(.medium))
-            }.foregroundStyle(m.updateCatalogLoaded && m.selectableBuilds.isEmpty && m.latestUpdate != nil ? Color.green : muted)
+        section(m.t("Cập nhật","Updates","更新"),"arrow.triangle.2.circlepath")
+        HStack(alignment:.center,spacing:12){
+            VStack(alignment:.leading,spacing:5){
+                Text(m.t("Đang dùng","Installed","当前版本")).font(.caption).foregroundStyle(muted)
+                Text(m.installedVersion).font(.system(size:23,weight:.semibold,design:.monospaced))
+                Text("Build \(m.installedBuild)").font(.system(size:11,design:.monospaced)).foregroundStyle(muted)
+            }.frame(maxWidth:.infinity,alignment:.leading)
+            Image(systemName:"arrow.right").font(.system(size:15,weight:.medium)).foregroundStyle(muted)
+            VStack(alignment:.leading,spacing:5){
+                Text(m.t("DMG mới nhất","Latest DMG","最新 DMG")).font(.caption).foregroundStyle(muted)
+                Text(m.updateCatalogLoaded ? m.latestUpdate?.version ?? "—" : "—").font(.system(size:23,weight:.semibold,design:.monospaced))
+                Text(m.updateCatalogLoaded ? m.latestUpdate.map{"Build \($0.build)"} ?? "—" : "—").font(.system(size:11,design:.monospaced)).foregroundStyle(muted)
+            }.frame(maxWidth:.infinity,alignment:.leading)
         }.padding(12).background((dark ? Color.white : Color.black).opacity(0.055),in:RoundedRectangle(cornerRadius:12))
+        HStack(alignment:.center,spacing:7){
+            if m.updateBusy || m.updateListBusy{ProgressView().controlSize(.small)}
+            else{Image(systemName:m.updateCatalogLoaded && m.latestUpdate != nil && m.selectableBuilds.isEmpty ? "checkmark.circle.fill" : "info.circle")}
+            Text(m.updateStatusText).font(.callout.weight(.medium))
+            Spacer(minLength:0)
+            if m.canInstallUpdate{
+                Button{m.refreshUpdateBuilds()}label:{Image(systemName:"arrow.clockwise").padding(2)}
+                    .buttonStyle(CoffeeButton(dark:dark)).help(m.t("Kiểm tra lại","Check again","重新检查"))
+            }
+        }.foregroundStyle(m.updateCatalogLoaded && m.latestUpdate != nil && m.selectableBuilds.isEmpty ? Color.green : muted)
+        if let pending=m.pendingCIText{Text(pending).font(.caption).foregroundStyle(muted).fixedSize(horizontal:false,vertical:true)}
         if m.selectableBuilds.count>1 && m.updateCatalogLoaded{
             HStack{
-                Text(m.t("Chọn bản","Choose build","选择版本"))
+                Text(m.t("Bản cài","Build","版本")).font(.caption).foregroundStyle(muted)
                 Spacer()
                 selector([m.t("Mới nhất","Latest","最新")]+m.selectableBuilds.map{"\($0.version) · \($0.build)"},Binding(get:{m.selectableBuilds.firstIndex(where:{$0.build==m.selectedUpdateBuild}).map{$0+1} ?? 0},set:{i in m.selectedUpdateBuild=i>0 && m.selectableBuilds.indices.contains(i-1) ? m.selectableBuilds[i-1].build : 0})).frame(maxWidth:220)
             }
         }
-        Button{m.checkUpdate(manual:true)}label:{
-            Label(m.updateBusy ? m.t("Đang cập nhật…","Updating…","正在更新…") : m.t("Cập nhật ngay","Update now","立即更新"),systemImage:"arrow.down.circle").frame(maxWidth:.infinity)
-        }.buttonStyle(CoffeeButton(prominent:true,dark:dark)).disabled(!m.canInstallUpdate)
+        Button{
+            if m.canInstallUpdate{m.checkUpdate(manual:true)}else{m.refreshUpdateBuilds()}
+        }label:{
+            Label(m.updateBusy ? m.t("Đang cập nhật…","Updating…","正在更新…") : m.updateListBusy ? m.t("Đang kiểm tra…","Checking…","正在检查…") : m.canInstallUpdate ? m.t("Cài đặt bản mới","Install update","安装更新") : m.t("Kiểm tra cập nhật","Check for updates","检查更新"),systemImage:m.canInstallUpdate ? "arrow.down.circle" : "arrow.clockwise").frame(maxWidth:.infinity)
+        }.buttonStyle(CoffeeButton(prominent:m.canInstallUpdate,dark:dark)).disabled(m.updateBusy || m.updateListBusy)
+        Divider().overlay(edge.opacity(0.3))
         Toggle(m.t("Tự động cập nhật khi rảnh","Automatically update when idle","空闲时自动更新"),isOn:Binding(get:{m.cfg.autoUpdate ?? true},set:{m.cfg.autoUpdate=$0;m.save()})).toggleStyle(.switch)
         if !m.updateMessage.isEmpty{Text(m.updateMessage).font(.caption).foregroundStyle(muted).fixedSize(horizontal:false,vertical:true)}
     }}
@@ -1073,7 +1107,7 @@ struct MacPowerSnapshot:Equatable{
 extension Model{
     func debugTrace(_ s:String){trace.append(s.replacingOccurrences(of:NSHomeDirectory(),with:"~"));if trace.count>150{trace.removeFirst()}}
     func debugReport()->String{
-        let lines=["Keep Screen On macOS debug","Version: 2.0.11","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
+        let lines=["Keep Screen On macOS debug","Version: 2.0.12","OS: "+ProcessInfo.processInfo.operatingSystemVersionString,"Time: "+ISO8601DateFormatter().string(from:Date()),"Active: \(started != nil) | clock: \(clock) | tab: \(tab)","Power minutes (battery display, AC display, battery sleep, AC sleep): \(power.values)","Schedules: \(cfg.tasks.count)","Error: "+error]+cfg.history+trace
         return lines.joined(separator:"\n").replacingOccurrences(of:NSHomeDirectory(),with:"~")
     }
     func copyDebug(){NSPasteboard.general.clearContents();NSPasteboard.general.setString(debugReport(),forType:.string)}

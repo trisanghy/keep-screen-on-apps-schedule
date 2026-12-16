@@ -93,16 +93,20 @@ if [[ -z "$target" ]]; then
   for p in "/Applications/$NAME" "$HOME/Applications/$NAME"; do if [[ -d "$p" ]]; then target="$p";break;fi;done
 fi
 [[ "$(uname -s)" == Darwin && -n "$target" ]] && valid "$target" || die "Installed Keep Screen On not found."
-[[ -w "$(dirname "$target")" ]] || die "Applications folder is not writable."
-[[ "$(basename "$target")" == "$NAME" ]] || die "Use installed application, not temporary preview."
-stage="$(mktemp -d "$(dirname "$target")/.kso-update.XXXXXX")"
+if [[ "$mode" == --list ]]; then
+  stage="$(mktemp -d "${TMPDIR:-/tmp}/kso-list.XXXXXX")"
+else
+  [[ -w "$(dirname "$target")" ]] || die "Applications folder is not writable."
+  [[ "$(basename "$target")" == "$NAME" ]] || die "Use installed application, not temporary preview."
+  stage="$(mktemp -d "$(dirname "$target")/.kso-update.XXXXXX")"
+fi
 keep=0
 trap 'if [[ "$keep" == 0 ]]; then rm -rf -- "$stage"; fi' EXIT
 api="https://api.github.com/repos/$REPO"
 http="$(curl -sSL --max-time 45 --retry 2 -H 'Cache-Control: no-cache' "$api/git/ref/heads/macos-builds" -o "$stage/ref.json" -w '%{http_code}')" || die "Không kết nối được GitHub. Giữ nguyên ứng dụng hiện tại."
 case "$http" in
   200) ;;
-  404) echo "Chưa có bản CI macOS mới đã kiểm thử. Giữ nguyên ứng dụng hiện tại."; exit 0 ;;
+  404) if [[ "$mode" == --list ]]; then echo "[]";else echo "Chưa có bản CI macOS mới đã kiểm thử. Giữ nguyên ứng dụng hiện tại.";fi; exit 0 ;;
   *) die "GitHub API HTTP $http. Giữ nguyên ứng dụng hiện tại." ;;
 esac
 pub="$(/usr/bin/osascript -l JavaScript -e '
