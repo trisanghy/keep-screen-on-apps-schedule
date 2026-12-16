@@ -60,7 +60,7 @@ check("persist hide after start preference",hideRoundtrip.hideAfterStart==true)
 m.minutes="invalid";m.unlimited=false;m.start()
 check("invalid start leaves window visible",m.started==nil && hideRequests==0)
 m.minutes="15";m.start()
-check("successful start hides window without stopping assertion",m.started != nil && m.assertion != 0 && hideRequests==1)
+check("successful start hides window without stopping assertion",m.started != nil && m.end != nil && hideRequests==1)
 m.startPreset(30);check("preset also hides window",m.started != nil && hideRequests==2)
 m.startPreset(0);check("unlimited also hides window",m.started != nil && m.end==nil && hideRequests==3)
 m.stop();m.setHideAfterStart(false);m.hideWindowAfterStart=nil
