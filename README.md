@@ -29,7 +29,7 @@ Thoát ứng dụng trước khi cập nhật. Không cài thêm công cụ. T�
 **Windows — CMD / PowerShell**
 
 ```bat
-powershell.exe -NoProfile -Command "& ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/trisanghy/keep-screen-on-apps-schedule/main/scripts/INSTALL_WINDOWS_STABLE.ps1').Content))"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/trisanghy/keep-screen-on-apps-schedule/main/scripts/INSTALL_WINDOWS_STABLE.ps1').Content))"
 ```
 
 [Stable Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases/latest)
@@ -273,7 +273,7 @@ Chỉ cài bản phát hành Stable công khai; không chọn Lab, Preview hoặ
 **Windows · x64 / ARM64 (CMD / PowerShell)**
 
 ```powershell
-powershell.exe -NoProfile -Command "& ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/trisanghy/keep-screen-on-apps-schedule/main/scripts/INSTALL_WINDOWS_STABLE.ps1').Content))"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/trisanghy/keep-screen-on-apps-schedule/main/scripts/INSTALL_WINDOWS_STABLE.ps1').Content))"
 ```
 
 [GitHub Releases](https://github.com/trisanghy/keep-screen-on-apps-schedule/releases)
