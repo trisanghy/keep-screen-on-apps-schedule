@@ -18,7 +18,7 @@
 
 ## Cài/cập nhật bằng một lệnh
 
-Thoát ứng dụng trước khi cập nhật. Không cài thêm công cụ. Tự tải Stable, kiểm tra SHA-256, cài, tạo shortcut Desktop và mở app. Quyền macOS xác nhận thủ công; Windows 32-bit dùng bản Legacy riêng.
+Trình cài tự đóng ứng dụng cũ, giữ lịch và cấu hình, cập nhật rồi mở bản mới. Không cài thêm công cụ. Tự tải Stable, kiểm tra SHA-256, cài, tạo shortcut Desktop và mở app. Quyền macOS xác nhận thủ công; Windows 32-bit dùng bản Legacy riêng.
 
 **macOS — Terminal**
 
@@ -262,7 +262,7 @@ Dự án phát hành theo [MIT License](LICENSE). Xem [Changelog](CHANGELOG.md),
 
 ## Cài đặt Stable mới nhất — macOS / Windows
 
-Chỉ cài bản phát hành Stable công khai; không chọn Lab, Preview hoặc artifact CI. Các trình cài kiểm tra SHA-256 trước khi thay thế ứng dụng. Thoát ứng dụng trước khi cài.
+Chỉ cài bản phát hành Stable công khai; không chọn Lab, Preview hoặc artifact CI. Các trình cài kiểm tra SHA-256 trước khi thay thế ứng dụng. Trình cài tự đóng ứng dụng cũ, giữ lịch và cấu hình, cập nhật rồi mở bản mới.
 
 **macOS · Apple Silicon / Intel**
 
