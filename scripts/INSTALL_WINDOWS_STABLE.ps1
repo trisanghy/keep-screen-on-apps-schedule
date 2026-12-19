@@ -2,7 +2,20 @@ $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
 if(-not [Environment]::Is64BitOperatingSystem){throw 'For 32-bit Windows, use the documented Legacy release.'}
-if(Get-Process -Name KeepScreenOn -ErrorAction SilentlyContinue){throw 'Quit Open Awake before updating to preserve scheduled work.'}
+function Stop-RunningKeepScreenOn {
+ $running=@(Get-Process -Name KeepScreenOn -ErrorAction SilentlyContinue)
+ foreach($process in $running){if(-not $process.HasExited){try{[void]$process.CloseMainWindow()}catch{}}}
+ $deadline=(Get-Date).AddSeconds(15)
+ do{
+  $remaining=@(Get-Process -Name KeepScreenOn -ErrorAction SilentlyContinue)
+  if($remaining.Count -eq 0){return}
+  Start-Sleep -Milliseconds 250
+ }while((Get-Date) -lt $deadline)
+ foreach($process in $remaining){try{Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue}catch{}}
+ Start-Sleep -Milliseconds 500
+ if(@(Get-Process -Name KeepScreenOn -ErrorAction SilentlyContinue).Count -gt 0){throw 'Keep Screen On could not be closed for the update.'}
+}
+Stop-RunningKeepScreenOn
 $repo='trisanghy/keep-screen-on-apps-schedule'
 $headers=@{'User-Agent'='Open-Awake-Installer';'Cache-Control'='no-cache'}
 $r=Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers $headers
