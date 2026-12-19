@@ -60,10 +60,26 @@ PLIST="$APP/Contents/Info.plist"
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")" == "$ID" ]] || die "Unexpected bundle identifier."
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")" == "${TAG#v}" ]] || die "Version mismatch."
 codesign --verify --deep --strict "$APP"
-# Do not replace a running app or terminate scheduled work.
+# Request a normal quit before replacing the bundle, then fall back to TERM if needed.
 RUNNING="$(/usr/bin/osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationsWithBundleIdentifier($("io.github.trisanghy.keepscreenon")).count')"
 [[ "$RUNNING" =~ ^[0-9]+$ ]] || die "Could not verify running applications."
-(( RUNNING == 0 )) || die "Quit Keep Screen On (Cmd+Q) and rerun this installer."
+if (( RUNNING > 0 )); then
+  /usr/bin/osascript -l JavaScript -e 'ObjC.import("AppKit"); const a=$.NSRunningApplication.runningApplicationsWithBundleIdentifier($("io.github.trisanghy.keepscreenon")); for(let i=0;i<Number(a.count);i++) a.objectAtIndex(i).terminate;' >/dev/null 2>&1 || true
+  for _ in {1..48}; do
+    RUNNING="$(/usr/bin/osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationsWithBundleIdentifier($("io.github.trisanghy.keepscreenon")).count')"
+    (( RUNNING == 0 )) && break
+    sleep .25
+  done
+  if (( RUNNING > 0 )); then
+    pkill -TERM -x KeepScreenOn 2>/dev/null || true
+    for _ in {1..20}; do
+      RUNNING="$(/usr/bin/osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationsWithBundleIdentifier($("io.github.trisanghy.keepscreenon")).count')"
+      (( RUNNING == 0 )) && break
+      sleep .25
+    done
+  fi
+  (( RUNNING == 0 )) || die "Keep Screen On could not be closed for the update."
+fi
 # Update the existing installation in place; otherwise prefer /Applications.
 if [[ -e "/Applications/$NAME" || -L "/Applications/$NAME" ]]; then
   DEST="/Applications"
