@@ -50,7 +50,8 @@ check("capture opens window",!Model.startsHidden(arguments:["--capture"],loginEv
 m.setHideAtLogin(false)
 let loginRoundtrip=try JSONDecoder().decode(Config.self,from:JSONEncoder().encode(m.cfg))
 check("persist login window preference",loginRoundtrip.hideAtLogin==false)
-check("old settings keep window visible after start",!m.hideAfterStart)
+check("default hide after start enabled",m.hideAfterStart)
+m.setHideAfterStart(false)
 var hideRequests=0
 m.hideWindowAfterStart={hideRequests+=1}
 m.start(1);check("disabled hide preference",m.started != nil && hideRequests==0);m.stop()
