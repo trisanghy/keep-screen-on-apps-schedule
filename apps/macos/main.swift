@@ -487,7 +487,7 @@ final class Model: ObservableObject {
     }
     var hideAtLogin: Bool { cfg.hideAtLogin ?? true }
     func setHideAtLogin(_ enabled:Bool){cfg.hideAtLogin=enabled;save()}
-    var hideAfterStart: Bool { cfg.hideAfterStart ?? false }
+    var hideAfterStart: Bool { cfg.hideAfterStart ?? true }
     func setHideAfterStart(_ enabled:Bool){cfg.hideAfterStart=enabled;save()}
     static func startsHidden(arguments:[String],loginEvent:Bool,hasLaunchEvent:Bool,loginEnabled:Bool,hideAtLogin:Bool)->Bool{
         if arguments.contains("--capture") || arguments.contains("--temporary"){return false}
@@ -1139,8 +1139,8 @@ struct KSOTheme {
         let key = name == "System" ? (light ? "Light" : "Dark") : name
         let v: (UInt32, UInt32, UInt32)
         switch key {
-        case "Light": v = (0xF3F5F8, 0xFFFFFF, 0x6254BD)
-        case "Dark": v = (0x15171E, 0x242833, 0xBA9CFF)
+        case "Light": v = (0xF6F7F9, 0xFFFFFF, 0x2563EB)
+        case "Dark": v = (0x111317, 0x181B21, 0x3B82F6)
         case "AMOLED": v = (0x000000, 0x101115, 0xB8AEFF)
         case "Graphite": v = (0x1C2024, 0x30363D, 0xBAC7D7)
         case "Ocean": v = (0x102735, 0x163B4C, 0x62DDEB)
@@ -1158,7 +1158,7 @@ struct KSOTheme {
         case "Ivory": v = (0xF6F3E9, 0xFFFCF5, 0x7D6943)
         case "Glacier": v = (0xE9F3F8, 0xFAFDFF, 0x216C91)
         case "Sage": v = (0xE6EFE6, 0xF6FCF4, 0x42764F)
-        default: v = (0x15171E, 0x242833, 0xBA9CFF)
+        default: v = (0x111317, 0x181B21, 0x3B82F6)
         }
         return KSOTheme(canvas: color(v.0), surface: color(v.1), accent: color(v.2))
     }
@@ -1653,7 +1653,7 @@ private struct TrisanghyEcosystemCredits: View {
             if expanded {
                 Text("Developed by Trisanghy").font(.caption).foregroundStyle(.secondary)
                 HStack {
-                    Link("GitHub",destination:URL(string:"https://github.com/trisanghy")!)
+                    Link("GitHub",destination:URL(string:"https://github.com/trisanghy")!) ; Link("Pull Requests",destination:URL(string:"https://github.com/" + "trisanghy/keep-screen-on-apps-schedule/pulls")!)
                     Link(t("Trang chủ","Homepage"),destination:URL(string:"https://trisanghy.github.io/")!)
                 }.font(.caption)
                 ForEach(apps.indices,id:\.self) { i in
