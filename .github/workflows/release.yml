@@ -384,3 +384,4 @@ jobs:
           name: kso-macos-screenshots-latest
           path: visual-results/
           if-no-files-found: warn
+# retry macos-15 runner after Run #91 cancellation
