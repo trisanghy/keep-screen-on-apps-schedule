@@ -100,7 +100,7 @@ func layoutFrame(){
  syncPickerLoading();refreshScrolls();syncFormVisibility()
 }
 func moveControl(id int,x,y,width,height int32){q:=box(x,y,width,height);if controlRects[id]==q{return};controlRects[id]=q;if uiDepth==0{beginUI();layoutFrame();redraw();endUI()}}
-func heroSurface()H{if themeDark{return rgb(65,37,112)};return rgb(237,223,255)}
+func heroSurface()H{if themeDark{return rgb(24,27,33)};return rgb(255,255,255)}
 func paintBackground(dc,h H){
  var r Rect;call(u,"GetClientRect",h,ptr(&r));fill(dc,r,bg())
  // Use physical coordinates for both drawing and children. Never change the viewport.
