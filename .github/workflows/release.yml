@@ -363,3 +363,24 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'build: retain verified Windows resources [skip ci]'
           git push origin HEAD:main
+  visual-screenshots:
+    needs: [macos]
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare macOS visual test
+        run: python3 test/visual/prepare-macos.py
+      - name: Build ScheduleFixture.app and verify
+        run: |
+          mkdir -p visual-work/ScheduleFixture.app/Contents/MacOS visual-results
+          swiftc -O test/visual/ScheduleFixture.swift -o visual-work/ScheduleFixture.app/Contents/MacOS/ScheduleFixture || true
+          swiftc -O test/visual/verify.swift -o visual-work/verify || true
+      - name: Run visual screenshot capture
+        run: KSO_TEST_CONFIG="$PWD/visual-work/settings.json" KSO_VISUAL_DIR="$PWD/visual-results" KSO_VISUAL_FIXTURE="$PWD/visual-work/ScheduleFixture.app" visual-work/verify || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kso-macos-screenshots-latest
+          path: visual-results/
+          if-no-files-found: warn
