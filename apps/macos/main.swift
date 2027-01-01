@@ -869,10 +869,7 @@ struct Content: View {
                 HStack(alignment:.top,spacing:12) {
                     VStack(alignment:.leading,spacing:5) {
                         fieldTitle(m.t("Ngày giờ","Date & time","日期时间"))
-                        control {
-                            DatePicker("",selection:$m.when,displayedComponents:[.date,.hourAndMinute]).labelsHidden().datePickerStyle(.compact)
-                            Spacer(minLength:0)
-                        }
+                        KSODateTimePicker(selection:$m.when,formatted:m.formatDate(m.when),locale:m.uiLocale,surface:field,canvas:background,accent:accent,ink:ink,dark:dark,lang:m.cfg.lang)
                     }.frame(maxWidth:.infinity)
                     VStack(alignment:.leading,spacing:5) {
                         fieldTitle(m.t("Lặp lại","Repeat","重复"))
@@ -1708,5 +1705,178 @@ private struct TrisanghyEcosystemCredits: View {
                 Text(t("Chưa phát hành trên nền tảng này","Not released on this platform")).font(.caption).foregroundStyle(.secondary)
             }
         }
+    }
+}
+private struct KSODateTimePicker: View {
+    @Binding var selection: Date
+    let formatted: String
+    let locale: Locale
+    let surface: Color
+    let canvas: Color
+    let accent: Color
+    let ink: Color
+    let dark: Bool
+    let lang: Int
+    @State private var open = false
+    @State private var monthAnchor = Date()
+    private var muted: Color { ink.opacity(0.6) }
+    private var edge: Color { ink.opacity(0.12) }
+    private var fill: Color { (dark ? Color.white : Color.black).opacity(dark ? 0.075 : 0.065) }
+    private var cal: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.locale = locale
+        c.firstWeekday = 2
+        return c
+    }
+    private var weekdays: [String] {
+        if lang == 0 { return ["T2","T3","T4","T5","T6","T7","CN"] }
+        if lang == 2 { return ["一","二","三","四","五","六","日"] }
+        return ["Mo","Tu","We","Th","Fr","Sa","Su"]
+    }
+    private func t(_ vi: String, _ en: String, _ zh: String) -> String { [vi, en, zh][min(2, max(0, lang))] }
+    private var monthTitle: String {
+        let f = DateFormatter()
+        f.locale = locale
+        f.dateFormat = lang == 0 ? "'Tháng' M, yyyy" : (lang == 2 ? "yyyy年M月" : "MMMM yyyy")
+        return f.string(from: monthAnchor)
+    }
+    private var monthDays: [Date] {
+        guard let monthStart = cal.date(from: cal.dateComponents([.year, .month], from: monthAnchor)),
+              let range = cal.range(of: .day, in: .month, for: monthStart) else { return [] }
+        let weekday = cal.component(.weekday, from: monthStart)
+        let leading = (weekday + 5) % 7
+        guard let gridStart = cal.date(byAdding: .day, value: -leading, to: monthStart) else { return [] }
+        let total = leading + range.count
+        let cells = total <= 35 ? 35 : 42
+        return (0..<cells).compactMap { cal.date(byAdding: .day, value: $0, to: gridStart) }
+    }
+    private func pickDay(_ day: Date) {
+        var dc = cal.dateComponents([.year, .month, .day], from: day)
+        let tc = cal.dateComponents([.hour, .minute], from: selection)
+        dc.hour = tc.hour; dc.minute = tc.minute; dc.second = 0
+        if let next = cal.date(from: dc) { selection = next; monthAnchor = next }
+    }
+    private func shiftHour(_ delta: Int) {
+        var c = cal.dateComponents([.year, .month, .day, .hour, .minute], from: selection)
+        c.hour = ((c.hour ?? 0) + delta + 24) % 24
+        if let next = cal.date(from: c) { selection = next }
+    }
+    private func shiftMinute(_ delta: Int) {
+        var c = cal.dateComponents([.year, .month, .day, .hour, .minute], from: selection)
+        c.minute = ((c.minute ?? 0) + delta + 60) % 60
+        if let next = cal.date(from: c) { selection = next }
+    }
+    private func setTime(hour: Int, minute: Int) {
+        var c = cal.dateComponents([.year, .month, .day], from: selection)
+        c.hour = hour; c.minute = minute; c.second = 0
+        if let next = cal.date(from: c) { selection = next }
+    }
+    private var hourText: String { String(format: "%02d", cal.component(.hour, from: selection)) }
+    private var minuteText: String { String(format: "%02d", cal.component(.minute, from: selection)) }
+    var body: some View {
+        Button {
+            monthAnchor = selection
+            open.toggle()
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "calendar").font(.system(size: 13, weight: .semibold)).foregroundStyle(accent)
+                Text(formatted).font(.system(size: 13, weight: .medium)).monospacedDigit().lineLimit(1)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(muted)
+            }
+            .padding(.horizontal, 11).frame(minHeight: 40)
+            .background(fill, in: RoundedRectangle(cornerRadius: 11))
+            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(open ? accent.opacity(0.75) : edge.opacity(0.6), lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 6) {
+                    Text(monthTitle).font(.system(size: 14, weight: .bold))
+                    Spacer()
+                    Button { if let d = cal.date(byAdding: .month, value: -1, to: monthAnchor) { monthAnchor = d } } label: {
+                        Image(systemName: "chevron.left").frame(width: 24, height: 24).background(fill, in: RoundedRectangle(cornerRadius: 7))
+                    }.buttonStyle(.plain)
+                    Button {
+                        let now = Date()
+                        monthAnchor = now
+                        pickDay(now)
+                    } label: {
+                        Text(t("Hôm nay","Today","今天")).font(.caption.weight(.medium)).padding(.horizontal, 8).frame(height: 24).background(fill, in: RoundedRectangle(cornerRadius: 7))
+                    }.buttonStyle(.plain)
+                    Button { if let d = cal.date(byAdding: .month, value: 1, to: monthAnchor) { monthAnchor = d } } label: {
+                        Image(systemName: "chevron.right").frame(width: 24, height: 24).background(fill, in: RoundedRectangle(cornerRadius: 7))
+                    }.buttonStyle(.plain)
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 4) {
+                    ForEach(weekdays, id: \.self) { w in
+                        Text(w).font(.system(size: 11, weight: .semibold)).foregroundStyle(muted).frame(maxWidth: .infinity)
+                    }
+                    ForEach(monthDays, id: \.self) { day in
+                        let inMonth = cal.isDate(day, equalTo: monthAnchor, toGranularity: .month)
+                        let selected = cal.isDate(day, inSameDayAs: selection)
+                        let today = cal.isDateInToday(day)
+                        Button { pickDay(day) } label: {
+                            Text("\(cal.component(.day, from: day))")
+                                .font(.system(size: 12, weight: selected || today ? .bold : .regular))
+                                .monospacedDigit()
+                                .foregroundStyle(selected ? KSOTheme.contrastText(accent) : (inMonth ? ink : muted.opacity(0.45)))
+                                .frame(width: 30, height: 30)
+                                .background(selected ? accent : Color.clear, in: Circle())
+                                .overlay(Circle().strokeBorder(today && !selected ? accent.opacity(0.7) : Color.clear, lineWidth: 1))
+                        }.buttonStyle(.plain)
+                    }
+                }
+                Divider().overlay(edge)
+                HStack(spacing: 6) {
+                    quickChip(t("+30p","+30m","+30分")) { selection = Date().addingTimeInterval(1800); monthAnchor = selection }
+                    quickChip(t("+1g","+1h","+1小时")) { selection = Date().addingTimeInterval(3600); monthAnchor = selection }
+                    quickChip(t("Ngày mai","Tomorrow","明天")) {
+                        if let d = cal.date(byAdding: .day, value: 1, to: Date()) { pickDay(d) }
+                    }
+                    quickChip("22:00") { setTime(hour: 22, minute: 0) }
+                }
+                HStack(spacing: 8) {
+                    Image(systemName: "clock").foregroundStyle(muted)
+                    Text(t("Giờ","Time","时间")).font(.system(size: 12, weight: .medium)).foregroundStyle(muted)
+                    Spacer()
+                    stepperBox(hourText, minus: { shiftHour(-1) }, plus: { shiftHour(1) })
+                    Text(":").font(.system(size: 14, weight: .bold)).monospacedDigit().foregroundStyle(muted)
+                    stepperBox(minuteText, minus: { shiftMinute(-1) }, plus: { shiftMinute(1) })
+                }
+                HStack {
+                    Text(formatted).font(.caption).monospacedDigit().foregroundStyle(muted).lineLimit(1)
+                    Spacer()
+                    Button { open = false } label: {
+                        Text(t("Xong","Done","完成")).font(.caption.weight(.semibold))
+                            .foregroundStyle(KSOTheme.contrastText(accent))
+                            .padding(.horizontal, 14).frame(height: 28)
+                            .background(accent, in: RoundedRectangle(cornerRadius: 8))
+                    }.buttonStyle(.plain)
+                }
+            }
+            .padding(14)
+            .frame(width: 288)
+            .foregroundStyle(ink)
+            .background(surface)
+        }
+    }
+    private func quickChip(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 11, weight: .medium))
+                .padding(.horizontal, 8).frame(height: 24)
+                .background(fill, in: RoundedRectangle(cornerRadius: 7))
+                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(edge.opacity(0.6), lineWidth: 1))
+        }.buttonStyle(.plain)
+    }
+    private func stepperBox(_ value: String, minus: @escaping () -> Void, plus: @escaping () -> Void) -> some View {
+        HStack(spacing: 0) {
+            Button(action: minus) { Text("−").frame(width: 24, height: 28) }.buttonStyle(.plain)
+            Text(value).font(.system(size: 13, weight: .semibold)).monospacedDigit().frame(width: 28, height: 28)
+            Button(action: plus) { Text("+").frame(width: 24, height: 28) }.buttonStyle(.plain)
+        }
+        .background(fill, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(edge, lineWidth: 1))
     }
 }
